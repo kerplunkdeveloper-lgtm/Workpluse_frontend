@@ -420,6 +420,7 @@ export default function ApprovalsInboxView() {
   const isReviewer =
     role === "SUPER_ADMIN" ||
     role === "COMPANY_ADMIN" ||
+    role === "FINANCE_PAYROLL_ADMIN" ||
     role === "MANAGER" ||
     role === "HR";
 

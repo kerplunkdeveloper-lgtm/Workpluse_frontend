@@ -174,6 +174,12 @@ export function roleLabel(role?: string | null): string {
       return "Platform owner";
     case "COMPANY_ADMIN":
       return "Company admin";
+    case "FINANCE_PAYROLL_ADMIN":
+      return "Finance / Payroll Admin";
+    case "DEPARTMENT_MANAGER":
+      return "Department Manager";
+    case "TEAM_LEADER":
+      return "Team Leader";
     case "MANAGER":
       return "Manager";
     case "HR":

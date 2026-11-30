@@ -162,7 +162,7 @@ export default function ProfilePage() {
 
   if (isLoading) {
     return (
-      <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "MANAGER", "HR", "EMPLOYEE"]}>
+      <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR", "EMPLOYEE"]}>
         <AppLayout>
           <div className="py-20 flex flex-col items-center justify-center text-slate-500">
             <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-2" />
@@ -178,7 +178,7 @@ export default function ProfilePage() {
   const canEditBranch = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(user?.role || "");
 
   return (
-    <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "MANAGER", "HR", "EMPLOYEE"]}>
+    <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR", "EMPLOYEE"]}>
     <AppLayout>
       <div className="space-y-6 max-w-7xl mx-auto pb-12">
         {/* Header Profile Hero Card */}

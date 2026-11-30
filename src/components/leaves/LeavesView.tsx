@@ -159,7 +159,7 @@ export default function LeavesView() {
   const [reviewNote, setReviewNote] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
 
-  const canApprove = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "MANAGER" || role === "HR";
+  const canApprove = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "DEPARTMENT_MANAGER" || role === "TEAM_LEADER" || role === "MANAGER" || role === "HR";
   const isAdminRole = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN";
   const paidLeaveEligibilityOpen = eligibility?.eligible !== false;
   const unpaidLeaveTypes = leaveTypes.filter((type) => type.isPaid === false);

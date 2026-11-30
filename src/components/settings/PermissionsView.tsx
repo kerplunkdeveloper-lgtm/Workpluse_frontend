@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { orgApi } from "@/lib/api";
 import PageHeader from "@/components/ui/PageHeader";
 
-type Role = "COMPANY_ADMIN" | "MANAGER" | "HR" | "EMPLOYEE";
+type Role = "COMPANY_ADMIN" | "FINANCE_PAYROLL_ADMIN" | "DEPARTMENT_MANAGER" | "TEAM_LEADER" | "MANAGER" | "HR" | "EMPLOYEE";
 /** true = full access, false = none, string = limited access described in words */
 type Access = boolean | string;
 const HR_ACCESS_AREAS = ["DASHBOARD", "ATTENDANCE", "EMPLOYEES", "ROLES", "APPROVALS", "ONBOARDING", "PAYROLL", "REPORTS", "AUDIT", "ANNOUNCEMENTS", "BRANCHES", "POLICIES", "SHOOTS"] as const;
@@ -45,6 +45,33 @@ const roles: {
     chip: "bg-sky-50 text-sky-800 border-sky-200",
   },
   {
+    id: "FINANCE_PAYROLL_ADMIN",
+    label: "Finance / Payroll Admin",
+    who: "Payroll and finance team",
+    summary: "Manages salary structures, payroll processing, TDS, PF, ESI, payslips, salary reports, statutory exports, expense claims and shoot settlements.",
+    icon: UserCog,
+    tone: "from-emerald-500 to-emerald-700",
+    chip: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  },
+  {
+    id: "DEPARTMENT_MANAGER",
+    label: "Department Manager",
+    who: "Department heads",
+    summary: "Manages the department team, attendance, leave, expense claims and shoot requests.",
+    icon: UserCog,
+    tone: "from-cyan-500 to-cyan-700",
+    chip: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  },
+  {
+    id: "TEAM_LEADER",
+    label: "Team Leader",
+    who: "Team leads",
+    summary: "Monitors team attendance, team leave requests and shoot requests.",
+    icon: UserCog,
+    tone: "from-teal-500 to-teal-700",
+    chip: "bg-teal-50 text-teal-800 border-teal-200",
+  },
+  {
     id: "HR",
     label: "HR",
     who: "Your HR team",
@@ -64,7 +91,20 @@ const roles: {
   },
 ];
 
-const permissions: { module: string; description: string; access: Record<Role, Access> }[] = [
+const financeAccess = (module: string): Access => {
+  if (["Payroll & statutory", "Reports"].includes(module)) return true;
+  if (module === "Employee directory") return "View payroll fields";
+  if (["Dashboard & my profile", "Announcements"].includes(module)) return "View only";
+  return false;
+};
+const teamRoleAccess = (role: Role, module: string): Access => {
+  if (["Dashboard & my profile", "Punch, leave & corrections", "Attendance review"].includes(module)) return true;
+  if (module === "Employee directory") return role === "DEPARTMENT_MANAGER" ? "Department team" : "Assigned team";
+  if (module === "Leave & approvals") return "Team requests";
+  if (role === "DEPARTMENT_MANAGER" && module === "Reports") return "Department reports";
+  return false;
+};
+const permissions: { module: string; description: string; access: Partial<Record<Role, Access>> }[] = [
   {
     module: "Dashboard & my profile",
     description: "Personal attendance, profile and assigned work",
@@ -253,7 +293,7 @@ export default function PermissionsView() {
                   </th>
                   {roles.map((role) => (
                     <td key={role.id} className="px-4 py-4 text-center">
-                      {role.id === "MANAGER" && AREA_BY_MODULE[permission.module] ? <AccessToggle enabled={roleAccess.MANAGER[AREA_BY_MODULE[permission.module]]} label="Manager" onClick={() => setRoleAccess((current) => ({ ...current, MANAGER: { ...current.MANAGER, [AREA_BY_MODULE[permission.module]]: !current.MANAGER[AREA_BY_MODULE[permission.module]] } }))} /> : role.id === "HR" && AREA_BY_MODULE[permission.module] ? <AccessToggle enabled={roleAccess.HR[AREA_BY_MODULE[permission.module]]} label="HR" onClick={() => setRoleAccess((current) => ({ ...current, HR: { ...current.HR, [AREA_BY_MODULE[permission.module]]: !current.HR[AREA_BY_MODULE[permission.module]] } }))} /> : <Cell value={permission.access[role.id]} />}
+                      {role.id === "MANAGER" && AREA_BY_MODULE[permission.module] ? <AccessToggle enabled={roleAccess.MANAGER[AREA_BY_MODULE[permission.module]]} label="Manager" onClick={() => setRoleAccess((current) => ({ ...current, MANAGER: { ...current.MANAGER, [AREA_BY_MODULE[permission.module]]: !current.MANAGER[AREA_BY_MODULE[permission.module]] } }))} /> : role.id === "HR" && AREA_BY_MODULE[permission.module] ? <AccessToggle enabled={roleAccess.HR[AREA_BY_MODULE[permission.module]]} label="HR" onClick={() => setRoleAccess((current) => ({ ...current, HR: { ...current.HR, [AREA_BY_MODULE[permission.module]]: !current.HR[AREA_BY_MODULE[permission.module]] } }))} /> : <Cell value={permission.access[role.id] ?? (role.id === "FINANCE_PAYROLL_ADMIN" ? financeAccess(permission.module) : (role.id === "DEPARTMENT_MANAGER" || role.id === "TEAM_LEADER" ? teamRoleAccess(role.id, permission.module) : false))} />}
                     </td>
                   ))}
                 </tr>

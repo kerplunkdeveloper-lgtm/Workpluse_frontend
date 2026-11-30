@@ -41,10 +41,10 @@ export default function PayrollView() {
   const [selectedBranchId, setSelectedBranchId] = useState("ALL");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("ALL");
 
-  const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "MANAGER" || role === "HR";
+  const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
   // HR prepares payroll; only company admins finalize approval and disbursement.
   const isAdmin = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN";
-  const canDisburseIndividual = isAdmin || role === "HR";
+  const canDisburseIndividual = isAdmin || role === "HR" || role === "FINANCE_PAYROLL_ADMIN";
   const canGenerate = isAdminOrManager;
   const [cycle, setCycle] = useState<any>(null);
 
