@@ -142,6 +142,9 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const lopDeduction = Number(details?.attendance?.lopDeduction ?? (payslip as any).unpaidLeaveDeduction ?? (payslip as any).lopDeduction ?? 0);
   const lateDeduction = Number(details?.attendance?.lateDeduction ?? (payslip as any).lateDeduction ?? 0);
   const lateCount = Number(details?.attendance?.lateCount ?? (payslip as any).lateCount ?? 0);
+  const lateMinutes = Number(details?.attendance?.lateMinutes ?? (payslip as any).lateMinutes ?? 0);
+  const shortfallMinutes = Number(details?.attendance?.shortfallMinutes ?? 0);
+  const shortHoursDays = Number(details?.attendance?.shortHoursDays ?? 0);
   const permissionDeduction = Number(details?.attendance?.permissionDeduction ?? (payslip as any).permissionDeduction ?? 0);
   const breakDeduction = Number(details?.attendance?.breakDeduction ?? (payslip as any).breakDeduction ?? 0);
   const lunchDeduction = Number(details?.attendance?.lunchDeduction ?? (payslip as any).lunchDeduction ?? 0);
@@ -155,6 +158,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   // Daily & Hourly Rates
   const dailyRate = details?.rates?.dailyRate || (workingDays > 0 ? Math.round((basicSalary / workingDays) * 100) / 100 : 0);
   const hourlyRate = details?.rates?.hourlyRate || Math.round((dailyRate / 8) * 100) / 100;
+  const formatMinutes = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 
   // Grouped earnings
   const earningsItems = details?.earnings || [
@@ -428,7 +432,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
           {/* 3. Attendance & Calendar Summary Bar */}
           {showAttendance && (
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center p-3.5 rounded-2xl border border-slate-200 text-xs bg-white shadow-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-8 gap-2 text-center p-3.5 rounded-2xl border border-slate-200 text-xs bg-white shadow-xs">
               <div className="border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Working Days</span>
                 <span className="font-bold text-slate-900 text-sm">{workingDays}</span>
@@ -455,9 +459,16 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
               <div className="border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Late Marks</span>
                 <span className="font-bold text-amber-600 text-sm">
-                  {lateCount}
+                  {lateCount} days
                 </span>
-                <span className="block text-[10px] text-amber-400">{formatCurrency(lateDeduction)}</span>
+                <span className="block text-[10px] text-amber-400">{formatMinutes(lateMinutes)} · {formatCurrency(lateDeduction)}</span>
+              </div>
+              <div className="border-r border-slate-100 last:border-none">
+                <span className="text-xs text-slate-400 block font-medium">Short Hours</span>
+                <span className="font-bold text-violet-600 text-sm">
+                  {shortHoursDays} days
+                </span>
+                <span className="block text-[10px] text-violet-400">{formatMinutes(shortfallMinutes)} · {formatCurrency(Number(details?.attendance?.hoursShortfallDeduction || 0))}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-400 block font-medium">Overtime</span>
@@ -471,8 +482,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
           {dailyPayroll.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daily salary calculation</h3><p className="mt-1 text-xs text-slate-500">Per-day salary, LOP and late-arrival impact for this employee.</p></div><span className="text-xs font-semibold text-slate-500">{dailyPayroll.length} days</span></div>
-              <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white"><table className="w-full min-w-[760px] text-left text-[11px]"><thead className="sticky top-0 bg-slate-100 uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Per-day</th><th className="px-3 py-2 text-right">LOP</th><th className="px-3 py-2 text-right">Late</th><th className="px-3 py-2 text-right">Earned</th></tr></thead><tbody className="divide-y divide-slate-100">{dailyPayroll.map((row: any) => <tr key={row.date}><td className="px-3 py-2 text-slate-600">{row.date}</td><td className={`px-3 py-2 font-semibold ${row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" ? "text-amber-700" : "text-emerald-700"}`}>{row.status}</td><td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(row.perDaySalary || 0))}</td><td className="px-3 py-2 text-right font-mono text-rose-600">{Number(row.lopDeduction || 0) ? `-${formatCurrency(Number(row.lopDeduction))}` : formatCurrency(0)}</td><td className="px-3 py-2 text-right font-mono text-amber-600">{Number(row.lateDeduction || 0) ? `-${formatCurrency(Number(row.lateDeduction))}` : formatCurrency(0)}</td><td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td></tr>)}</tbody></table></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daily salary calculation</h3><p className="mt-1 text-xs text-slate-500">Per-day salary, late arrival and short-hours impact for this employee.</p></div><span className="text-xs font-semibold text-slate-500">{dailyPayroll.length} days</span></div>
+              <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white"><table className="w-full min-w-[860px] text-left text-[11px]"><thead className="sticky top-0 bg-slate-100 uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Worked / Required</th><th className="px-3 py-2 text-right">Per-day</th><th className="px-3 py-2 text-right">LOP</th><th className="px-3 py-2 text-right">Late</th><th className="px-3 py-2 text-right">Short hours</th><th className="px-3 py-2 text-right">Earned</th></tr></thead><tbody className="divide-y divide-slate-100">{dailyPayroll.map((row: any) => <tr key={row.date}><td className="px-3 py-2 text-slate-600">{row.date}</td><td className={`px-3 py-2 font-semibold ${row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" ? "text-amber-700" : "text-emerald-700"}`}>{row.status}</td><td className="px-3 py-2 text-right font-mono text-slate-600">{formatMinutes(Number(row.workingMinutes || 0))} / {formatMinutes(Number(row.requiredProductiveMinutes || 0))}</td><td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(row.perDaySalary || 0))}</td><td className="px-3 py-2 text-right font-mono text-rose-600">{Number(row.lopDeduction || 0) ? `-${formatCurrency(Number(row.lopDeduction))}` : formatCurrency(0)}</td><td className="px-3 py-2 text-right font-mono text-amber-600">{Number(row.lateMinutes || 0) ? formatMinutes(Number(row.lateMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono text-violet-600">{Number(row.shortfallMinutes || 0) ? formatMinutes(Number(row.shortfallMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td></tr>)}</tbody></table></div>
             </section>
           )}
 

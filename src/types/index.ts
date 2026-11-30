@@ -409,6 +409,11 @@ export interface Payslip {
   paidLeaveDays?: number;
   unpaidLeaveDays?: number;
   overtimeHours?: number;
+  lateCount?: number;
+  lateMinutes?: number;
+  shortfallMinutes?: number;
+  shortHoursDays?: number;
+  hoursShortfallDeduction?: number;
   basicSalary: number;
   /** Backend payroll records use baseSalary; basicSalary remains for older clients. */
   baseSalary?: number;

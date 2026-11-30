@@ -157,7 +157,10 @@ export default function TeamPunchBoard() {
   const pauseTakenPeople = visible
     .filter((person) => Number(person.breakMinutes || 0) + Number(person.lunchMinutes || 0) + Number(person.activePauseMinutes || 0) > 0)
     .sort((a, b) => (Number(b.breakMinutes || 0) + Number(b.lunchMinutes || 0) + Number(b.activePauseMinutes || 0)) - (Number(a.breakMinutes || 0) + Number(a.lunchMinutes || 0) + Number(a.activePauseMinutes || 0)));
-  const formatMinutes = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  const formatMinutes = (minutes: number) => {
+    const total = Math.max(0, Math.round(Number(minutes) || 0));
+    return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
+  };
   const viewAnalytics = useMemo(() => {
     if (!people.length) return pauseAnalytics;
     const active = visible.filter((person) => person.isOnBreak);
@@ -301,7 +304,7 @@ export default function TeamPunchBoard() {
                     {person.activePauseType === "LUNCH" ? "Lunch" : "Break"} · started {person.activePauseStartedAt ? formatTime(person.activePauseStartedAt) : "—"}
                   </p>
                 </div>
-                <span className="shrink-0 text-xs font-bold tabular-nums text-amber-800">{person.activePauseMinutes ?? 0}m</span>
+                <span className="shrink-0 text-xs font-bold tabular-nums text-amber-800">{formatMinutes(person.activePauseMinutes ?? 0)}</span>
               </div>
             ))}
           </div>
@@ -335,8 +338,8 @@ export default function TeamPunchBoard() {
                     <span className="mt-1 block text-[10px] text-slate-400">Today&apos;s pause time</span>
                   </div>
                   <span className="shrink-0 text-right text-[11px] tabular-nums text-slate-500">
-                    {breakMinutes > 0 && <span className="mr-2 text-orange-700">☕ {breakMinutes}m</span>}
-                    {lunchMinutes > 0 && <span className="text-indigo-700">🍽️ {lunchMinutes}m</span>}
+                    {breakMinutes > 0 && <span className="mr-2 text-orange-700">☕ {formatMinutes(breakMinutes)}</span>}
+                    {lunchMinutes > 0 && <span className="text-indigo-700">🍽️ {formatMinutes(lunchMinutes)}</span>}
                   </span>
                 </button>
               );
