@@ -16,7 +16,7 @@ import AttendanceDateFilter, { ATTENDANCE_RANGES, type AttendanceRangeValue } fr
 import { breakMinutesOf, formatClock, formatHm, localDateKey, lunchMinutesOf, recordDateKey, statusMeta, workedMinutes } from "./attendanceUtils";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
-const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"];
+const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
 const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {

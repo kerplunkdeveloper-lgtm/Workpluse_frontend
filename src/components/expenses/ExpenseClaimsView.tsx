@@ -26,7 +26,7 @@ export default function ExpenseClaimsView() {
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "MANAGER" || role === "HR";
+  const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "DEPARTMENT_MANAGER" || role === "MANAGER" || role === "HR";
 
   const loadClaims = async () => {
     const requestId = ++claimsRequestRef.current;

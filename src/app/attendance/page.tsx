@@ -13,7 +13,7 @@ import { INDIA_TIME_ZONE } from "@/lib/utils";
 import TeamPunchBoard from "@/components/attendance/TeamPunchBoard";
 import { MyAttendanceInsights, TeamToday } from "@/components/attendance/AttendanceInsights";
 
-const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"];
+const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 
 export default function AttendancePage() {
   return (

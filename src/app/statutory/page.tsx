@@ -6,7 +6,7 @@ import StatutoryView from "@/components/statutory/StatutoryView";
 
 export default function StatutoryPage() {
   return (
-    <ProtectedRoute allowedRoles={["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"]}>
+    <ProtectedRoute allowedRoles={["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "MANAGER", "HR"]}>
       <AppLayout>
         <StatutoryView />
       </AppLayout>

@@ -1,4 +1,4 @@
-export type UserRole = "SUPER_ADMIN" | "DEVELOPER" | "COMPANY_ADMIN" | "MANAGER" | "HR" | "EMPLOYEE";
+export type UserRole = "SUPER_ADMIN" | "DEVELOPER" | "COMPANY_ADMIN" | "FINANCE_PAYROLL_ADMIN" | "DEPARTMENT_MANAGER" | "TEAM_LEADER" | "MANAGER" | "HR" | "EMPLOYEE";
 
 export type AttendanceStatus =
   | "PRESENT"

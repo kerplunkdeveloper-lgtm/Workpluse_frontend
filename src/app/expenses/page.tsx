@@ -6,7 +6,7 @@ import ExpenseClaimsView from "@/components/expenses/ExpenseClaimsView";
 
 export default function ExpensesPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "MANAGER", "HR", "EMPLOYEE"]}>
       <AppLayout>
         <ExpenseClaimsView />
       </AppLayout>

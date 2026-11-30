@@ -49,7 +49,7 @@ export default function EmployeeDirectory() {
   const [hrRolesAccess, setHrRolesAccess] = useState(true);
   useEffect(() => { if (viewerRole === "MANAGER" || viewerRole === "HR") orgApi.get().then((res) => setHrRolesAccess(res?.data?.hrAccess?.ROLES !== false)).catch(() => setHrRolesAccess(true)); }, [viewerRole]);
   const canManageAccess = viewerRole === "SUPER_ADMIN" || viewerRole === "COMPANY_ADMIN" || ((viewerRole === "MANAGER" || viewerRole === "HR") && hrRolesAccess);
-  const canManageCompanyAdmins = viewerRole === "COMPANY_ADMIN";
+  const canManageCompanyAdmins = viewerRole === "SUPER_ADMIN" || viewerRole === "COMPANY_ADMIN";
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [pendingAction, setPendingAction] = useState<"DEACTIVATE" | "ACTIVATE" | "DELETE" | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -1136,6 +1136,9 @@ export default function EmployeeDirectory() {
                     <option value="EMPLOYEE">Employee</option>
                     <option value="HR">HR</option>
                     <option value="MANAGER">Manager / Branch Head</option>
+                    {canManageCompanyAdmins && <option value="FINANCE_PAYROLL_ADMIN">Finance / Payroll Admin</option>}
+                    {canManageCompanyAdmins && <option value="DEPARTMENT_MANAGER">Department Manager</option>}
+                    {canManageCompanyAdmins && <option value="TEAM_LEADER">Team Leader</option>}
                     {canManageCompanyAdmins && <option value="COMPANY_ADMIN">Company admin</option>}
                   </Select>
                 </div>
