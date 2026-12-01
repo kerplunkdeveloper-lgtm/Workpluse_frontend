@@ -71,7 +71,7 @@ export default async function LandingPage() {
               "@id": `${siteUrl}/#organization`,
               name: "Clocked",
               url: siteUrl,
-              logo: `${siteUrl}/logo-v2-128.png`,
+              logo: `${siteUrl}/clocked-checkmark-icon.png`,
             },
             {
               "@type": "SoftwareApplication",

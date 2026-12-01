@@ -63,6 +63,18 @@ const addDays = (date: Date, days: number) => {
   return next;
 };
 
+const buildCalendarDays = (month: Date) => {
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cellCount = Math.ceil((firstDay.getDay() + daysInMonth) / 7) * 7;
+  return Array.from({ length: cellCount }, (_, index) =>
+    new Date(month.getFullYear(), month.getMonth(), index - firstDay.getDay() + 1),
+  );
+};
+
+const isInCalendarMonth = (date: Date, month: Date) =>
+  date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+
 const requestCoversDate = (request: LeaveRequest, date: Date) => {
   const start = parseDateOnly(request.startDate);
   const end = parseDateOnly(request.endDate);
@@ -526,21 +538,11 @@ export default function LeavesView() {
   };
 
   const teamCalendarDays = useMemo(() => {
-    const firstDay = new Date(teamCalendarMonth.getFullYear(), teamCalendarMonth.getMonth(), 1);
-    const daysInMonth = new Date(teamCalendarMonth.getFullYear(), teamCalendarMonth.getMonth() + 1, 0).getDate();
-    return Array.from({ length: firstDay.getDay() + daysInMonth }, (_, index) => {
-      if (index < firstDay.getDay()) return null;
-      return new Date(teamCalendarMonth.getFullYear(), teamCalendarMonth.getMonth(), index - firstDay.getDay() + 1);
-    });
+    return buildCalendarDays(teamCalendarMonth);
   }, [teamCalendarMonth]);
 
   const calendarDays = useMemo(() => {
-    const firstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-    const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
-    return Array.from({ length: firstDay.getDay() + daysInMonth }, (_, index) => {
-      if (index < firstDay.getDay()) return null;
-      return new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index - firstDay.getDay() + 1);
-    });
+    return buildCalendarDays(calendarMonth);
   }, [calendarMonth]);
 
   const upcomingLeave = useMemo(() => {
@@ -1029,22 +1031,23 @@ export default function LeavesView() {
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day.slice(0, 2)}</div>)}
               </div>
               <div className="grid grid-cols-7 gap-1 sm:gap-2">
-                {calendarDays.map((day, index) => {
-                  const dayRequests = day ? myRequests.filter((request) => requestCoversDate(request, day)) : [];
-                  const today = day && dateKey(day) === dateKey(new Date());
+                {calendarDays.map((day) => {
+                  const currentMonthDay = isInCalendarMonth(day, calendarMonth);
+                  const dayRequests = currentMonthDay ? myRequests.filter((request) => requestCoversDate(request, day)) : [];
+                  const today = dateKey(day) === dateKey(new Date());
                   return (
                     <div
-                      key={day ? dateKey(day) : `blank-${index}`}
-                      draggable={Boolean(day && dayRequests.filter((request) => request.status === "APPROVED").length === 1)}
+                      key={dateKey(day)}
+                      draggable={Boolean(currentMonthDay && dayRequests.filter((request) => request.status === "APPROVED").length === 1)}
                       onDragStart={() => {
                         const approved = dayRequests.find((request) => request.status === "APPROVED");
                         if (approved) setDraggedLeaveId(approved.id);
                       }}
                       onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }}
-                      role={day ? "button" : undefined}
-                      tabIndex={day ? 0 : undefined}
+                      role={currentMonthDay ? "button" : undefined}
+                      tabIndex={currentMonthDay ? 0 : undefined}
                       onClick={() => {
-                        if (!day || !canApplyLeave) return;
+                        if (!currentMonthDay || !canApplyLeave) return;
                         const selectedDay = dateKey(day);
                         setSelectedTypeId(selectableLeaveTypes[0]?.id || "");
                         setStartDate(selectedDay);
@@ -1055,13 +1058,13 @@ export default function LeavesView() {
                         setApplyModalOpen(true);
                       }}
                       onKeyDown={(event) => {
-                        if (day && (event.key === "Enter" || event.key === " ")) {
+                        if (currentMonthDay && (event.key === "Enter" || event.key === " ")) {
                           event.preventDefault();
                           event.currentTarget.click();
                         }
                       }}
                       onDragOver={(event) => {
-                        if (day && draggedLeaveId) {
+                        if (currentMonthDay && draggedLeaveId) {
                           event.preventDefault();
                           setDragOverDate(dateKey(day));
                         }
@@ -1071,14 +1074,14 @@ export default function LeavesView() {
                         event.preventDefault();
                         const requestId = draggedLeaveId || event.dataTransfer.getData("text/plain");
                         const request = myRequests.find((item) => item.id === requestId);
-                        if (day && request) openDateChangeFromDrop(request, day);
+                        if (currentMonthDay && request) openDateChangeFromDrop(request, day);
                         setDraggedLeaveId(null);
                       }}
-                      className={`min-h-[72px] rounded-xl border p-1.5 sm:min-h-[86px] sm:p-2 ${day ? "cursor-pointer border-slate-100 bg-slate-50/60 transition hover:border-indigo-200 hover:bg-indigo-50/50" : "border-transparent bg-transparent"} ${today ? "ring-2 ring-indigo-200" : ""} ${dragOverDate === (day && dateKey(day)) ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300" : ""} ${day && !canApplyLeave ? "cursor-not-allowed opacity-70" : ""}`}
-                      title={day && canApplyLeave ? "Click to apply for leave on this date" : undefined}
+                      className={`min-h-[72px] rounded-xl border p-1.5 sm:min-h-[86px] sm:p-2 ${currentMonthDay ? "cursor-pointer border-slate-100 bg-slate-50/60 transition hover:border-indigo-200 hover:bg-indigo-50/50" : "border-slate-100/70 bg-slate-50/30"} ${today ? "ring-2 ring-indigo-200" : ""} ${dragOverDate === dateKey(day) ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300" : ""} ${currentMonthDay && !canApplyLeave ? "cursor-not-allowed opacity-70" : ""}`}
+                      title={currentMonthDay && canApplyLeave ? "Click to apply for leave on this date" : undefined}
                     >
-                      {day && <>
-                        <div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : "text-slate-500"}`}>{day.getDate()}</div>
+                      <>
+                        <div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : currentMonthDay ? "text-slate-500" : "text-slate-300"}`}>{day.getDate()}</div>
                         <div className="mt-1 space-y-1">
                           {dayRequests.filter((request) => request.status === "APPROVED").slice(0, 2).map((request) => <button type="button" key={`drag-${request.id}`} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", request.id); setDraggedLeaveId(request.id); }} onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }} onClick={(event) => { event.stopPropagation(); setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} title="Drag approved leave to another date" className="flex w-full cursor-grab items-center gap-1 truncate rounded-md bg-emerald-50 px-1 py-0.5 text-left text-[9px] font-semibold text-emerald-700 active:cursor-grabbing"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /><span className="truncate">{request.leaveType?.code || request.leaveType?.name || "Leave"}</span></button>)}
                           {dayRequests.filter((request) => request.status !== "APPROVED").slice(0, 2).map((request) => {
@@ -1087,7 +1090,7 @@ export default function LeavesView() {
                           })}
                           {dayRequests.length > 2 && <div className="px-1 text-[9px] font-bold text-slate-400">+{dayRequests.length - 2} more</div>}
                         </div>
-                      </>}
+                      </>
                     </div>
                   );
                 })}
@@ -1232,11 +1235,12 @@ export default function LeavesView() {
             </div>}
             <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:gap-2">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day.slice(0, 2)}</div>)}</div>
             <div className="grid grid-cols-7 gap-1 sm:gap-2">
-              {teamCalendarDays.map((day, index) => {
-                const dayRequests = day ? filteredTeamLeave.filter((request) => requestCoversDate(request, day)) : [];
-                const today = day && dateKey(day) === dateKey(new Date());
-                return <div key={day ? dateKey(day) : `team-blank-${index}`} className={`min-h-[82px] rounded-xl border p-1.5 sm:min-h-[100px] sm:p-2 ${day ? "border-slate-100 bg-slate-50/60" : "border-transparent"} ${today ? "ring-2 ring-indigo-200" : ""}`}>
-                  {day && <><div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : "text-slate-500"}`}>{day.getDate()}</div><div className="mt-1 space-y-1">{dayRequests.slice(0, 3).map((request) => <button type="button" key={request.id} onClick={() => setSelectedTeamLeave(request)} className={`flex w-full items-center gap-1.5 truncate rounded-lg border px-1 py-1 text-left text-[9px] font-semibold shadow-sm transition hover:-translate-y-0.5 hover:shadow ${request.status === "APPROVED" ? "border-emerald-100 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-100 bg-rose-50 text-rose-700" : "border-amber-100 bg-amber-50 text-amber-700"}`} title={`View ${employeeDisplayName(request.employee)} profile and leave reason`}><EmployeeAvatar employee={request.employee} /><span className="min-w-0 truncate">{employeeDisplayName(request.employee)}</span></button>)}{dayRequests.length > 3 && <button type="button" onClick={() => setTeamCalendarDate(dateKey(day))} className="w-full rounded-md px-1 py-1 text-left text-[9px] font-bold text-indigo-600 hover:bg-indigo-50">+{dayRequests.length - 3} more people</button>}</div></>}
+              {teamCalendarDays.map((day) => {
+                const currentMonthDay = isInCalendarMonth(day, teamCalendarMonth);
+                const dayRequests = currentMonthDay ? filteredTeamLeave.filter((request) => requestCoversDate(request, day)) : [];
+                const today = dateKey(day) === dateKey(new Date());
+                return <div key={dateKey(day)} className={`min-h-[82px] rounded-xl border p-1.5 sm:min-h-[100px] sm:p-2 ${currentMonthDay ? "border-slate-100 bg-slate-50/60" : "border-slate-100/70 bg-slate-50/30"} ${today ? "ring-2 ring-indigo-200" : ""}`}>
+                  <div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : currentMonthDay ? "text-slate-500" : "text-slate-300"}`}>{day.getDate()}</div><div className="mt-1 space-y-1">{dayRequests.slice(0, 3).map((request) => <button type="button" key={request.id} onClick={() => setSelectedTeamLeave(request)} className={`flex w-full items-center gap-1.5 truncate rounded-lg border px-1 py-1 text-left text-[9px] font-semibold shadow-sm transition hover:-translate-y-0.5 hover:shadow ${request.status === "APPROVED" ? "border-emerald-100 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-100 bg-rose-50 text-rose-700" : "border-amber-100 bg-amber-50 text-amber-700"}`} title={`View ${employeeDisplayName(request.employee)} profile and leave reason`}><EmployeeAvatar employee={request.employee} /><span className="min-w-0 truncate">{employeeDisplayName(request.employee)}</span></button>)}{dayRequests.length > 3 && <button type="button" onClick={() => setTeamCalendarDate(dateKey(day))} className="w-full rounded-md px-1 py-1 text-left text-[9px] font-bold text-indigo-600 hover:bg-indigo-50">+{dayRequests.length - 3} more people</button>}</div>
                 </div>;
               })}
             </div>

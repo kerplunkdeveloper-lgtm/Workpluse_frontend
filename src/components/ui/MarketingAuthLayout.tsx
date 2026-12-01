@@ -19,7 +19,7 @@ import {
 export function ClockedMark({ size = 36 }: { size?: number }) {
   return (
     <span className="inline-flex shrink-0 items-center" style={{ width: size * 3.02, height: size }}>
-      <Image src="/clocked-hrms-lockup.png" alt="Clocked HRMS" width={866} height={288} sizes={`${size * 3.02}px`} className="h-auto w-full object-contain" priority />
+      <Image src="/clocked-peoplemanagement-logo.png" alt="Clocked" width={866} height={288} sizes={`${size * 3.02}px`} className="h-auto w-full object-contain" priority />
     </span>
   );
 }
