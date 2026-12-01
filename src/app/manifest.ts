@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait-primary",
     icons: [
       {
-        src: "/logo-v2-128.png",
+        src: "/clocked-checkmark-icon.png",
         sizes: "128x128",
         type: "image/png",
         purpose: "maskable",

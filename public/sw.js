@@ -86,8 +86,8 @@ messaging.onBackgroundMessage((payload) => {
 
   return self.registration.showNotification(title, {
     body,
-    icon: "/logo-v2-128.png",
-    badge: "/logo-v2-128.png",
+    icon: "/clocked-checkmark-icon.png",
+    badge: "/clocked-checkmark-icon.png",
     silent: false,
     renotify: true,
     vibrate: [120, 80, 120],

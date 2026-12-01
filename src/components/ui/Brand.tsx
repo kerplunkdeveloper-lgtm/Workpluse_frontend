@@ -30,19 +30,22 @@ export default function Brand({
   size = "md",
 }: BrandProps) {
   const s = SIZES[size];
-  const lightLogoSrc = landing ? "/clocked-hrms-lockup-dark.png" : "/clocked-hrms-lockup.png";
+  const lightLogoSrc = landing ? "/clocked-attendance-logo.png" : "/clocked-peoplemanagement-logo.png";
   const content = compact ? (
-    <span className={`${s.mark} flex shrink-0 items-center justify-center rounded-2xl ${inverse ? "bg-[#202653] ring-1 ring-white/15" : "bg-indigo-600 shadow-lg shadow-indigo-600/25"}`}>
-      <Image src="/clocked-clock-icon.png" alt="" width={128} height={128} sizes="48px" className="h-[72%] w-[72%] object-contain" priority />
+    <span className={`${s.mark} flex shrink-0 items-center justify-center rounded-2xl ${inverse ? "" : "bg-indigo-600 shadow-lg shadow-indigo-600/25"}`}>
+      <svg aria-label="Clocked" role="img" viewBox="0 0 64 64" className="h-[72%] w-[72%]" fill="none">
+        <path d="M49 17.5A24 24 0 1 0 49 46.5" stroke={inverse ? "#fff" : "#fff"} strokeWidth="8" strokeLinecap="round" />
+        <path d="m22 32 7 7 14-15" stroke={inverse ? "#fff" : "#fff"} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </span>
   ) : inverse ? (
     <span className={`${s.box} inline-flex shrink-0 items-center`}>
-      <Image src="/clocked-hrms-lockup.png" alt="Clocked HRMS" width={866} height={288} sizes={s.sizes} className="h-auto w-full object-contain drop-shadow-[0_4px_10px_rgba(14,165,233,0.28)]" priority />
+      <Image src="/clocked-peoplemanagement-logo.png" alt="Clocked" width={866} height={288} sizes={s.sizes} className="h-auto w-full object-contain drop-shadow-[0_4px_10px_rgba(14,165,233,0.28)]" priority />
     </span>
   ) : (
     <div className="flex min-w-0 flex-col items-start">
       <span className={`${s.box} inline-flex items-center`}>
-        <Image src={lightLogoSrc} alt="Clocked HRMS" width={2160} height={720} sizes={s.sizes} className="h-auto w-full object-contain" priority />
+        <Image src={lightLogoSrc} alt="Clocked" width={2160} height={720} sizes={s.sizes} className="h-auto w-full object-contain" priority />
       </span>
       {subtitle && <span className="mt-1 block truncate pl-1 text-[10px] font-bold uppercase tracking-[0.16em] leading-none text-slate-500">{subtitle}</span>}
     </div>

@@ -36,9 +36,9 @@ export const metadata: Metadata = {
     images: ["/og.png"],
   },
   icons: {
-    icon: [{ url: "/logo-v2-128.png", type: "image/png", sizes: "128x128" }],
-    shortcut: ["/logo-v2-128.png"],
-    apple: "/logo-v2-128.png",
+    icon: [{ url: "/clocked-checkmark-icon.png", type: "image/png", sizes: "128x128" }],
+    shortcut: ["/clocked-checkmark-icon.png"],
+    apple: "/clocked-checkmark-icon.png",
   },
   appleWebApp: {
     capable: true,

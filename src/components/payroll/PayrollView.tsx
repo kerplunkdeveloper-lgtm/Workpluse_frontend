@@ -42,8 +42,10 @@ export default function PayrollView() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("ALL");
 
   const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
-  // HR prepares payroll; only company admins finalize approval and disbursement.
+  // HR and finance payroll operators are allowed to finalize payroll; the
+  // backend enforces the same role boundary for approval and disbursement.
   const isAdmin = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN";
+  const canFinalizePayroll = isAdmin || role === "HR" || role === "FINANCE_PAYROLL_ADMIN";
   const canDisburseIndividual = isAdmin || role === "HR" || role === "FINANCE_PAYROLL_ADMIN";
   const canGenerate = isAdminOrManager;
   const [cycle, setCycle] = useState<any>(null);
@@ -439,7 +441,7 @@ export default function PayrollView() {
               Generate payroll
             </button>
 
-            {isAdmin && <>
+            {canFinalizePayroll && <>
               <button
                 onClick={handleApproveBatch}
                 disabled={isApproving || payslips.length === 0}
