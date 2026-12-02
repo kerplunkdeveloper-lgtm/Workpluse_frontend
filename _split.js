@@ -23,7 +23,7 @@ const isDefault = (s) => (ts.getCombinedModifierFlags ? false : false) || (s.mod
 const exportIt = (t) => (/^\s*(\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*export\b/.test(t) ? t : t.replace(/(^|\n)((?:async\s+)?(?:function|const|let|interface|type|class)\b)/, "$1export $2"));
 const usesName = (body, name) => new RegExp(`(^|[^A-Za-z0-9_$.])${name}([^A-Za-z0-9_$]|$)`).test(body);
 
-const location = new Map(); // name -> file base (without ext)
+const location = new Map(); 
 for (const m of cfg.moves) for (const n of m.names) {
   if (!top.has(n)) throw new Error("not found: " + n);
   location.set(n, m.to.replace(/\.tsx?$/, ""));

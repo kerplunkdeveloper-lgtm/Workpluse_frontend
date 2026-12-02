@@ -105,8 +105,10 @@ export interface Shift {
   lunchIncluded?: boolean;
   durationMinutes?: number;
   durationHours?: string;
+  durationLabel?: string;
   scheduledWorkMinutes?: number;
   scheduledWorkHours?: string;
+  scheduledWorkLabel?: string;
   workingDays: string;
   flexiblePunching?: boolean;
   totalWorkingMinutes?: number | null;
@@ -265,6 +267,8 @@ export interface AttendanceTodayStatus {
   /** No punch-in is allowed because the assigned shift has ended. */
   punchingClosed?: boolean;
   punchingClosedReason?: string | null;
+  /** The first-half work window has ended and approved afternoon leave is active. */
+  halfDayLeaveActive?: boolean;
   isOnBreak: boolean;
   activePauseType?: "BREAK" | "LUNCH" | null;
   activePauseStartedAt?: string | null;

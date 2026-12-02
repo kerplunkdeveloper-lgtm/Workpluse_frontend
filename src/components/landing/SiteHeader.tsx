@@ -41,7 +41,7 @@ export function SiteHeader() {
       <div
         ref={progressRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2.5px] origin-left bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-400 will-change-transform"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2.5px] origin-left bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-500 will-change-transform"
         style={{ transform: "scaleX(0)" }}
       />
       <div

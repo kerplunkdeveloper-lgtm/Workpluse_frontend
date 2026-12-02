@@ -45,7 +45,16 @@ export default function Brand({
   ) : (
     <div className="flex min-w-0 flex-col items-start">
       <span className={`${s.box} inline-flex items-center`}>
-        <Image src={lightLogoSrc} alt="Clocked" width={2160} height={720} sizes={s.sizes} className="h-auto w-full object-contain" priority />
+        <Image
+          src={lightLogoSrc}
+          alt="Clocked"
+          width={2160}
+          height={720}
+          sizes={s.sizes}
+          className={`h-auto w-full object-contain ${landing ? "brightness-0 saturate-100" : ""}`}
+          style={landing ? { filter: "brightness(0) saturate(100%) invert(34%) sepia(98%) saturate(2474%) hue-rotate(214deg) brightness(96%) contrast(96%)" } : undefined}
+          priority
+        />
       </span>
       {subtitle && <span className="mt-1 block truncate pl-1 text-[10px] font-bold uppercase tracking-[0.16em] leading-none text-slate-500">{subtitle}</span>}
     </div>

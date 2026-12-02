@@ -124,9 +124,15 @@ export default function AnnouncementsCard() {
             const mayChange = isAdmin || item.createdByUserId === user?.id;
             const artwork = celebrationImage(item.title);
             return (
-              <li key={item.id} className={`rounded-2xl p-4 ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+              <li key={item.id} className={`overflow-hidden rounded-2xl ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
+                {artwork && (
+                  <div className="relative aspect-[2.35/1] w-full overflow-hidden bg-indigo-950">
+                    <Image src={artwork.src} alt={artwork.alt} fill sizes="(max-width: 640px) 100vw, 760px" className="object-cover" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+                  </div>
+                )}
+                <div className="relative p-4 sm:p-5">
+                  <div className="min-w-0 pr-16">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
                       {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
                       {item.title}
@@ -138,13 +144,8 @@ export default function AnnouncementsCard() {
                       {item.expiresAt && !item.isExpired ? ` · until ${when(item.expiresAt)}` : ""}
                     </p>
                   </div>
-                  {artwork && (
-                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/80 ring-1 ring-indigo-100 sm:h-20 sm:w-24">
-                      <Image src={artwork.src} alt={artwork.alt} fill sizes="96px" className="object-contain p-1.5" />
-                    </div>
-                  )}
                   {canPost && mayChange && (
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="absolute right-3 top-3 flex items-center gap-1">
                       <button type="button" onClick={() => void togglePin(item)} aria-label={item.pinned ? "Unpin" : "Pin to top"} title={item.pinned ? "Unpin" : "Pin to top"} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white hover:text-indigo-600">
                         {item.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                       </button>

@@ -42,6 +42,16 @@ export const formatHm = (minutes: number) => {
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 };
 
+/** Human-readable work duration for shift cards and assistant answers. */
+export const formatHoursWords = (minutes: number) => {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  if (hours > 0 && mins > 0) return `${hours} hrs ${mins} mins`;
+  if (hours > 0) return `${hours} hrs`;
+  return `${mins} mins`;
+};
+
 /** "07:42:09" — for the live timer. */
 export const formatClock = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000));

@@ -63,6 +63,19 @@ const addDays = (date: Date, days: number) => {
   return next;
 };
 
+const countWeekdays = (startValue: string, endValue: string) => {
+  const start = parseDateOnly(startValue);
+  const end = parseDateOnly(endValue);
+  if (!start || !end || end < start) return 0;
+
+  let days = 0;
+  for (const cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
+    const day = cursor.getDay();
+    if (day !== 0 && day !== 6) days += 1;
+  }
+  return days;
+};
+
 const buildCalendarDays = (month: Date) => {
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -182,6 +195,24 @@ export default function LeavesView() {
   const visibleBalances = balances.filter((balance) => paidLeaveEligibilityOpen || balance.leaveType?.isPaid === false);
   const paidLeaveSummary = balances.find((balance) => balance.monthlyPaidLeave)?.monthlyPaidLeave || null;
   const canApplyLeave = selectableLeaveTypes.length > 0;
+  const selectedLeaveType = leaveTypes.find((type) => type.id === selectedTypeId);
+  const selectedLeaveBalance = balances.find((balance) => balance.leaveTypeId === selectedTypeId);
+  const selectedPaidLeaveRemaining = selectedLeaveType?.isPaid
+    ? selectedLeaveBalance
+      ? Math.max(0, Math.min(
+        Number(selectedLeaveBalance.remainingDays || 0),
+        Number(selectedLeaveBalance.monthlyPaidLeave?.remainingDays ?? Number.POSITIVE_INFINITY),
+      ))
+      : null
+    : null;
+  const selectedLeaveDays = isHalfDay ? 0.5 : countWeekdays(startDate, endDate);
+  const paidLeaveValidationMessage = selectedPaidLeaveRemaining !== null && selectedPaidLeaveRemaining !== undefined
+    ? selectedPaidLeaveRemaining <= 0
+      ? `${selectedLeaveType?.name || "Paid leave"} has no remaining balance.`
+      : selectedLeaveDays > selectedPaidLeaveRemaining
+        ? `Selected dates contain about ${selectedLeaveDays} working days, but only ${selectedPaidLeaveRemaining} day${selectedPaidLeaveRemaining === 1 ? "" : "s"} remain.`
+        : ""
+    : "";
 
   useEffect(() => {
     if (canApprove && searchParams.get("tab") === "COMPANY_LEAVE") setActiveTab("COMPANY_LEAVE");
@@ -384,6 +415,10 @@ export default function LeavesView() {
       toast.error("Please fill all required fields");
       return;
     }
+    if (paidLeaveValidationMessage) {
+      toast.error(paidLeaveValidationMessage);
+      return;
+    }
 
     setSubmittingApply(true);
     try {
@@ -555,6 +590,34 @@ export default function LeavesView() {
       })
       .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
   }, [myRequests]);
+
+  const openComplementaryHalfDay = (request: LeaveRequest) => {
+    const date = String(request.startDate).slice(0, 10);
+    const period = request.halfDayPeriod === "MORNING" ? "AFTERNOON" : "MORNING";
+    setApplyAudience("SELF");
+    setApplyEmployeeId("");
+    setSelectedTypeId(request.leaveTypeId);
+    setStartDate(date);
+    setEndDate(date);
+    setIsHalfDay(true);
+    setHalfDayPeriod(period);
+    setReason(`Complementary ${period.toLowerCase()} half-day leave`);
+    setApplyModalOpen(true);
+  };
+
+  const canApplyComplementaryHalfDay = (request: LeaveRequest) => {
+    if (request.status !== "APPROVED" || !request.halfDayPeriod) return false;
+    const date = String(request.startDate).slice(0, 10);
+    if (String(request.endDate).slice(0, 10) !== date) return false;
+    const opposite = request.halfDayPeriod === "MORNING" ? "AFTERNOON" : "MORNING";
+    return !myRequests.some((candidate) =>
+      candidate.id !== request.id &&
+      String(candidate.startDate).slice(0, 10) === date &&
+      String(candidate.endDate).slice(0, 10) === date &&
+      candidate.halfDayPeriod === opposite &&
+      (candidate.status === "PENDING" || candidate.status === "APPROVED")
+    );
+  };
 
   const submitDateChange = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1106,8 +1169,11 @@ export default function LeavesView() {
                 </div>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{upcomingLeave.length}</span>
               </div>
-              <div className="mt-4 space-y-3">
-                {upcomingLeave.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">No upcoming leave. Your calendar is clear.</div> : upcomingLeave.slice(0, 6).map((request) => {
+              {visibleBalances.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Leave remaining">
+                {visibleBalances.map((balance) => <div key={balance.id} className="min-w-[138px] rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5"><p className="truncate text-[10px] font-bold uppercase tracking-wider text-indigo-600">{balance.leaveType?.name || "Leave"}</p><p className="mt-1 text-lg font-black text-indigo-950">{balance.remainingDays}<span className="ml-1 text-[10px] font-semibold text-indigo-700">remaining</span></p></div>)}
+              </div>}
+              <div className="mt-4 max-h-[360px] space-y-3 overflow-y-auto pr-1">
+                {upcomingLeave.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">No upcoming leave. Your calendar is clear.</div> : upcomingLeave.map((request) => {
                   const tone = statusTone(request.status);
                   const StatusIcon = tone.icon;
                   return <div key={request.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
@@ -1116,10 +1182,13 @@ export default function LeavesView() {
                       <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${tone.badge}`}><StatusIcon className="h-3 w-3" />{tone.label}</span>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-slate-500"><span>{request.halfDayPeriod ? `${request.halfDayPeriod === "MORNING" ? "Morning" : "Afternoon"} half day` : `${request.totalDays} day${Number(request.totalDays) === 1 ? "" : "s"}`}</span><span className="max-w-[65%] truncate text-right" title={request.reason}>{request.reason}</span></div>
-                    {request.status === "APPROVED" && !myDateChanges.some((change) => change.leaveRequestId === request.id && change.status === "PENDING") && <button type="button" onClick={() => { setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} className="mt-3 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-50">Request date change</button>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {request.status === "APPROVED" && !myDateChanges.some((change) => change.leaveRequestId === request.id && change.status === "PENDING") && <button type="button" onClick={() => { setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-50">Request date change</button>}
+                      {canApplyComplementaryHalfDay(request) && <button type="button" onClick={() => openComplementaryHalfDay(request)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100">Apply {request.halfDayPeriod === "MORNING" ? "afternoon" : "morning"} leave</button>}
+                    </div>
                   </div>;
                 })}
-                {upcomingLeave.length > 6 && <p className="text-center text-xs font-semibold text-indigo-600">See all details in My Leave Applications below.</p>}
+                {upcomingLeave.length > 1 && <p className="sticky bottom-0 rounded-xl bg-white/90 py-2 text-center text-[11px] font-semibold text-indigo-600 backdrop-blur">Scroll to see all upcoming leave analysis.</p>}
               </div>
             </section>
           </div>
@@ -1438,11 +1507,30 @@ export default function LeavesView() {
                   <option value="">Select a category...</option>
                   {selectableLeaveTypes.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} ({t.code}) - {t.daysAllowed} days quota
+                      {t.name} ({t.code}) - {t.isPaid === false
+                        ? "no paid-balance restriction"
+                        : (() => {
+                          const balance = balances.find((row) => row.leaveTypeId === t.id);
+                          if (!balance) return "balance unavailable";
+                          const remaining = Math.max(0, Math.min(
+                            Number(balance.remainingDays || 0),
+                            Number(balance.monthlyPaidLeave?.remainingDays ?? Number.POSITIVE_INFINITY),
+                          ));
+                          return `${remaining} day${remaining === 1 ? "" : "s"} remaining`;
+                        })()}
                     </option>
                   ))}
                 </Select>
               </div>
+
+              {selectedLeaveType?.isPaid && selectedLeaveBalance && (
+                <div className={`rounded-xl border px-3 py-2 text-xs ${paidLeaveValidationMessage ? "border-rose-200 bg-rose-50 text-rose-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+                  {paidLeaveValidationMessage || `${selectedPaidLeaveRemaining} day${selectedPaidLeaveRemaining === 1 ? "" : "s"} remaining for ${selectedLeaveType.name}.`}
+                  {!paidLeaveValidationMessage && selectedLeaveBalance.monthlyPaidLeave && (
+                    <span className="ml-1 text-emerald-700">Monthly paid-leave balance is included.</span>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-4">
                 <div>
@@ -1547,7 +1635,7 @@ export default function LeavesView() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingApply}
+                  disabled={submittingApply || Boolean(paidLeaveValidationMessage)}
                   className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center gap-2 shadow-sm"
                 >
                   {submittingApply && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

@@ -108,6 +108,19 @@ const ABSENT_META = {
   icon: Users,
 } as const;
 
+const formatLeaveDate = (value: unknown) => {
+  const date = new Date(String(value || ""));
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
+
+const formatLeaveDateRange = (leave: { startDate?: unknown; endDate?: unknown }) => {
+  const start = formatLeaveDate(leave.startDate);
+  const end = formatLeaveDate(leave.endDate || leave.startDate);
+  return start === end ? start : `${start} – ${end}`;
+};
+
 // Company and platform administrators own the workspace; they are not
 // attendance workforce records. The attendance API applies the same rule,
 // so the dashboard roster must apply it before building KPI breakdown lists.
@@ -209,6 +222,11 @@ export default function DashboardOverview() {
   const [showIncompleteProfiles, setShowIncompleteProfiles] = useState(false);
   const [missingDocumentData, setMissingDocumentData] = useState<{ summary: any; employees: any[] } | null>(null);
   const [showMissingDocuments, setShowMissingDocuments] = useState(false);
+  const [missingDocumentBranchFilter, setMissingDocumentBranchFilter] = useState("ALL");
+  const [missingDocumentLoading, setMissingDocumentLoading] = useState(false);
+
+  const fullEmployeeName = (employee: any) =>
+    String(employee?.name || [employee?.firstName, employee?.lastName].filter(Boolean).join(" ") || employee?.employeeCode || "Employee").trim();
 
   const loadDashboardData = async (silent = false): Promise<void> => {
     if (silent && !canManage) return;
@@ -297,7 +315,7 @@ export default function DashboardOverview() {
             branchesApi.list(),
             departmentsApi.list(),
             employeesApi.celebrations(),
-            employeesApi.getMissingSummary({ limit: 50 }),
+            employeesApi.getMissingSummary({ limit: 200 }),
           ])
         : [
             { status: "fulfilled", value: null },
@@ -382,6 +400,23 @@ export default function DashboardOverview() {
       setIsRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    setMissingDocumentLoading(true);
+    void employeesApi.getMissingSummary({ ...(missingDocumentBranchFilter !== "ALL" ? { branchId: missingDocumentBranchFilter } : {}), limit: 200 })
+      .then((response) => {
+        if (!cancelled) setMissingDocumentData((response as any)?.data || response);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Branch document summary could not be loaded.");
+      })
+      .finally(() => {
+        if (!cancelled) setMissingDocumentLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [canManage, missingDocumentBranchFilter]);
 
   useEffect(() => {
     loadDashboardData();
@@ -1574,6 +1609,8 @@ export default function DashboardOverview() {
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-slate-500">
+                      {formatLeaveDateRange(leave)}
+                      <span className="mx-1.5 text-slate-300">·</span>
                       {leave.status === "APPROVED"
                         ? "Leave approved successfully."
                         : leave.status === "REJECTED"
@@ -2070,6 +2107,14 @@ export default function DashboardOverview() {
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">Employees missing documents</h2>
                 <p className="mt-1 text-xs text-slate-500">Mandatory documents that are missing or rejected.</p>
               </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <span className="sr-only">Filter missing documents by branch</span>
+                <Building2 className="h-4 w-4 text-indigo-500" />
+                <select value={missingDocumentBranchFilter} onChange={(event) => setMissingDocumentBranchFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-indigo-400">
+                  <option value="ALL">All branches</option>
+                  {branchOptions.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </select>
+              </label>
             </div>
             <div className="mt-5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-2xl bg-amber-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">People needing action</p><p className="mt-1 text-2xl font-bold text-amber-950">{missingDocumentData.summary?.employeesWithMissingDocuments ?? 0}</p></div>
@@ -2084,7 +2129,7 @@ export default function DashboardOverview() {
               <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
                 <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500"><span>Employee</span><span>Missing / rejected</span><span>Progress</span></div>
                 <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain">
-                  {missingDocumentData.employees.map((row: any) => <div key={row.employee.id} className="grid grid-cols-1 items-center gap-1 px-3 py-2.5 text-xs transition hover:bg-amber-50 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-3"><span className="min-w-0"><span className="block truncate font-bold text-slate-900">{row.employee.firstName} {row.employee.lastName || ""}</span><span className="block truncate text-[10px] text-slate-500">{row.employee.employeeCode} · {row.employee.branch?.name || "No branch"}</span></span><span className="min-w-0 truncate font-semibold text-amber-800" title={row.missing.map((item: any) => item.label).join(", ")}>{row.missing.map((item: any) => item.label).join(", ")}</span><span className="whitespace-nowrap font-bold text-slate-700">{row.uploadedMandatory}/{row.totalMandatory}</span></div>)}
+                  {missingDocumentLoading ? <div className="px-3 py-8 text-center text-xs text-slate-500">Loading branch compliance…</div> : missingDocumentData.employees.length === 0 ? <div className="px-3 py-8 text-center text-xs font-semibold text-emerald-700">No incomplete profiles in this branch.</div> : missingDocumentData.employees.map((row: any) => <div key={row.employee.id} className="grid grid-cols-1 items-center gap-1 px-3 py-2.5 text-xs transition hover:bg-amber-50 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-3"><span className="min-w-0"><span className="block truncate font-bold text-slate-900">{fullEmployeeName(row.employee)}</span><span className="block truncate text-[10px] text-slate-500">{row.employee.employeeCode || "No employee code"} · {row.employee.branch?.name || "No branch"}</span></span><span className="min-w-0 truncate font-semibold text-amber-800" title={row.missing.map((item: any) => item.label).join(", ")}>{row.missing.map((item: any) => item.label).join(", ")}</span><span className="whitespace-nowrap font-bold text-slate-700">{row.uploadedMandatory}/{row.totalMandatory}</span></div>)}
                 </div>
               </div>)}
               </>

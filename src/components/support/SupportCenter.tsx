@@ -153,7 +153,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
   const activeTickets = view === "queue" ? queue : tickets;
   const openCount = activeTickets.filter((ticket) => !["RESOLVED", "CLOSED"].includes(ticket.status)).length;
   const resolvedCount = activeTickets.filter((ticket) => ["RESOLVED", "CLOSED"].includes(ticket.status)).length;
-  const supportEmail = "vasanth@kerplunkmedia.com";
+  const supportEmail = "support@clocked.work";
 
   const startTicket = (preset?: (typeof QUICK_ISSUES)[number]) => {
     if (preset) {
@@ -282,7 +282,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Help that follows the issue to resolution.</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">Report attendance, payroll, profile, or product problems. Every request keeps its history, owner, priority, and status in one place.</p>
           </div>
-          <div className="flex flex-wrap gap-3"><Button type="button" onClick={() => startTicket()} variant="contained" color="primary" startIcon={<Plus className="h-4 w-4" />} sx={{ borderRadius: 3, px: 2.5, py: 1.3, boxShadow: "0 10px 24px rgba(79,70,229,.28)" }}>Report an issue</Button><Button component="a" href="/assistant" variant="outlined" startIcon={<Sparkles className="h-4 w-4" />} sx={{ borderRadius: 3, px: 2.5, py: 1.3, color: "white", borderColor: "rgba(255,255,255,.2)", "&:hover": { borderColor: "rgba(255,255,255,.5)", bgcolor: "rgba(255,255,255,.08)" } }}>Ask AI assistant</Button></div>
+          <div className="flex flex-wrap items-center gap-3"><Button type="button" onClick={() => startTicket()} variant="contained" color="primary" startIcon={<Plus className="h-4 w-4" />} sx={{ borderRadius: 3, px: 2.5, py: 1.3, boxShadow: "0 10px 24px rgba(79,70,229,.28)" }}>Report an issue</Button><Button component="a" href="/assistant" variant="outlined" startIcon={<Sparkles className="h-4 w-4" />} sx={{ borderRadius: 3, px: 2.5, py: 1.3, color: "white", borderColor: "rgba(255,255,255,.2)", "&:hover": { borderColor: "rgba(255,255,255,.5)", bgcolor: "rgba(255,255,255,.08)" } }}>Ask AI assistant</Button><a href={`mailto:${supportEmail}`} className="text-xs font-semibold text-slate-300 underline-offset-4 hover:text-white hover:underline">{supportEmail}</a></div>
         </div>
       </section>
 
