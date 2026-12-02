@@ -490,7 +490,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           {shootSettlements.length > 0 && (
             <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
               <div className="flex items-center justify-between gap-3">
-                <div><h3 className="text-xs font-bold uppercase tracking-wider text-violet-800">Shoot settlement</h3><p className="mt-1 text-xs text-violet-700">Approved shoot time, travel overtime and claims included in this payslip.</p></div>
+                <div><h3 className="text-xs font-bold uppercase tracking-wider text-violet-800">Shoot settlement</h3><p className="mt-1 text-xs text-violet-700">Approved shoot time, recorded travel time and claims included in this payslip.</p></div>
                 <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-violet-700 ring-1 ring-violet-200">Payroll included</span>
               </div>
               <div className="mt-3 space-y-2">
@@ -498,7 +498,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                   <div key={shoot.id} className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 text-xs sm:grid-cols-5">
                     <div className="col-span-2 sm:col-span-1"><span className="block text-slate-400">Shoot</span><span className="font-semibold text-slate-900">{shoot.shootName || "Shoot"}</span></div>
                     <div><span className="block text-slate-400">Shoot hours</span><span className="font-semibold text-slate-900">{(Number(shoot.approvedShootMinutes || 0) / 60).toFixed(2)}h</span></div>
-                    <div><span className="block text-slate-400">Travel OT</span><span className="font-semibold text-slate-900">{(Number(shoot.approvedTravelOtMinutes || 0) / 60).toFixed(2)}h</span></div>
+                    <div><span className="block text-slate-400">Travel time</span><span className="font-semibold text-slate-900">{(Number(shoot.travelMinutes || 0) / 60).toFixed(2)}h</span></div>
                     <div><span className="block text-slate-400">Claims</span><span className="font-semibold text-slate-900">{formatCurrency(Number(shoot.approvedAllowanceAmount || 0) + Number(shoot.approvedExpenseAmount || 0))}</span></div>
                   </div>
                 ))}
