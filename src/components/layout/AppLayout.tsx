@@ -59,7 +59,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [navQuery, setNavQuery] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Read the persisted preference once. Do not rehydrate this from the route
+  // effect below: navigation must not undo a user's collapse/expand action.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" && window.localStorage.getItem("wp-sidebar-collapsed") === "1"
+  );
   const [pendingPunch, setPendingPunch] = useState<PunchConfirmAction | null>(null);
   const [openSections, setOpenSections] = useState<string[]>(["my-work", "pay", "people", "workplace", "insights"]);
   const [seatCount, setSeatCount] = useState<number | null>(null);
@@ -194,7 +198,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
     if (activeId && !next.includes(activeId)) next = [...next, activeId];
     setOpenSections(next);
-    setSidebarCollapsed(localStorage.getItem("wp-sidebar-collapsed") === "1");
   }, [navLocation]);
 
   // Register this browser for server push so notifications still arrive when
@@ -371,6 +374,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isCheckedIn = Boolean(
     todayStatus?.hasCheckedIn || todayStatus?.attendance?.checkIn
   ) && !Boolean(todayStatus?.hasCheckedOut || todayStatus?.attendance?.checkOut);
+  const hasCheckedOutToday = Boolean(
+    todayStatus?.hasCheckedOut || todayStatus?.attendance?.checkOut
+  );
+  const canPunchIn = !isCheckedIn && !hasCheckedOutToday;
   const isOnBreak = todayStatus?.isOnBreak;
   const isFlexibleShift = Boolean(todayStatus?.flexiblePunching || todayStatus?.shift?.flexiblePunching);
   const punchInBlockedByLeave = !isCheckedIn && todayStatus?.dayOff?.kind === "PERSONAL_LEAVE";
@@ -790,7 +797,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   }`}
                 />
                 <span className="font-semibold text-slate-800 text-xs">
-                  {isCheckedIn ? (isOnBreak ? "On Break" : "Punched In") : "Punched Out"}
+                  {hasCheckedOutToday ? "Shift completed" : isCheckedIn ? (isOnBreak ? "On Break" : "Punched In") : "Punched Out"}
                 </span>
                 <span className="text-slate-300">•</span>
                 <span className="text-xs text-slate-500 flex items-center gap-1">
@@ -799,21 +806,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
 
-              {!isCheckedIn ? (
+              {canPunchIn ? (
                 <button
                   onClick={() => setPendingPunch("CHECK_IN")}
                   disabled={isActionLoading || punchInBlockedByLeave}
                   aria-busy={isActionLoading}
                   className="relative overflow-hidden px-2.5 py-1 text-xs font-semibold rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white shadow-2xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                  title={punchInBlockedByLeave ? "Punch-in disabled while approved leave is active" : "Clock in with geolocation"}
+                  title={punchInBlockedByLeave ? "Punch-in disabled while approved leave is active" : "Punch in with geolocation"}
                 >
                   {isActionLoading && <span aria-hidden="true" className="absolute inset-0 animate-pulse bg-white/15" />}
                   <span className="relative flex items-center gap-1">
                     {isActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                    {isActionLoading ? "Clocking in..." : "Clock In"}
+                    {isActionLoading ? "Punching in..." : "Punch In"}
                   </span>
                 </button>
-            ) : isOnBreak ? (
+              ) : hasCheckedOutToday ? (
+                <span className="rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-500">Completed</span>
+              ) : isOnBreak ? (
                 <button
                   onClick={todayStatus?.activePauseType === "LUNCH" ? endLunch : endBreak}
                   disabled={isActionLoading}
@@ -1208,7 +1217,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     {isCheckedIn ? (isOnBreak ? "On Break" : "Clocked In") : "Clocked Out"}
                   </span>
                 </div>
-                {!isCheckedIn ? (
+                {canPunchIn ? (
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
@@ -1221,6 +1230,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   >
                     {isActionLoading ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" />Punching in...</span> : punchInBlockedByLeave ? "On Leave" : "Punch In"}
                   </button>
+                ) : hasCheckedOutToday ? (
+                  <span className="rounded-lg bg-white/[0.08] px-3 py-1 text-xs font-semibold text-slate-400">Shift completed</span>
                 ) : null}
               </div>
 

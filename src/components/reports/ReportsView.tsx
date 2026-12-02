@@ -9,6 +9,15 @@ import AttendanceReportPdfModal from "./AttendanceReportPdfModal";
 import DatePicker from "@/components/ui/DatePicker";
 import MonthYearPicker, { MONTHS } from "@/components/ui/MonthYearPicker";
 
+const byEmployeeCode = (left: unknown, right: unknown) => {
+  const a = String(left || "").trim();
+  const b = String(right || "").trim();
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+};
+
 export default function ReportsView() {
   const [activeTab, setActiveTab] = useState<"DAILY" | "MONTHLY">("DAILY");
   const [selectedDate, setSelectedDate] = useState(todayLocalKey());
@@ -144,14 +153,14 @@ export default function ReportsView() {
     const code = (r.employee?.employeeCode || "").toLowerCase();
     const matchesSearch = fullName.includes(searchQuery.toLowerCase()) || code.includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
-  });
+  }).sort((a: any, b: any) => byEmployeeCode(a.employee?.employeeCode, b.employee?.employeeCode));
 
   // Filter monthly records by search
   const monthlyRecords = (monthlyReport?.report || []).filter((m: any) => {
     const fullName = (m.name || "").toLowerCase();
     const code = (m.employeeCode || "").toLowerCase();
     return fullName.includes(searchQuery.toLowerCase()) || code.includes(searchQuery.toLowerCase());
-  });
+  }).sort((a: any, b: any) => byEmployeeCode(a.employeeCode, b.employeeCode));
 
   const monthNames = MONTHS;
 

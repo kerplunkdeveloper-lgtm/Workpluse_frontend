@@ -253,7 +253,7 @@ export default function MarketingAuthLayout({ children }: { children: ReactNode 
             </nav>
 
             <a
-              href="mailto:support@clocked.work"
+              href="mailto:info@goclocked.com"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-500 shadow-[0_6px_16px_-12px_rgba(15,23,42,0.45)] hover:text-slate-900"
             >
               <CircleHelp className="h-4 w-4" />

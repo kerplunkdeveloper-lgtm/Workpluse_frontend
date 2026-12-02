@@ -54,12 +54,34 @@ export default function AssistantWidget() {
   const [conversationId, setConversationId] = useState<string>();
   const [serviceStatus, setServiceStatus] = useState<AssistantStatus>();
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", content: "Hello! I am your Clocked AI Assistant. I can help with attendance, leaves, payroll, policies, and HRMS features. How can I help?" }]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const hydratedHistory = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open]);
   useEffect(() => {
     if (!open && !fullScreen) return;
     void aiApi.status().then((response) => setServiceStatus(response.data)).catch(() => setServiceStatus(undefined));
+  }, [open, fullScreen]);
+  useEffect(() => {
+    if ((!open && !fullScreen) || hydratedHistory.current) return;
+    hydratedHistory.current = true;
+    setLoadingHistory(true);
+    void aiApi.conversations()
+      .then(async (response) => {
+        const latest = response.data?.[0];
+        if (!latest?.id) return;
+        const conversation = await aiApi.messages(latest.id);
+        const restored = (conversation.data?.messages || [])
+          .filter((item: any) => item.role === "user" || item.role === "assistant")
+          .map((item: any) => ({ role: item.role, content: item.content } as Message));
+        if (restored.length) {
+          setConversationId(latest.id);
+          setMessages(restored);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingHistory(false));
   }, [open, fullScreen]);
 
   const send = async (value = draft) => {
@@ -96,7 +118,7 @@ export default function AssistantWidget() {
     } finally { setBusy(false); }
   };
 
-  const clear = () => { setConversationId(undefined); setMessages([{ role: "assistant", content: "New conversation started. What would you like to know?" }]); };
+  const clear = () => { hydratedHistory.current = true; setConversationId(undefined); setMessages([{ role: "assistant", content: "New conversation started. What would you like to know?" }]); };
   const autocomplete = draft.trim().length > 0 ? promptLibrary.filter((item) => item.toLowerCase().includes(draft.trim().toLowerCase())).slice(0, 5) : [];
 
   return <>
@@ -104,7 +126,7 @@ export default function AssistantWidget() {
       <header className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-white">
         <div className="flex items-center justify-between"><div className="flex items-center gap-2"><span className="rounded-xl bg-white/15 p-2"><Sparkles className="h-4 w-4" /></span><div><p className="text-sm font-bold">Clocked AI Assistant</p><p className="text-[11px] text-indigo-100">{serviceStatus && (!serviceStatus.enabled || !serviceStatus.providerConfigured) ? "Configuration required" : "Secure, role-aware HRMS help"}</p></div></div><div className="flex items-center gap-1"><button onClick={clear} title="New conversation" className="rounded-lg p-2 hover:bg-white/15"><Plus className="h-4 w-4" /></button>{!fullScreen && <Link href="/assistant" title="Open full assistant" className="rounded-lg p-2 hover:bg-white/15"><Maximize2 className="h-4 w-4" /></Link>}{fullScreen ? <Link href="/dashboard" title="Exit full screen" className="rounded-lg p-2 hover:bg-white/15"><X className="h-4 w-4" /></Link> : <button onClick={() => setOpen(false)} title="Close" className="rounded-lg p-2 hover:bg-white/15"><X className="h-4 w-4" /></button>}</div></div>
       </header>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">{messages.map((m, i) => <div key={i} className={`group flex ${m.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${m.role === "user" ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700"}`}><div>{m.content}</div>{m.role === "assistant" && m.insights?.map((insight, insightIndex) => <InsightCard key={`${insight.tool}-${insightIndex}`} insight={insight} />)}{m.role === "assistant" && m.choices && <ContinueDropdown choices={m.choices} onChoose={(value) => void send(value)} />}{m.role === "assistant" && <button onClick={() => navigator.clipboard?.writeText(m.content).then(() => toast.success("Copied"))} className="mt-1 hidden items-center gap-1 text-[10px] text-slate-400 group-hover:flex"><Copy className="h-3 w-3" /> Copy</button>}</div></div>)}{busy && <div className="flex items-center gap-2 text-xs text-slate-500"><Bot className="h-4 w-4 text-indigo-500" /> Thinking...</div>}<div ref={endRef} /></div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">{loadingHistory && <div className="text-center text-xs text-slate-400">Restoring your last conversation…</div>}{messages.map((m, i) => <div key={i} className={`group flex ${m.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${m.role === "user" ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-700"}`}><div>{m.content}</div>{m.role === "assistant" && m.insights?.map((insight, insightIndex) => <InsightCard key={`${insight.tool}-${insightIndex}`} insight={insight} />)}{m.role === "assistant" && m.choices && <ContinueDropdown choices={m.choices} onChoose={(value) => void send(value)} />}{m.role === "assistant" && <button onClick={() => navigator.clipboard?.writeText(m.content).then(() => toast.success("Copied"))} className="mt-1 hidden items-center gap-1 text-[10px] text-slate-400 group-hover:flex"><Copy className="h-3 w-3" /> Copy</button>}</div></div>)}{busy && <div className="flex items-center gap-2 text-xs text-slate-500"><Bot className="h-4 w-4 text-indigo-500" /> Thinking...</div>}<div ref={endRef} /></div>
       {messages.length === 1 && <div className="flex flex-wrap gap-2 border-t border-slate-100 bg-white px-3 py-3">{suggestions.map((s) => <button key={s} onClick={() => void send(s)} className="rounded-full border border-indigo-100 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">{s}</button>)}</div>}
       <div className="relative border-t border-slate-200 bg-white">
         {autocomplete.length > 0 && <div className="absolute bottom-full left-3 right-3 z-10 overflow-hidden rounded-2xl border border-indigo-100 bg-white p-1 shadow-xl shadow-slate-900/10">{autocomplete.map((item) => <button key={item} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setDraft(item)} className="block w-full rounded-xl px-3 py-2 text-left text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">{item}</button>)}</div>}

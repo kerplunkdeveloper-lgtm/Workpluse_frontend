@@ -780,19 +780,6 @@ export default function ApprovalsInboxView() {
     status: "APPROVED" | "REJECTED",
     minutes: number,
   ) => {
-    if (kind === "TRAVEL" && status === "APPROVED") {
-      const enteredHours = window.prompt(
-        "Enter approved travel OT hours (for example, 2.5 = 2h 30m). You can correct this later.",
-        minutes > 0 ? String(minutes / 60) : "0",
-      );
-      if (enteredHours === null) return;
-      const hours = Number(enteredHours);
-      if (!Number.isFinite(hours) || hours < 0) {
-        toast.error("Enter a valid non-negative travel OT amount.");
-        return;
-      }
-      minutes = Math.round(hours * 60);
-    }
     const reviewNote = status === "REJECTED"
       ? window.prompt(`Reason for rejecting ${kind.toLowerCase()} overtime`)
       : undefined;
@@ -1587,10 +1574,9 @@ export default function ApprovalsInboxView() {
                         <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "SHOOT", "APPROVED", Number(settlement.shootOvertimeMinutes || 0))} className="font-bold text-emerald-700 hover:underline">Approve</button>
                         <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "SHOOT", "REJECTED", 0)} className="font-bold text-rose-700 hover:underline">Reject</button>
                       </div>}
-                      {settlement.travelOvertimeStatus !== "REJECTED" && settlement.status !== "REJECTED" && <div className="flex items-center justify-end gap-2 text-[11px]">
-                        <span className="font-semibold text-orange-700">Travel {minutesLabel(settlement.travelMinutes)} · approved OT {minutesLabel(settlement.approvedTravelOtMinutes || 0)}</span>
-                        <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "APPROVED", Number(settlement.approvedTravelOtMinutes || 0))} className="font-bold text-emerald-700 hover:underline">{settlement.travelOvertimeStatus === "APPROVED" ? "Correct OT" : "Enter OT"}</button>
-                        {settlement.travelOvertimeStatus === "PENDING" && <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "REJECTED", 0)} className="font-bold text-rose-700 hover:underline">Reject</button>}
+                      {settlement.travelOvertimeStatus === "PENDING" && settlement.status !== "REJECTED" && <div className="flex items-center justify-end gap-2 text-[11px]">
+                        <span className="font-semibold text-orange-700">Travel time {minutesLabel(settlement.travelMinutes)}</span>
+                        {settlement.travelOvertimeStatus === "PENDING" && <><button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "APPROVED", Number(settlement.travelMinutes || 0))} className="font-bold text-emerald-700 hover:underline">Approve</button><button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "REJECTED", 0)} className="font-bold text-rose-700 hover:underline">Reject</button></>}
                       </div>}
                       {settlement.status !== "PENDING" && settlement.shootOvertimeStatus !== "PENDING" && settlement.travelOvertimeStatus !== "PENDING" && <StatusBadge status={settlement.status} />}
                     </div>

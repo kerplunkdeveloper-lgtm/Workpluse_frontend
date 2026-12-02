@@ -23,7 +23,7 @@ import { overtimeApi, permissionsApi } from "@/lib/api";
 import { toast } from "sonner";
 import type { Attendance } from "@/types";
 import PunchConfirmDialog from "./PunchConfirmDialog";
-import { breakMinutesOf, lunchMinutesOf, formatClock, formatHm, formatShiftTime, liveWorkedMs, shiftLengthMinutes } from "./attendanceUtils";
+import { breakMinutesOf, lunchMinutesOf, formatClock, formatHm, formatHoursWords, formatShiftTime, liveWorkedMs, shiftLengthMinutes } from "./attendanceUtils";
 
 type PunchAction = "CHECK_IN" | "CHECK_OUT";
 
@@ -120,6 +120,7 @@ export default function PunchClockCard() {
           hasCheckedOut={Boolean(status?.hasCheckedOut || status?.attendance?.checkOut)}
           punchingClosed={Boolean(status?.punchingClosed)}
           punchingClosedReason={status?.punchingClosedReason || null}
+          halfDayLeaveActive={Boolean(status?.halfDayLeaveActive)}
           hasApprovedShoot={Boolean(status?.approvedShoot)}
           hasFlexiblePunching={Boolean(status?.flexiblePunching)}
           isOnBreak={Boolean(status?.isOnBreak)}
@@ -302,6 +303,7 @@ export interface TodayPanelProps {
   hasCheckedOut: boolean;
   punchingClosed?: boolean;
   punchingClosedReason?: string | null;
+  halfDayLeaveActive?: boolean;
   hasApprovedShoot?: boolean;
   hasFlexiblePunching?: boolean;
   isOnBreak: boolean;
@@ -322,7 +324,7 @@ export interface TodayPanelProps {
   now?: number;
 }
 
-export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, overtimeApproved = false, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
+export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, overtimeApproved = false, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
   const [tick, setTick] = useState(() => fixedNow ?? Date.now());
   const working = hasCheckedIn && !hasCheckedOut;
   useEffect(() => {
@@ -331,6 +333,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
     return () => window.clearInterval(id);
   }, [fixedNow, working, activeOvertimeSession]);
   const now = fixedNow ?? tick;
+  const afternoonLeaveActive = halfDayLeaveActive && !hasCheckedIn;
 
   const workedMs = liveWorkedMs(attendance, isOnBreak, now);
   const shiftMinutes = shiftLengthMinutes(shift?.startTime, shift?.endTime);
@@ -356,6 +359,8 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
       ? { label: "On break", dot: "bg-amber-400 animate-pulse" }
       : working
         ? { label: "Working", dot: "bg-emerald-400 animate-pulse" }
+      : afternoonLeaveActive
+        ? { label: "Afternoon leave", dot: "bg-violet-300" }
       : punchingClosed && !hasApprovedShoot && !hasFlexiblePunching
         ? { label: "Punching closed", dot: "bg-amber-400" }
         : { label: "Not punched in", dot: "bg-slate-500" };
@@ -370,6 +375,8 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
       ? isOnBreak
         ? hasFlexiblePunching ? "Your work session is paused." : "Enjoy your break."
         : "Your shift is running."
+      : afternoonLeaveActive
+        ? "Your approved afternoon half-day leave is active."
       : punchingClosed && !hasApprovedShoot && !hasFlexiblePunching
         ? "Your shift has ended for today."
         : `${greeting}${firstName ? `, ${firstName}` : ""}.`;
@@ -416,7 +423,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
             )}
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
+              {!afternoonLeaveActive && <button
                 type="button"
                 onClick={() => onPunch(hasCheckedIn ? "CHECK_OUT" : "CHECK_IN")}
                 disabled={busy || hasCheckedOut || (punchingClosed && !hasCheckedIn && !hasApprovedShoot && !hasFlexiblePunching)}
@@ -432,7 +439,13 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                   {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : hasCheckedOut ? <LockKeyhole className="h-4 w-4" /> : hasCheckedIn ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
                   {busy ? (hasCheckedIn ? "Punching out..." : "Punching in...") : hasCheckedOut ? "Shift completed" : hasCheckedIn ? "Punch out" : punchingClosed && !hasApprovedShoot && !hasFlexiblePunching ? "Punching closed" : hasApprovedShoot ? "Shoot punch in" : hasFlexiblePunching ? "Any-time punch in" : "Punch in"}
                 </span>
-              </button>
+              </button>}
+              {afternoonLeaveActive && (
+                <div className="w-full rounded-2xl bg-violet-400/10 px-5 py-4 text-sm text-violet-100 ring-1 ring-violet-300/25">
+                  <p className="font-semibold">Afternoon half-day leave</p>
+                  <p className="mt-1 text-xs text-violet-200/80">No punch-in is required after the first half of your shift. This day will be recorded as approved leave.</p>
+                </div>
+              )}
               {working && !isOnBreak && (
                 <button type="button" onClick={onStartLunch} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 hover:bg-indigo-400/25 disabled:opacity-50">
                   <Utensils className="h-4 w-4 text-indigo-200" /> <span aria-hidden="true">🍽️</span> Start lunch
@@ -485,7 +498,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
               percent={progress}
               name={shift?.name || "Shift"}
               range={hasFlexiblePunching ? "Any time" : `${formatShiftTime(shift?.startTime)} – ${formatShiftTime(shift?.endTime)}`}
-              caption={hasCheckedIn ? (remaining && remaining > 0 ? `${formatHm(remaining)} left` : "Shift hours met") : `${formatHm(shiftMinutes || 0)} shift`}
+              caption={hasCheckedIn ? (remaining && remaining > 0 ? `${formatHoursWords(remaining)} left` : "Shift hours met") : `${formatHoursWords(shiftMinutes || 0)} shift`}
             />
           )}
         </div>

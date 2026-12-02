@@ -1591,6 +1591,12 @@ export function SiteFooter() {
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             All cloud systems operational
           </div>
+          <a
+            href="mailto:info@goclocked.com"
+            className="mt-4 inline-flex text-sm font-semibold text-indigo-700 transition-colors hover:text-indigo-900 hover:underline"
+          >
+            info@goclocked.com
+          </a>
         </div>
 
         {FOOTER_COLUMNS.map((col) => (

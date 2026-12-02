@@ -2,7 +2,7 @@
 
 import React from "react";
 
-import { INDIA_TIME_ZONE } from "@/lib/utils";
+import { INDIA_TIME_ZONE } from "../../lib/utils";
 
 
 
@@ -160,8 +160,16 @@ export const MOBILE_NAV_SCROLL_KEY = "wp-mobile-nav-scroll";
 
 export function isNavActive(pathname: string | null, href: string) {
   if (!pathname) return false;
-  const [targetPath, targetQuery] = href.split("?");
-  const [currentPath, currentQuery = ""] = pathname.split("?");
+  // Next routes are lowercase, but normalising here keeps active state stable
+  // when a browser/bookmark supplies a different case or trailing slash.
+  const normalisePath = (value: string) => {
+    const path = value.trim().split("?")[0].replace(/\/+$/, "").toLowerCase();
+    return path || "/";
+  };
+  const [rawTargetPath, targetQuery] = href.split("?");
+  const [rawCurrentPath, currentQuery = ""] = pathname.split("?");
+  const targetPath = normalisePath(rawTargetPath);
+  const currentPath = normalisePath(rawCurrentPath);
   if (targetQuery) {
     const target = new URLSearchParams(targetQuery);
     const current = new URLSearchParams(currentQuery);
@@ -169,7 +177,8 @@ export function isNavActive(pathname: string | null, href: string) {
   }
   if (currentQuery) return false;
   if (currentPath === targetPath) return true;
-  return targetPath !== "/dashboard" && currentPath.startsWith(targetPath);
+  // Match nested pages, but never sibling routes such as /payroll-software.
+  return targetPath !== "/dashboard" && currentPath.startsWith(`${targetPath}/`);
 }
 
 export function itemVisible(

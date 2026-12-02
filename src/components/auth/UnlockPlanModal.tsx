@@ -175,7 +175,7 @@ export default function UnlockPlanModal({
 
             <p className="mt-4 text-center text-xs text-slate-500">
               Can't find your code?{" "}
-              <a href="mailto:support@clocked.work" className="text-indigo-600 hover:underline">
+              <a href="mailto:info@goclocked.com" className="text-indigo-600 hover:underline">
                 Contact support
               </a>
             </p>

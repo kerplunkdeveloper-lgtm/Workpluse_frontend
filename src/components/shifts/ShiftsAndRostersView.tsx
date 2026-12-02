@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Employee, Shift } from "@/types";
 import { employeesApi, shiftsApi, shiftOverridesApi } from "@/lib/api";
 import { formatDate, unwrapList } from "@/lib/utils";
-import { formatHm, shiftLengthMinutes } from "@/components/attendance/attendanceUtils";
+import { formatHm, formatHoursWords, shiftLengthMinutes } from "@/components/attendance/attendanceUtils";
 import { CalendarRange, Clock, Plus, Loader2, Pencil, Search, Users, X, Trash2, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
@@ -312,14 +312,14 @@ export default function ShiftsAndRostersView() {
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
                   {(() => {
-                    const shiftMinutes = shiftLengthMinutes(s.startTime, s.endTime) || 0;
+                    const shiftMinutes = Number(s.totalWorkingMinutes) > 0 ? Number(s.totalWorkingMinutes) : (shiftLengthMinutes(s.startTime, s.endTime) || 0);
                     const includedBreak = s.breakIncluded === false ? 0 : Number(s.breakMinutes || 0);
                     const includedLunch = s.lunchIncluded === false ? 0 : Number(s.lunchMinutes || 0);
                     const productiveMinutes = Math.max(0, shiftMinutes - includedBreak - includedLunch);
                     return <>
-                      <div className="flex justify-between"><span className="text-slate-500">Shift window:</span><span className="font-bold text-slate-900">{formatHm(shiftMinutes)} total</span></div>
+                      <div className="flex justify-between"><span className="text-slate-500">Shift hours:</span><span className="font-bold text-slate-900">{formatHoursWords(shiftMinutes)}</span></div>
                       <div className="flex justify-between"><span className="text-slate-500">Included pauses:</span><span className="font-semibold text-indigo-700">{formatHm(includedBreak)} break · {formatHm(includedLunch)} lunch</span></div>
-                      <div className="flex justify-between"><span className="text-slate-500">Productive target:</span><span className="font-semibold text-emerald-700">{formatHm(productiveMinutes)}</span></div>
+                      <div className="flex justify-between"><span className="text-slate-500">Productive target:</span><span className="font-semibold text-emerald-700">{formatHoursWords(productiveMinutes)}</span></div>
                     </>;
                   })()}
                   <div className="flex justify-between">

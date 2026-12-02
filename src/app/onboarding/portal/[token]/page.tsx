@@ -175,7 +175,7 @@ export default function CandidatePortalPage() {
           <p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-slate-400">Clocked onboarding</p>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">Invitation unavailable</h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500">{error || "This invitation link is invalid or has expired. Ask your hiring contact to send a fresh invitation."}</p>
-          <a href="mailto:support@clocked.work" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700">Contact support <ArrowRight className="h-4 w-4" /></a>
+          <a href="mailto:info@goclocked.com" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700">Contact support <ArrowRight className="h-4 w-4" /></a>
         </section>
       </main>
     );

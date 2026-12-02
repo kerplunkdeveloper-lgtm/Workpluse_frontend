@@ -197,40 +197,60 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     return userRef.current?.employee?.branch?.name || null;
   }, []);
 
-  const requestBrowserLocation = useCallback((fresh = false): Promise<GeoCoordinates | null> => {
-    return new Promise((resolve) => {
-      if (typeof window === "undefined" || !navigator.geolocation) {
-        setCurrentLocation(null);
-        setLocationError("This browser cannot read your location. Use your phone or another browser to punch.");
-        resolve(null);
-        return;
-      }
+  const requestBrowserLocation = useCallback(async (fresh = false): Promise<GeoCoordinates | null> => {
+    if (typeof window === "undefined" || !navigator.geolocation) {
+      setLocationError("This browser cannot read your location. Use your phone or another browser to punch.");
+      return null;
+    }
 
+    const readPosition = (options: PositionOptions) => new Promise<GeoCoordinates>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const coords = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          };
-          await applyCoords(coords);
-          resolve(coords);
-        },
-        (error) => {
-    setCurrentLocation(null);
-          setLocationDenied(error.code === error.PERMISSION_DENIED);
-      setLocationError(
-            error.code === error.PERMISSION_DENIED
-              ? "Location is turned off for this site. Allow location in your browser settings so your punch-in can be verified."
-              : error.code === error.TIMEOUT
-                ? "Finding your location is taking too long. Move near a window or turn on GPS, then try again."
-                : "We couldn't find your location right now. Check that location services are on."
-          );
-          resolve(null);
-        },
-  { enableHighAccuracy: true, timeout: fresh ? 15000 : 8000, maximumAge: fresh ? 0 : 15000 }
+        (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy }),
+        reject,
+        options,
       );
     });
+    const describeError = (error: GeolocationPositionError) => {
+      setLocationDenied(error.code === error.PERMISSION_DENIED);
+      setLocationError(
+        error.code === error.PERMISSION_DENIED
+          ? "Location is turned off for this site. Allow location for this site in your browser settings."
+          : error.code === error.TIMEOUT
+            ? "GPS is taking too long. Keep location on, move near a window, and try again."
+            : "We couldn't find your location right now. Check that location services are on.",
+      );
+    };
+
+    let quickCoords: GeoCoordinates | null = null;
+    try {
+      // A recent network/Wi-Fi fix is normally available in under a second.
+      quickCoords = await readPosition({ enableHighAccuracy: false, timeout: 3500, maximumAge: fresh ? 10000 : 30000 });
+      if (Number(quickCoords.accuracy || 0) <= 100) {
+        await applyCoords(quickCoords);
+        return quickCoords;
+      }
+    } catch (error: any) {
+      if (error?.code === error?.PERMISSION_DENIED) {
+        describeError(error);
+        return null;
+      }
+    }
+
+    try {
+      // Upgrade only when the quick fix is missing or too coarse for a safe geofence decision.
+      const preciseCoords = await readPosition({ enableHighAccuracy: true, timeout: fresh ? 10000 : 8000, maximumAge: 0 });
+      await applyCoords(preciseCoords);
+      return preciseCoords;
+    } catch (error: any) {
+      describeError(error);
+      // Keep a coarse fix available so the server can return LOCATION_IMPRECISE
+      // with an actionable message instead of losing the location entirely.
+      if (quickCoords) {
+        await applyCoords(quickCoords);
+        return quickCoords;
+      }
+      return null;
+    }
   }, [applyCoords]);
 
   const updateLocation = useCallback(() => {
@@ -324,6 +344,7 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
           hasCheckedOut,
           punchingClosed: Boolean(raw.punchingClosed),
           punchingClosedReason: raw.punchingClosedReason || null,
+          halfDayLeaveActive: Boolean(raw.halfDayLeaveActive),
           isOnBreak,
           activePauseType: raw.activePauseType || null,
           activePauseStartedAt: raw.activePauseStartedAt || null,
