@@ -845,6 +845,10 @@ export const payrollApi = {
     const res = await api.post(`/payroll/payslips/${id}/disburse`, payload || {});
     return res.data;
   },
+  updatePayslipStatus: async (id: string, status: "PENDING_APPROVAL" | "ON_HOLD" | "APPROVED" | "DISBURSED" | "REJECTED", remarks?: string) => {
+    const res = await api.patch(`/payroll/payslips/${id}/status`, { status, remarks });
+    return res.data;
+  },
   getReports: async (params?: any) => {
     const res = await api.get("/payroll/reports", { params });
     return res.data;
@@ -1172,6 +1176,12 @@ export const chatApi = {
     const res = await api.patch(`/chat/groups/${threadId}`, payload);
     return res.data;
   },
+  uploadGroupAvatar: async (threadId: string, file: File) => {
+    const form = new FormData();
+    form.append("avatar", file);
+    const res = await api.post(`/chat/groups/${threadId}/avatar`, form);
+    return res.data;
+  },
   deleteGroup: async (threadId: string) => {
     const res = await api.delete(`/chat/groups/${threadId}`);
     return res.data;
@@ -1182,6 +1192,14 @@ export const chatApi = {
   },
   send: async (threadId: string, body: string) => {
     const res = await api.post(`/chat/threads/${threadId}/messages`, { body });
+    return res.data;
+  },
+  deleteMessage: async (threadId: string, messageId: string) => {
+    const res = await api.delete(`/chat/threads/${threadId}/messages/${messageId}`);
+    return res.data;
+  },
+  clear: async (threadId: string) => {
+    const res = await api.delete(`/chat/threads/${threadId}/messages`);
     return res.data;
   },
 };

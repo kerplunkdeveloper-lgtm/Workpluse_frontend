@@ -19,6 +19,7 @@ interface EmployeeDocumentsViewProps {
   employeeName?: string;
   employeeCode?: string | null;
   isCurrentUserAdmin?: boolean;
+  canAddNewDocument?: boolean;
   onClose?: () => void;
 }
 
@@ -43,6 +44,7 @@ export default function EmployeeDocumentsView({
   employeeName: initialName,
   employeeCode: initialCode,
   isCurrentUserAdmin = true,
+  canAddNewDocument = false,
   onClose,
 }: EmployeeDocumentsViewProps) {
   const [data, setData] = useState<EmployeeDocumentsData | null>(null);
@@ -53,6 +55,7 @@ export default function EmployeeDocumentsView({
   // Upload / Replace Modal State
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<EmployeeDocumentType>("AADHAAR");
+  const [selectedLabel, setSelectedLabel] = useState("Aadhaar Card");
   const [docTitle, setDocTitle] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -96,6 +99,7 @@ export default function EmployeeDocumentsView({
 
   const handleOpenUpload = (item: EmployeeDocumentChecklistItem, docToReplace?: EmployeeDocument) => {
     setSelectedType(item.type);
+    setSelectedLabel(item.label);
     setSelectedFile(null);
     setFilePreviewUrl(null);
     if (docToReplace) {
@@ -108,6 +112,20 @@ export default function EmployeeDocumentsView({
       setExpiryDate("");
     }
     setUploadModalOpen(true);
+  };
+
+  const handleOpenNewDocument = () => {
+    handleOpenUpload({
+      type: "OTHER",
+      label: "Other document",
+      description: "Add an additional employee document.",
+      isMandatory: false,
+      hasExpiry: false,
+      isUploaded: false,
+      isVerified: false,
+      status: "MISSING",
+      uploadedCount: 0,
+    });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -317,6 +335,17 @@ export default function EmployeeDocumentsView({
         </div>
 
         <div className="flex items-center gap-2">
+          {canAddNewDocument && (
+            <button
+              type="button"
+              onClick={handleOpenNewDocument}
+              className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+              title="Add a new employee document"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              New document
+            </button>
+          )}
           <button
             onClick={loadDocuments}
             disabled={loading}
@@ -696,7 +725,7 @@ export default function EmployeeDocumentsView({
                     {targetDocIdToReplace ? "Replace Document" : "Upload Document"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Slot: <strong className="text-indigo-600">{selectedType.replace(/_/g, " ")}</strong>
+                    Slot: <strong className="text-indigo-600">{selectedLabel}</strong>
                   </p>
                 </div>
               </div>

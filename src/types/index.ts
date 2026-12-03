@@ -133,7 +133,7 @@ export interface Employee {
   flexiblePunching?: boolean;
   ctc?: number;
   gender?: "MALE" | "FEMALE" | null;
-  bloodGroup?: "A_POSITIVE" | "A_NEGATIVE" | "B_POSITIVE" | "B_NEGATIVE" | "AB_POSITIVE" | "AB_NEGATIVE" | "O_POSITIVE" | "O_NEGATIVE" | null;
+  bloodGroup?: "A_POSITIVE" | "A_NEGATIVE" | "B_POSITIVE" | "B_NEGATIVE" | "AB_POSITIVE" | "AB_NEGATIVE" | "A1B_POSITIVE" | "A1B_NEGATIVE" | "O_POSITIVE" | "O_NEGATIVE" | null;
   maritalStatus?: "MARRIED" | "UNMARRIED" | "DIVORCED" | "WIDOWED" | null;
   dateOfBirth?: string | null;
   dateOfJoining?: string | null;
@@ -410,8 +410,13 @@ export interface Payslip {
   year: number;
   workingDays?: number;
   presentDays?: number;
+  halfDays?: number;
   paidLeaveDays?: number;
   unpaidLeaveDays?: number;
+  holidayDays?: number;
+  holidayList?: Array<{ date: string; name: string }>;
+  companyLeaveDays?: number;
+  companyLeaveList?: Array<{ date: string; title: string; isPaid: boolean }>;
   overtimeHours?: number;
   lateCount?: number;
   lateMinutes?: number;
@@ -446,7 +451,7 @@ export interface Payslip {
   /** Backend payroll records use deductionsTotal; totalDeductions remains for older clients. */
   deductionsTotal?: number;
   netSalary: number;
-  status: "DRAFT" | "GENERATED" | "APPROVED" | "PAID" | "DISBURSED" | "PENDING_APPROVAL" | "REJECTED";
+  status: "DRAFT" | "GENERATED" | "APPROVED" | "PAID" | "DISBURSED" | "PENDING_APPROVAL" | "ON_HOLD" | "REJECTED";
   paidAt?: string;
   createdAt: string;
   employee?: Employee;
@@ -580,7 +585,8 @@ export type EmployeeDocumentType =
   | "OFFER_LETTER"
   | "EMPLOYMENT_CONTRACT"
   | "BANK_DOCUMENT"
-  | "OTHER";
+  | "OTHER"
+  | (string & {});
 
 export type DocumentVerificationStatus = "PENDING" | "VERIFIED" | "REJECTED";
 
@@ -589,6 +595,7 @@ export interface EmployeeDocument {
   organizationId: string;
   employeeId: string;
   documentType: EmployeeDocumentType;
+  customDocumentType?: string | null;
   title?: string | null;
   fileName: string;
   fileUrl?: string | null;

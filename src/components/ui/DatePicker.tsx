@@ -60,25 +60,9 @@ function formatYMD(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatDisplayDate(date: Date): string {
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = months[date.getMonth()];
-  const year = date.getFullYear();
-  return `${day} ${month} ${year}`;
+function formatManualDate(date: Date | null): string {
+  if (!date) return "";
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
 }
 
 export default function DatePicker({
@@ -97,6 +81,8 @@ export default function DatePicker({
   size = "md",
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [manualDate, setManualDate] = useState(() => formatManualDate(parseYMD(value)));
+  const [manualError, setManualError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selectedDate = useMemo(() => parseYMD(value), [value]);
@@ -125,6 +111,11 @@ export default function DatePicker({
       setViewYear(selectedDate.getFullYear());
       setViewMonth(selectedDate.getMonth());
     }
+  }, [selectedDate]);
+
+  useEffect(() => {
+    setManualDate(formatManualDate(selectedDate));
+    setManualError("");
   }, [selectedDate]);
 
   // Click outside to close
@@ -217,6 +208,30 @@ export default function DatePicker({
     setPickerMode("calendar");
   };
 
+  const commitManualDate = () => {
+    if (!manualDate.trim()) {
+      setManualError("");
+      onChange("");
+      return;
+    }
+    const match = manualDate.trim().match(/^(\d{2})[-\/.](\d{2})[-\/.](\d{4})$/);
+    if (!match) {
+      setManualError("Use DD/MM/YYYY");
+      return;
+    }
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    const parsed = new Date(year, month - 1, day);
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day || isDateDisabled(parsed)) {
+      setManualError("Enter a valid date");
+      return;
+    }
+    setManualError("");
+    onChange(formatYMD(parsed));
+    setIsOpen(false);
+  };
+
   // Calendar matrix calculations
   const calendarDays = useMemo(() => {
     const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
@@ -306,7 +321,7 @@ export default function DatePicker({
           value={value || ""}
           required={required}
           name={name}
-          id={id}
+          id={id ? `${id}-value` : undefined}
           onChange={() => {}}
           className="sr-only"
           tabIndex={-1}
@@ -314,20 +329,9 @@ export default function DatePicker({
         />
       )}
 
-      {/* Trigger Button */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          if (!disabled) {
-            setIsOpen((prev) => !prev);
-            setPickerMode("calendar");
-          }
-        }}
-        aria-label={ariaLabel}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        className={`group w-full flex items-center justify-between gap-2 ${size === "sm" ? "h-9 px-2.5 py-1 rounded-lg text-xs sm:text-sm" : "px-3.5 py-2.5 rounded-xl text-sm"} border transition-all duration-150 outline-none select-none ${
+      {/* Editable date field. The calendar is opened only with the calendar button. */}
+      <div
+        className={`group w-full flex items-center gap-2 ${size === "sm" ? "h-9 px-2.5 py-1 rounded-lg text-xs sm:text-sm" : "px-3.5 py-2.5 rounded-xl text-sm"} border transition-all duration-150 ${
           isOpen
             ? "border-indigo-500 ring-2 ring-indigo-500/20 bg-white shadow-sm"
             : "border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50/50 shadow-2xs"
@@ -337,21 +341,49 @@ export default function DatePicker({
             : "cursor-pointer text-slate-900"
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`${size === "sm" ? "w-5 h-5 rounded" : "w-7 h-7 rounded-lg"} flex items-center justify-center transition-colors ${
-              selectedDate
-                ? "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100"
-                : "bg-slate-100 text-slate-500 group-hover:text-slate-700"
-            }`}
-          >
-            <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
-          </div>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            if (!disabled) {
+              setIsOpen((prev) => !prev);
+              setPickerMode("calendar");
+            }
+          }}
+          aria-label={ariaLabel}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          className={`${size === "sm" ? "w-5 h-5 rounded" : "w-7 h-7 rounded-lg"} shrink-0 flex items-center justify-center transition-colors ${
+            selectedDate
+              ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
+              : "bg-slate-100 text-slate-500 hover:text-slate-700"
+          } disabled:cursor-not-allowed`}
+        >
+          <CalendarIcon className="w-3.5 h-3.5" />
+        </button>
 
-          <span className={`truncate font-medium ${selectedDate ? "text-slate-900" : "text-slate-400"}`}>
-            {selectedDate ? formatDisplayDate(selectedDate) : placeholder}
-          </span>
-        </div>
+        <input
+          type="text"
+          id={id}
+          value={manualDate}
+          placeholder={placeholder || "DD/MM/YYYY"}
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={disabled}
+          aria-label={`${ariaLabel} (DD/MM/YYYY)`}
+          onChange={(event) => {
+            setManualDate(event.target.value.replace(/[^0-9./-]/g, "").slice(0, 10));
+            setManualError("");
+          }}
+          onBlur={commitManualDate}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitManualDate();
+            }
+          }}
+          className={`min-w-0 flex-1 bg-transparent font-medium outline-none placeholder:text-slate-400 ${selectedDate ? "text-slate-900" : "text-slate-400"}`}
+        />
 
         <div className="flex items-center gap-1 shrink-0">
           {selectedDate && !disabled && (
@@ -368,13 +400,8 @@ export default function DatePicker({
               <X className="w-3 h-3" />
             </span>
           )}
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
-              isOpen ? "rotate-180 text-indigo-500" : "group-hover:text-slate-600"
-            }`}
-          />
         </div>
-      </button>
+      </div>
 
       {/* Premium Calendar Popover */}
       {isOpen && (
@@ -385,6 +412,7 @@ export default function DatePicker({
             align === "right" ? "right-0" : "left-0"
           }`}
         >
+          {manualError && <p className="mb-3 text-[11px] font-medium text-rose-600">{manualError}</p>}
           {/* Header Bar */}
           <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
             {pickerMode === "calendar" ? (

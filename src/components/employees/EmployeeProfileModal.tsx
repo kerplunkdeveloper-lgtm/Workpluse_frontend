@@ -30,6 +30,7 @@ interface EmployeeProfileModalProps {
   initialTab?: "PROFILE" | "DOCUMENTS" | "ASSETS";
   onClose: () => void;
   isCurrentUserAdmin?: boolean;
+  canAddNewDocument?: boolean;
   /** Admin or HR: may edit the profile details. Everyone else sees them read-only. */
   canEdit?: boolean;
   canEditRole?: boolean;
@@ -75,6 +76,7 @@ export default function EmployeeProfileModal({
   initialTab = "DOCUMENTS",
   onClose,
   isCurrentUserAdmin = true,
+  canAddNewDocument = false,
   canEdit = false,
   canEditRole = false,
   canEditCompanyAdminRole = false,
@@ -393,6 +395,7 @@ export default function EmployeeProfileModal({
               employeeName={`${employee.firstName} ${employee.lastName || ""}`.trim()}
               employeeCode={employee.employeeCode}
               isCurrentUserAdmin={isCurrentUserAdmin}
+              canAddNewDocument={canAddNewDocument}
             />
           ) : activeTab === "PROFILE" ? (
             editing ? (

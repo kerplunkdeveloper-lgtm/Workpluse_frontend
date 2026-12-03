@@ -80,6 +80,8 @@ export const BLOOD_GROUPS = [
   { value: "B_NEGATIVE", label: "B-" },
   { value: "AB_POSITIVE", label: "AB+" },
   { value: "AB_NEGATIVE", label: "AB-" },
+  { value: "A1B_POSITIVE", label: "A1B+" },
+  { value: "A1B_NEGATIVE", label: "A1B-" },
   { value: "O_POSITIVE", label: "O+" },
   { value: "O_NEGATIVE", label: "O-" },
 ];
