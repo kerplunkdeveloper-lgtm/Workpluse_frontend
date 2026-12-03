@@ -16,6 +16,7 @@ import {
   firstErrorKey,
   toProfilePayload,
   validateProfile,
+  BLOOD_GROUPS,
   type EmployeeProfileValues,
   type ProfileErrors,
 } from "@/lib/employeeProfile";
@@ -705,6 +706,7 @@ export default function EmployeeDirectory() {
                 )}
                 <th className="py-3.5 px-4 whitespace-nowrap">Employee</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Code</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Blood group</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Designation</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Department</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Branch</th>
@@ -806,6 +808,19 @@ export default function EmployeeDirectory() {
                     </td>
                     <td className="whitespace-nowrap py-3.5 px-4 font-mono text-[13px] font-medium text-indigo-700">
                       {isCompanyAdminAccount(emp) ? <span className="font-sans text-slate-400">—</span> : emp.employeeCode}
+                    </td>
+                    <td className="whitespace-nowrap py-3.5 px-4 text-slate-600">
+                      {isCompanyAdminAccount(emp) ? <span className="text-slate-400">—</span> : canEditEmployee(emp) ? (
+                        <Select
+                          value={emp.bloodGroup || ""}
+                          aria-label="Employee blood group"
+                          onChange={(e) => void updateEmployeeFromTable(emp.id, { bloodGroup: e.target.value || null }, "Blood group updated")}
+                          className="max-w-[140px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800"
+                        >
+                          <option value="">Not provided</option>
+                          {BLOOD_GROUPS.map((group) => <option key={group.value} value={group.value}>{group.label}</option>)}
+                        </Select>
+                      ) : emp.bloodGroup?.replace("_POSITIVE", "+").replace("_NEGATIVE", "-") || <span className="text-slate-400">Not provided</span>}
                     </td>
                     <td className="py-3.5 px-4 text-slate-700">
                       {isCompanyAdminAccount(emp) ? <span className="text-slate-400">—</span> : canEditEmployee(emp) ? (
@@ -1355,6 +1370,7 @@ export default function EmployeeDirectory() {
           isOpen={profileModalOpen}
           initialTab="DOCUMENTS"
           isCurrentUserAdmin
+          canAddNewDocument={canManageAccess}
           // Admin and HR can edit profile details. HR is limited to plain employee accounts (the server enforces it too).
           canEdit={canManageAccess || (viewerRole === "MANAGER" && (selectedEmployeeForProfile.user?.role || "EMPLOYEE") === "EMPLOYEE")}
           canEditRole={canManageAccess}

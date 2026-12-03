@@ -1,5 +1,30 @@
 @import "tailwindcss";
+
 @import "./theme-dark.css";
+
+/* Profile workspace: calm, dense SaaS controls with consistent focus states. */
+.profile-saas-page { isolation: isolate; }
+.profile-saas-panel form label { color: #475569; font-size: 0.8125rem; font-weight: 600; }
+.profile-saas-panel form input:not(.sr-only),
+.profile-saas-panel form select,
+.profile-saas-panel form textarea {
+  min-height: 2.75rem;
+  border-color: #dbe3f0;
+  border-radius: 0.875rem;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.875rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+.profile-saas-panel form input:not(.sr-only):focus,
+.profile-saas-panel form select:focus,
+.profile-saas-panel form textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.12);
+  outline: none;
+}
+.profile-saas-panel form input:not(.sr-only)::placeholder,
+.profile-saas-panel form textarea::placeholder { color: #94a3b8; }
 
 @theme {
   /* Neutrals: Tailwind slate re-tinted toward the brand indigo so sidebar, hero,

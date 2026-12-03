@@ -132,6 +132,12 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const reimbursements = Number(details?.totals?.reimbursements ?? (payslip as any).reimbursements ?? 0);
   const shootSettlements = Array.isArray(details?.shootSettlements) ? details.shootSettlements : [];
   const dailyPayroll = Array.isArray(details?.dailyPayroll) ? details.dailyPayroll : [];
+  const holidayList = Array.isArray(details?.attendance?.holidayList)
+    ? details.attendance.holidayList
+    : (Array.isArray((payslip as any).holidayList) ? (payslip as any).holidayList : []);
+  const companyLeaveList = Array.isArray(details?.attendance?.companyLeaveList)
+    ? details.attendance.companyLeaveList
+    : (Array.isArray((payslip as any).companyLeaveList) ? (payslip as any).companyLeaveList : []);
 
   const grossSalary = Number(details?.totals?.grossSalary || payslip.grossSalary || (basicSalary + hra + transport + special + otherAllowance + overtimePay));
   const totalDeductions = Number(details?.totals?.totalDeductions || payslip.totalDeductions || (payslip as any).deductionsTotal || 0);
@@ -140,6 +146,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   // Deductions breakdown
   const unpaidLeaveDays = Number(details?.attendance?.unpaidLeaveDays ?? (payslip as any).unpaidLeaveDays ?? 0);
   const lopDeduction = Number(details?.attendance?.lopDeduction ?? (payslip as any).unpaidLeaveDeduction ?? (payslip as any).lopDeduction ?? 0);
+  const hoursShortfallDeduction = Number(details?.attendance?.hoursShortfallDeduction ?? (payslip as any).hoursShortfallDeduction ?? 0);
   const lateDeduction = Number(details?.attendance?.lateDeduction ?? (payslip as any).lateDeduction ?? 0);
   const lateCount = Number(details?.attendance?.lateCount ?? (payslip as any).lateCount ?? 0);
   const lateMinutes = Number(details?.attendance?.lateMinutes ?? (payslip as any).lateMinutes ?? 0);
@@ -178,6 +185,13 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: `Loss of Pay (Unpaid Leave - ${unpaidLeaveDays} days)`,
           amount: lopDeduction,
           note: `${unpaidLeaveDays} day(s) @ ${formatCurrency(dailyRate)}/day`,
+        }]
+      : []),
+    ...(hoursShortfallDeduction > 0
+      ? [{
+          label: "Short Hours Deduction",
+          amount: hoursShortfallDeduction,
+          note: `${shortHoursDays} day(s) · ${formatMinutes(shortfallMinutes)} below required productive hours`,
         }]
       : []),
     ...(lateDeduction > 0
@@ -432,45 +446,63 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
           {/* 3. Attendance & Calendar Summary Bar */}
           {showAttendance && (
-            <div className="grid grid-cols-2 sm:grid-cols-8 gap-2 text-center p-3.5 rounded-2xl border border-slate-200 text-xs bg-white shadow-xs">
-              <div className="border-r border-slate-100 last:border-none">
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-center text-xs shadow-xs sm:grid-cols-5 lg:grid-cols-10">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Working Days</span>
                 <span className="font-bold text-slate-900 text-sm">{workingDays}</span>
               </div>
-              <div className="border-r border-slate-100 last:border-none">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Present Days</span>
                 <span className="font-bold text-emerald-600 text-sm">
                   {details?.attendance?.presentDays !== undefined ? details.attendance.presentDays : Number((payslip as any).presentDays || 0)}
                 </span>
               </div>
-              <div className="border-r border-slate-100 last:border-none">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
+                <span className="text-xs text-slate-400 block font-medium">Half Days</span>
+                <span className="font-bold text-orange-600 text-sm">
+                  {Number(details?.attendance?.halfDays ?? (payslip as any).halfDays ?? 0)} days
+                </span>
+              </div>
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Paid Leaves</span>
                 <span className="font-bold text-indigo-600 text-sm">
                   {details?.attendance?.paidLeaveDays !== undefined ? details.attendance.paidLeaveDays : Number((payslip as any).paidLeaveDays || 0)}
                 </span>
               </div>
-              <div className="border-r border-slate-100 last:border-none">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
+                <span className="text-xs text-slate-400 block font-medium">Holidays</span>
+                <span className="font-bold text-sky-600 text-sm">
+                  {Number(details?.attendance?.holidayDays ?? (payslip as any).holidayDays ?? holidayList.length)} days
+                </span>
+              </div>
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
+                <span className="text-xs text-slate-400 block font-medium">Company Leave</span>
+                <span className="font-bold text-cyan-600 text-sm">
+                  {Number(details?.attendance?.companyLeaveDays ?? (payslip as any).companyLeaveDays ?? companyLeaveList.length)} days
+                </span>
+              </div>
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Loss of Pay (LOP)</span>
                 <span className="font-bold text-rose-600 text-sm">
                   {unpaidLeaveDays} days
                 </span>
                 <span className="block text-[10px] text-rose-400">{formatCurrency(lopDeduction)}</span>
               </div>
-              <div className="border-r border-slate-100 last:border-none">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Late Marks</span>
                 <span className="font-bold text-amber-600 text-sm">
                   {lateCount} days
                 </span>
                 <span className="block text-[10px] text-amber-400">{formatMinutes(lateMinutes)} · {formatCurrency(lateDeduction)}</span>
               </div>
-              <div className="border-r border-slate-100 last:border-none">
+              <div className="min-w-0 border-r border-slate-100 last:border-none">
                 <span className="text-xs text-slate-400 block font-medium">Short Hours</span>
                 <span className="font-bold text-violet-600 text-sm">
                   {shortHoursDays} days
                 </span>
                 <span className="block text-[10px] text-violet-400">{formatMinutes(shortfallMinutes)} · {formatCurrency(Number(details?.attendance?.hoursShortfallDeduction || 0))}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-xs text-slate-400 block font-medium">Overtime</span>
                 <span className="font-bold text-sm" style={{ color: primaryColor }}>
                   {overtimeHours} hrs
@@ -478,6 +510,29 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 <span className="block text-[10px]" style={{ color: `${primaryColor}99` }}>{formatCurrency(overtimePay)}</span>
               </div>
             </div>
+          )}
+
+          {(holidayList.length > 0 || companyLeaveList.length > 0) && (
+            <section className="grid gap-3 md:grid-cols-2">
+              {holidayList.length > 0 && (
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h3 className="text-xs font-bold uppercase tracking-wider text-sky-800">Holidays</h3><p className="mt-1 text-xs text-sky-700">Paid holidays included in this payroll cycle.</p></div>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">{holidayList.length} days</span>
+                  </div>
+                  <div className="mt-3 space-y-1.5">{holidayList.map((holiday: any) => <div key={`${holiday.date}-${holiday.name}`} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{holiday.name || "Holiday"}</span><span className="font-mono text-slate-500">{holiday.date}</span></div>)}</div>
+                </div>
+              )}
+              {companyLeaveList.length > 0 && (
+                <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h3 className="text-xs font-bold uppercase tracking-wider text-cyan-800">Company leave</h3><p className="mt-1 text-xs text-cyan-700">Organization or branch leave applied to this employee.</p></div>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-cyan-700 ring-1 ring-cyan-200">{companyLeaveList.length} days</span>
+                  </div>
+                  <div className="mt-3 space-y-1.5">{companyLeaveList.map((leave: any) => <div key={`${leave.date}-${leave.title}`} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{leave.title || "Company leave"} <span className={leave.isPaid ? "text-emerald-600" : "text-rose-600"}>({leave.isPaid ? "Paid" : "Unpaid"})</span></span><span className="font-mono text-slate-500">{leave.date}</span></div>)}</div>
+                </div>
+              )}
+            </section>
           )}
 
           {dailyPayroll.length > 0 && (

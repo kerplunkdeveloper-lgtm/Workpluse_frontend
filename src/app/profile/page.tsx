@@ -309,6 +309,7 @@ export default function ProfilePage() {
                 employeeName={`${employee.firstName} ${employee.lastName || ""}`.trim()}
                 employeeCode={employee.employeeCode}
                 isCurrentUserAdmin={isSuperOrAdmin}
+                canAddNewDocument={["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(user?.role || "")}
               />
             ) : (
               <div className="text-center py-16 text-slate-500">

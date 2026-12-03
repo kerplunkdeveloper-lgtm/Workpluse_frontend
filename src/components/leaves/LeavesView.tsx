@@ -1169,9 +1169,6 @@ export default function LeavesView() {
                 </div>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{upcomingLeave.length}</span>
               </div>
-              {visibleBalances.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Leave balances">
-                {visibleBalances.map((balance) => <div key={balance.id} className="min-w-0 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5"><p className="truncate text-[10px] font-bold uppercase tracking-wider text-indigo-600" title={balance.leaveType?.name || "Leave"}>{balance.leaveType?.name || "Leave"}</p><p className="mt-1 truncate text-lg font-black tabular-nums text-indigo-950">{balance.remainingDays}</p></div>)}
-              </div>}
               <div className="mt-4 max-h-[360px] space-y-3 overflow-y-auto pr-1">
                 {upcomingLeave.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">No upcoming leave. Your calendar is clear.</div> : upcomingLeave.map((request) => {
                   const tone = statusTone(request.status);

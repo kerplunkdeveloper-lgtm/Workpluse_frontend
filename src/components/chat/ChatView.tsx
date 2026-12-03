@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { chatApi, getSessionAccessToken } from "@/lib/api";
 
 import { useAuth } from "@/context/AuthContext";
-import { ArrowLeft, Info, Loader2, MessageSquare, Plus, Search, Send, Smile, Users } from "lucide-react";
+import { ArrowLeft, Eraser, Info, Loader2, MessageSquare, MoreVertical, Plus, Search, Send, Smile, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Person, ChatMessage, Thread } from "./chatTypes";
 import { MESSAGE_PAGE_SIZE, MAX_MESSAGE_LENGTH, toList, metaOf, personName, roleLabel, timeOf, dayLabel } from "./chatUtils";
@@ -21,6 +21,12 @@ const listStamp = (iso?: string) => {
   return d.toDateString() === new Date().toDateString()
     ? timeOf(iso)
     : d.toLocaleDateString([], { day: "numeric", month: "short" });
+};
+
+const mergeMessages = (existing: ChatMessage[], incoming: ChatMessage[]) => {
+  const byId = new Map(existing.map((message) => [message.id, message]));
+  incoming.forEach((message) => byId.set(message.id, message));
+  return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 };
 
 /* ── Component ──────────────────────────────────────────────────────────── */
@@ -56,6 +62,7 @@ export default function ChatView() {
 
   const [channelOpen, setChannelOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [chatActionsOpen, setChatActionsOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -82,6 +89,12 @@ export default function ChatView() {
           const frame = JSON.parse(event.data);
           if (frame?.type === "chat:presence:snapshot" && Array.isArray(frame.userIds)) setOnlineUsers(new Set(frame.userIds));
           if (frame?.type === "chat:presence" && frame.userId) setOnlineUsers((current) => { const next = new Set(current); if (frame.online) next.add(frame.userId); else next.delete(frame.userId); return next; });
+          if (frame?.type === "chat:message" && frame.message?.action === "deleted" && frame.message.messageId) {
+            setMessages((current) => current.map((message) => message.id === frame.message.messageId ? { ...message, body: "This message was deleted", deletedAt: frame.message.deletedAt || new Date().toISOString() } : message));
+          }
+          if (frame?.type === "chat:message" && frame.message?.id) {
+            setMessages((current) => activeIdRef.current === frame.message.threadId ? mergeMessages(current, [frame.message as ChatMessage]) : current);
+          }
         } catch { /* ignore malformed realtime frames */ }
       };
     };
@@ -111,12 +124,6 @@ export default function ChatView() {
     const interval = window.setInterval(loadThreads, 20000);
     return () => window.clearInterval(interval);
   }, [loadThreads]);
-
-  const mergeMessages = (existing: ChatMessage[], incoming: ChatMessage[]) => {
-    const byId = new Map(existing.map((m) => [m.id, m]));
-    incoming.forEach((m) => byId.set(m.id, m));
-    return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  };
 
   const openThread = useCallback(async (threadId: string) => {
     activeIdRef.current = threadId;
@@ -281,6 +288,28 @@ export default function ChatView() {
     }
   };
 
+  const deleteMessage = async (messageId: string) => {
+    if (!activeId || !window.confirm("Delete this message for everyone?")) return;
+    try {
+      await chatApi.deleteMessage(activeId, messageId);
+      setMessages((current) => current.map((message) => message.id === messageId ? { ...message, body: "This message was deleted", deletedAt: new Date().toISOString() } : message));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Message could not be deleted.");
+    }
+  };
+
+  const clearChat = async () => {
+    if (!activeId || !window.confirm("Clear this chat from your account? Other members will keep their messages.")) return;
+    try {
+      await chatApi.clear(activeId);
+      setMessages([]);
+      setChatActionsOpen(false);
+      toast.success("Chat cleared");
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Chat could not be cleared.");
+    }
+  };
+
   const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -345,7 +374,7 @@ export default function ChatView() {
             isActive ? "bg-indigo-50 ring-1 ring-indigo-100" : "hover:bg-slate-50"
           }`}
         >
-          <span className="relative"><Avatar label={info.title} channel={info.channel} />{!info.channel && onlineUsers.has(otherMember(t)?.id || "") && <span aria-label="Online" className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}</span>
+          <span className="relative"><Avatar label={info.title} avatarUrl={t.avatarUrl} channel={info.channel} />{!info.channel && onlineUsers.has(otherMember(t)?.id || "") && <span aria-label="Online" className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
               <span className={`truncate text-sm ${isActive ? "font-bold text-indigo-950" : "font-semibold text-slate-900"}`}>
@@ -570,7 +599,7 @@ export default function ChatView() {
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                {activeInfo && <Avatar label={activeInfo.title} channel={activeInfo.channel} size="lg" />}
+                <span className="relative">{activeInfo && <Avatar label={activeInfo.title} avatarUrl={activeThread?.avatarUrl} channel={activeInfo.channel} size="lg" />}{activeInfo && !activeInfo.channel && onlineUsers.has(otherMember(activeThread!)?.id || "") && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}</span>
                 <div className="min-w-0">
                   <h2 className="truncate text-base font-bold text-slate-950">
                     {activeInfo?.channel ? `# ${activeInfo.title}` : activeInfo?.title}
@@ -584,9 +613,11 @@ export default function ChatView() {
                         {activeThread.members.length > 3 ? ` +${activeThread.members.length - 3}` : ""}
                       </span>
                     )}
+                    {activeInfo && !activeInfo.channel && onlineUsers.has(otherMember(activeThread!)?.id || "") && <span className="font-semibold text-emerald-600">· Online</span>}
+                    {activeInfo?.channel && activeThread?.members && <span className="font-semibold text-emerald-600">· {activeThread.members.filter((member) => onlineUsers.has(member.user?.id || member.userId || "")).length} online</span>}
                   </p>
                 </div>
-                {activeThread && <button type="button" onClick={() => setProfileOpen(true)} className="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" title="View conversation profile"><Info className="h-4 w-4" /> <span className="hidden sm:inline">Profile</span></button>}
+                {activeThread && <div className="relative ml-auto flex items-center gap-2"><button type="button" onClick={() => setProfileOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" title="View conversation profile"><Info className="h-4 w-4" /> <span className="hidden sm:inline">Profile</span></button><button type="button" onClick={() => setChatActionsOpen((open) => !open)} aria-label="Chat actions" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-sm hover:bg-slate-50"><MoreVertical className="h-4 w-4" /></button>{chatActionsOpen && <div className="absolute right-0 top-11 z-20 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"><button type="button" onClick={() => void clearChat()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"><Eraser className="h-3.5 w-3.5 text-slate-500" /> Clear chat</button></div>}</div>}
               </header>
 
               <div ref={scrollRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="Messages" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
@@ -627,14 +658,19 @@ export default function ChatView() {
                                 {row.showSender && !row.own && activeInfo?.channel && (
                                   <span className="mb-1 px-1 text-[11px] font-bold text-slate-600">{personName(row.msg.sender)}</span>
                                 )}
+                                <div className="group/message relative">
                                 <div
                                   className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-6 ${
-                                    row.own
+                                    row.msg.deletedAt
+                                      ? "rounded-bl-md border border-slate-200 bg-slate-100 italic text-slate-500"
+                                      : row.own
                                       ? "keep-white rounded-br-md bg-indigo-600 shadow-sm shadow-indigo-600/20"
                                       : "rounded-bl-md border border-slate-200 bg-white text-slate-900 shadow-xs"
                                   }`}
                                 >
                                   {row.msg.body}
+                                </div>
+                                {!row.msg.deletedAt && (row.own || canManageChannel) && <button type="button" onClick={() => void deleteMessage(row.msg.id)} aria-label="Delete message" title="Delete message" className="absolute -right-8 top-1 hidden rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 group-hover/message:block"><Trash2 className="h-3.5 w-3.5" /></button>}
                                 </div>
                                 {row.showSender && <span className="mt-1 px-1 text-[10px] tabular-nums text-slate-500">{timeOf(row.msg.createdAt)}</span>}
                               </div>
@@ -711,6 +747,7 @@ export default function ChatView() {
           canManage={canManageChannel}
           onClose={() => setProfileOpen(false)}
           onUpdated={renameActiveChannel}
+          onAvatarUpdated={(avatarUrl) => setThreads((current) => current.map((thread) => thread.id === activeId ? { ...thread, avatarUrl } : thread))}
           onDeleted={removeActiveChannel}
           profilePerson={activeThread.isDirect ? otherMember(activeThread) : null}
         />

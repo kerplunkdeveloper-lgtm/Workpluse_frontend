@@ -34,6 +34,7 @@ export default function PayrollView() {
   const [isDisbursing, setIsDisbursing] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [disbursingPayslipId, setDisbursingPayslipId] = useState<string | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<"RECORDS" | "SALARY" | "TEMPLATES">("RECORDS");
   const [expandedDailyId, setExpandedDailyId] = useState<string | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -96,8 +97,13 @@ export default function PayrollView() {
               lopDeduction: preview.deductions?.unpaidLeaveDeduction || 0,
               unpaidLeaveDeduction: preview.deductions?.unpaidLeaveDeduction || 0,
               presentDays: preview.attendanceSummary?.presentDays || 0,
+              halfDays: preview.attendanceSummary?.halfDays || 0,
               paidLeaveDays: preview.attendanceSummary?.paidLeaveDays || 0,
               unpaidLeaveDays: preview.attendanceSummary?.unpaidLeaveDays || 0,
+              holidayDays: preview.attendanceSummary?.holidayDays || 0,
+              holidayList: preview.attendanceSummary?.holidayList || [],
+              companyLeaveDays: preview.attendanceSummary?.companyLeaveDays || 0,
+              companyLeaveList: preview.attendanceSummary?.companyLeaveList || [],
               overtimeHours: preview.attendanceSummary?.overtimeHours || 0,
               lateCount: preview.attendanceSummary?.lateCount || 0,
               lateDeduction: preview.deductions?.lateDeduction || 0,
@@ -344,6 +350,22 @@ export default function PayrollView() {
     }
   };
 
+  const handlePayslipStatusChange = async (slip: Payslip, status: "PENDING_APPROVAL" | "ON_HOLD" | "APPROVED" | "DISBURSED" | "REJECTED") => {
+    if (status === slip.status) return;
+    setUpdatingStatusId(slip.id);
+    try {
+      const res = await payrollApi.updatePayslipStatus(slip.id, status);
+      if (!res?.success) throw new Error(res?.message || "Could not update payroll status");
+      toast.success(`Salary status changed to ${status === "PENDING_APPROVAL" ? "In Process" : status === "ON_HOLD" ? "Hold" : status === "DISBURSED" ? "Done" : status}`);
+      await loadPayslips();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Could not update payroll status");
+      await loadPayslips();
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   // Exactly one header action is primary: whichever step comes next in generate → approve → disburse.
   const allApproved = payslips.length > 0 && payslips.every((p) => ["APPROVED", "PAID", "DISBURSED"].includes(String(p.status)));
   const allPaid = payslips.length > 0 && payslips.every((p) => ["PAID", "DISBURSED"].includes(String(p.status)));
@@ -359,26 +381,9 @@ export default function PayrollView() {
   });
   const employeeOptions = Array.from(new Map(
     [
-      ...payrollEmployees.map((employee) => ({
-        id: employee.id,
-        firstName: employee.firstName,
-        lastName: employee.lastName,
-        employeeCode: employee.employeeCode,
-        branchId: employee.branchId,
-        branch: employee.branch,
-      })),
-      ...allDisplayPayslips.map((slip) => ({
-        id: slip.employeeId || (slip.employee as any)?.id,
-        firstName: (slip.employee as any)?.firstName || (slip.employee as any)?.name || "Employee",
-        lastName: (slip.employee as any)?.lastName || "",
-        employeeCode: (slip.employee as any)?.employeeCode,
-        branchId: (slip.employee as any)?.branchId,
-        branch: (slip.employee as any)?.branch,
-      })),
-    ]
-      .filter((employee) => employee.id)
-      .filter((employee) => selectedBranchId === "ALL" || employee.branchId === selectedBranchId || employee.branch?.name === branches.find((branch) => branch.id === selectedBranchId)?.name)
-      .map((employee) => [employee.id, employee]),
+      ...payrollEmployees.map((employee) => ({ id: employee.id, firstName: employee.firstName, lastName: employee.lastName, employeeCode: employee.employeeCode, branchId: employee.branchId, branch: employee.branch })),
+      ...allDisplayPayslips.map((slip) => ({ id: slip.employeeId || (slip.employee as any)?.id, firstName: (slip.employee as any)?.firstName || (slip.employee as any)?.name || "Employee", lastName: (slip.employee as any)?.lastName || "", employeeCode: (slip.employee as any)?.employeeCode, branchId: (slip.employee as any)?.branchId, branch: (slip.employee as any)?.branch })),
+    ].filter((employee) => employee.id).filter((employee) => selectedBranchId === "ALL" || employee.branchId === selectedBranchId || employee.branch?.name === branches.find((branch) => branch.id === selectedBranchId)?.name).map((employee) => [employee.id, employee]),
   ).values()).sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
   const showingPreview = payslips.length === 0 && previewRows.length > 0;
   const totalDisbursement = displayPayslips.reduce((acc, p) => acc + (Number(p.netSalary) || 0), 0);
@@ -465,22 +470,6 @@ export default function PayrollView() {
               <span className="text-xs font-medium text-slate-500">Payroll processing access is restricted to HR and admins.</span>
             )}
 
-            <button
-              onClick={() => void handleExportExcel()}
-              disabled={displayPayslips.length === 0}
-              className="px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 font-semibold text-sm flex items-center gap-1.5 transition disabled:opacity-50"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Excel
-            </button>
-            <button
-              onClick={handleExportPdf}
-              disabled={displayPayslips.length === 0}
-              className="px-3 py-2 rounded-xl text-rose-700 hover:bg-rose-50 font-semibold text-sm flex items-center gap-1.5 transition disabled:opacity-50"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              PDF
-            </button>
           </div>
         )}
       </div>
@@ -530,7 +519,7 @@ export default function PayrollView() {
         <SalaryStructuresView />
       ) : (
         <>
-          {isAdminOrManager && (
+          {false && isAdminOrManager && (
             <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40 p-4 shadow-xs">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -681,17 +670,29 @@ export default function PayrollView() {
                       {formatCurrency(slip.netSalary)}
                     </td>
                     <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          slip.status === "PAID" || slip.status === "DISBURSED"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : slip.status === "APPROVED"
-                            ? "bg-sky-50 text-sky-700 border-sky-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }`}
-                      >
-                        {slip.status}
-                      </span>
+                      {showingPreview ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border bg-slate-50 text-slate-500 border-slate-200">Preview</span>
+                      ) : (
+                        <select
+                          value={slip.status}
+                          disabled={updatingStatusId === slip.id || slip.status === "DISBURSED"}
+                          onChange={(event) => void handlePayslipStatusChange(slip, event.target.value as "PENDING_APPROVAL" | "ON_HOLD" | "APPROVED" | "DISBURSED" | "REJECTED")}
+                          className={`rounded-full px-2.5 py-1 text-xs font-bold border outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                            slip.status === "DISBURSED" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                            slip.status === "APPROVED" ? "bg-sky-50 text-sky-700 border-sky-200" :
+                            slip.status === "ON_HOLD" ? "bg-rose-50 text-rose-700 border-rose-200" :
+                            "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                          aria-label={`Salary status for ${slip.employee?.employeeCode || "employee"}`}
+                        >
+                          <option value="DRAFT">Draft</option>
+                          <option value="PENDING_APPROVAL">In Process</option>
+                          <option value="ON_HOLD">Hold</option>
+                          <option value="APPROVED">Approved</option>
+                          <option value="DISBURSED">Done</option>
+                          <option value="REJECTED">Rejected</option>
+                        </select>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {showingPreview ? (

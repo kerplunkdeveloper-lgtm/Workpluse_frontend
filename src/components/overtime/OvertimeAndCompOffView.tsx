@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { compOffApi, overtimeApi } from "@/lib/api";
-import { formatDate, formatTime, unwrapList, unwrapItem } from "@/lib/utils";
+import { formatDate, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
 import { Layers, Clock, Plus, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
@@ -178,6 +178,13 @@ export default function OvertimeAndCompOffView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setOvertimeModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500"
+          >
+            <Plus className="h-4 w-4" />
+            Request Overtime
+          </button>
           <div className="group relative">
             <button
               onClick={() => setModalOpen(true)}
@@ -397,7 +404,8 @@ export default function OvertimeAndCompOffView() {
                 <DatePicker
                   value={overtimeDate}
                   onChange={(val) => setOvertimeDate(val)}
-                  placeholder="Select overtime date"
+                  placeholder="DD/MM/YYYY"
+                  min={todayLocalKey()}
                   required
                 />
               </div>

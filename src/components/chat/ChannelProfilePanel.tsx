@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Bell, Hash, Loader2, Mail, Save, Trash2, UserRound, Users, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Bell, Camera, Hash, Loader2, Mail, Save, Trash2, UserRound, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { chatApi } from "@/lib/api";
 import { Person, Thread } from "./chatTypes";
@@ -14,6 +14,7 @@ export function ChannelProfilePanel({
   canManage,
   onClose,
   onUpdated,
+  onAvatarUpdated,
   onDeleted,
   profilePerson,
 }: {
@@ -21,12 +22,15 @@ export function ChannelProfilePanel({
   canManage: boolean;
   onClose: () => void;
   onUpdated: (title: string) => void;
+  onAvatarUpdated: (avatarUrl: string | null) => void;
   onDeleted: () => void;
   profilePerson?: Person | null;
 }) {
   const [title, setTitle] = useState(thread.title || "");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const isDirect = thread.isDirect === true;
   const directUser = profilePerson || thread.members?.[0]?.user;
   const displayName = isDirect ? personName(directUser) : `#${thread.title || "General"}`;
@@ -67,6 +71,22 @@ export function ChannelProfilePanel({
     }
   };
 
+  const uploadAvatar = async (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) return toast.error("Choose a JPG, PNG, WebP or GIF image up to 2 MB.");
+    setUploadingAvatar(true);
+    try {
+      const res = await chatApi.uploadGroupAvatar(thread.id, file);
+      onAvatarUpdated(res?.data?.avatarUrl || null);
+      toast.success("Channel avatar updated");
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Channel avatar could not be updated.");
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[2px]" onClick={onClose}>
       <aside role="dialog" aria-modal="true" aria-labelledby="channel-profile-title" onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
@@ -74,7 +94,7 @@ export function ChannelProfilePanel({
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-indigo-50 via-white to-violet-50" />
           <div className="relative flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="relative"><Avatar label={isDirect ? displayName : thread.title || "Channel"} channel={!isDirect} size="lg" />{isDirect && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}</span>
+            <span className="relative"><Avatar label={isDirect ? displayName : thread.title || "Channel"} avatarUrl={thread.avatarUrl} channel={!isDirect} size="lg" />{!isDirect && canManage && <><input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(event) => void uploadAvatar(event.target.files?.[0])} /><button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar} aria-label="Upload channel avatar" className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-indigo-600 text-white shadow-md hover:bg-indigo-500 disabled:opacity-60">{uploadingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}</button></>}{isDirect && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />}</span>
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">{isDirect ? "Team member" : "Channel profile"}</p>
               <h2 id="channel-profile-title" className="mt-1 truncate text-lg font-bold text-slate-950">{displayName}</h2>

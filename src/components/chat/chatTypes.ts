@@ -28,11 +28,13 @@ export interface ChatMessage {
   createdAt: string;
   senderUserId?: string;
   sender?: Person | null;
+  deletedAt?: string | null;
 }
 
 export interface Thread {
   id: string;
   title?: string | null;
+  avatarUrl?: string | null;
   isDirect?: boolean;
   createdAt?: string;
   updatedAt?: string;
