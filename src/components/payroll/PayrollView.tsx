@@ -7,7 +7,7 @@ import { branchesApi, employeesApi, payrollApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, unwrapList } from "@/lib/utils";
 import { formatCycleDate } from "@/lib/payrollCycle";
-import { Receipt, Calculator, Send, Download, Eye, CheckCircle2, AlertCircle, Loader2, DollarSign, TrendingUp, Palette, Layers, FileSpreadsheet, FileText, MapPin, Users, X } from "lucide-react";
+import { Receipt, Calculator, Send, Download, Eye, CheckCircle2, AlertCircle, Loader2, DollarSign, TrendingUp, Palette, Layers, FileSpreadsheet, FileText, MapPin, Users, Search, X } from "lucide-react";
 import ExcelJS from "exceljs";
 import PayslipModal from "./PayslipModal";
 import dynamic from "next/dynamic";
@@ -41,6 +41,7 @@ export default function PayrollView() {
   const [payrollEmployees, setPayrollEmployees] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState("ALL");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("ALL");
+  const [employeeSearch, setEmployeeSearch] = useState("");
 
   const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
   // HR and finance payroll operators are allowed to finalize payroll; the
@@ -376,8 +377,10 @@ export default function PayrollView() {
   const displayPayslips = allDisplayPayslips.filter((s) => {
     const branchId = (s.employee as any)?.branchId;
     const branchName = (s.employee as any)?.branch?.name;
+    const employeeText = `${(s.employee as any)?.firstName || ""} ${(s.employee as any)?.lastName || ""} ${(s.employee as any)?.employeeCode || ""}`.toLowerCase();
+    const matchesSearch = !employeeSearch.trim() || employeeText.includes(employeeSearch.trim().toLowerCase());
     const matchesBranch = selectedBranchId === "ALL" || branchId === selectedBranchId || branches.find((b) => b.id === selectedBranchId)?.name === branchName;
-    return matchesBranch && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
+    return matchesSearch && matchesBranch && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
   });
   const employeeOptions = Array.from(new Map(
     [
@@ -519,20 +522,24 @@ export default function PayrollView() {
         <SalaryStructuresView />
       ) : (
         <>
-          {false && isAdminOrManager && (
+          {isAdminOrManager && (
             <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40 p-4 shadow-xs">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-2 text-sm font-bold text-slate-900"><Download className="h-4 w-4 text-indigo-600" />Payroll downloads</p>
                   <p className="mt-1 text-xs text-slate-500">Choose a branch or employee, then download the exact filtered view as Excel or PDF.</p>
                 </div>
-                {(selectedBranchId !== "ALL" || selectedEmployeeId !== "ALL") && (
-                  <button type="button" onClick={() => { setSelectedBranchId("ALL"); setSelectedEmployeeId("ALL"); }} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800">
+                {(selectedBranchId !== "ALL" || selectedEmployeeId !== "ALL" || employeeSearch.trim()) && (
+                    <button type="button" onClick={() => { setSelectedBranchId("ALL"); setSelectedEmployeeId("ALL"); setEmployeeSearch(""); }} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800">
                     <X className="h-3.5 w-3.5" /> Clear filters
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
+                  <input value={employeeSearch} onChange={(event) => setEmployeeSearch(event.target.value)} placeholder="Search employee or code" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+                </label>
                 <label className="relative block">
                   <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
                   <select value={selectedBranchId} onChange={(event) => { setSelectedBranchId(event.target.value); setSelectedEmployeeId("ALL"); }} className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
