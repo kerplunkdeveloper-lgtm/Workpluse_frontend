@@ -43,7 +43,10 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
   "connect-src 'self' https: wss: https://www.google-analytics.com https://region1.google-analytics.com",
-  "frame-src https://res.cloudinary.com https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com https://www.google.com https://maps.google.com",
+  // Authenticated document previews are fetched as Blob URLs before being
+  // rendered in the PDF iframe. Allow only same-origin/Blob frames; external
+  // frame sources remain explicitly allow-listed below.
+  "frame-src 'self' blob: https://res.cloudinary.com https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com https://www.google.com https://maps.google.com",
   "worker-src 'self' blob:",
 ].join("; ");
 

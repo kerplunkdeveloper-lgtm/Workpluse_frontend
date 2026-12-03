@@ -178,13 +178,6 @@ export default function OvertimeAndCompOffView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setOvertimeModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-semibold text-sm flex items-center gap-2 transition"
-          >
-            <Clock className="w-4 h-4" />
-            Request Overtime
-          </button>
           <div className="group relative">
             <button
               onClick={() => setModalOpen(true)}

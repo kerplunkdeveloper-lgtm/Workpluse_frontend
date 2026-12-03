@@ -226,7 +226,14 @@ export default function EmployeeDocumentsView({
     setPreviewUrl(null);
     employeesApi.getDocumentContent(employeeId, previewDoc.id)
       .then((blob) => {
-        if (!cancelled) setPreviewUrl(URL.createObjectURL(blob));
+        const isPdf =
+          previewDoc.mimeType?.toLowerCase() === "application/pdf" ||
+          previewDoc.fileName?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf") ||
+          previewDoc.fileUrl?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf");
+        const previewBlob = isPdf
+          ? new Blob([blob], { type: "application/pdf" })
+          : blob;
+        if (!cancelled) setPreviewUrl(URL.createObjectURL(previewBlob));
       })
       .catch(() => {
         if (!cancelled) toast.error("Could not load document preview");

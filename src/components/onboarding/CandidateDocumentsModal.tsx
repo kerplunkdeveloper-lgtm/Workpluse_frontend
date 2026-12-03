@@ -85,7 +85,8 @@ export default function CandidateDocumentsModal({ candidateId, candidateName, on
   const loadPreview = async (doc: CandidateDocument) => {
     if (previewUrls[doc.id]) return previewUrls[doc.id];
     const blob = await onboardingApi.getCandidateDocumentContent(candidateId, doc.id);
-    const url = URL.createObjectURL(blob);
+    const previewBlob = isPdf(doc) ? new Blob([blob], { type: "application/pdf" }) : blob;
+    const url = URL.createObjectURL(previewBlob);
     previewUrlsRef.current[doc.id] = url;
     setPreviewUrls((current) => ({ ...current, [doc.id]: url }));
     return url;

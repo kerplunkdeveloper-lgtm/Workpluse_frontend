@@ -41,7 +41,9 @@ export default function PendingDocumentVerificationCard() {
   const preview = async (document: PendingDocument) => {
     try {
       const blob = await employeesApi.getDocumentContent(document.employeeId, document.id);
-      const url = URL.createObjectURL(blob);
+      const isPdf = document.fileName?.split(/[?#]/)[0].toLowerCase().endsWith(".pdf");
+      const previewBlob = isPdf ? new Blob([blob], { type: "application/pdf" }) : blob;
+      const url = URL.createObjectURL(previewBlob);
       window.open(url, "_blank", "noopener,noreferrer");
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error: any) {
