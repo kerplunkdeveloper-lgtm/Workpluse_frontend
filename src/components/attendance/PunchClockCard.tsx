@@ -3,7 +3,6 @@
 import React, { useEffect, useId, useState } from "react";
 import {
   Coffee,
-  Clock,
   Pause,
   LockKeyhole,
   Play,
@@ -79,23 +78,6 @@ export default function PunchClockCard() {
   const activeOvertimeSession = status?.attendance?.overtimeRequests?.find(
     (request) => request.status === "APPROVED" && request.otCheckIn && !request.otCheckOut,
   ) || null;
-  const approvedOvertimeRequest = status?.attendance?.overtimeRequests?.find(
-    (request) => request.status === "APPROVED" && !request.otCheckIn && !request.otCheckOut,
-  ) || null;
-
-  const handleOvertimeStart = async () => {
-    setOvertimeBusy(true);
-    try {
-      const result = await overtimeApi.start();
-      if (result?.success) {
-        toast.success("Overtime started. End it when you finish.");
-        await ctx.refreshStatus();
-      } else toast.error(result?.message || "Could not start overtime");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || error?.message || "Could not start overtime");
-    } finally { setOvertimeBusy(false); }
-  };
-
   const handleOvertimeEnd = async () => {
     if (!activeOvertimeSession) return;
     setOvertimeBusy(true);
@@ -133,8 +115,6 @@ export default function PunchClockCard() {
           onStartLunch={() => void ctx.startLunch()}
           onEndLunch={() => void ctx.endLunch()}
           activeOvertimeSession={activeOvertimeSession}
-          overtimeApproved={Boolean(approvedOvertimeRequest || activeOvertimeSession)}
-          onStartOvertime={() => void handleOvertimeStart()}
           onEndOvertime={() => void handleOvertimeEnd()}
           overtimeBusy={overtimeBusy}
         />
@@ -316,15 +296,13 @@ export interface TodayPanelProps {
   onStartLunch: () => void;
   onEndLunch: () => void;
   activeOvertimeSession?: { id: string; otCheckIn?: string | null; otCheckOut?: string | null } | null;
-  overtimeApproved?: boolean;
-  onStartOvertime: () => void;
   onEndOvertime: () => void;
   overtimeBusy?: boolean;
   /** Fixed clock for previews/tests; omitted in the app so the timer ticks. */
   now?: number;
 }
 
-export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, overtimeApproved = false, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
+export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
   const [tick, setTick] = useState(() => fixedNow ?? Date.now());
   const working = hasCheckedIn && !hasCheckedOut;
   useEffect(() => {
@@ -468,15 +446,15 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                   <Coffee className="h-4 w-4 text-amber-300" /> <span aria-hidden="true">☕</span> Start break
                 </button>
               )}
-              {hasCheckedOut && (overtimeApproved || activeOvertimeSession) && (
+              {hasCheckedOut && activeOvertimeSession && (
                 <button
                   type="button"
-                  onClick={activeOvertimeSession ? onEndOvertime : onStartOvertime}
+                  onClick={onEndOvertime}
                   disabled={busy || overtimeBusy}
                   className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 hover:bg-indigo-400/25 disabled:opacity-50"
                 >
-                  {overtimeBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}
-                  {activeOvertimeSession ? "End overtime" : "Start overtime"}
+                  {overtimeBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Timer className="h-4 w-4" />}
+                  End overtime
                 </button>
               )}
             </div>

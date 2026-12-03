@@ -1272,7 +1272,11 @@ export const onboardingApi = {
     return res.data;
   },
   getCandidateDocumentContent: async (candidateId: string, documentId: string) => {
-    const res = await api.get(`/onboarding/${candidateId}/documents/${documentId}/content`, { responseType: "blob" });
+    const res = await api.get(`/onboarding/${candidateId}/documents/${documentId}/content`, {
+      responseType: "blob",
+      skipTransientRetry: true,
+      headers: { "Cache-Control": "no-cache" },
+    });
     return res.data as Blob;
   },
   hrVerify: async (id: string, payload: any) => {
@@ -1308,7 +1312,11 @@ export const onboardingApi = {
     return res.data;
   },
   getPortalDocumentContent: async (token: string, documentId: string) => {
-    const res = await api.get(`/onboarding/portal/${token}/documents/${documentId}/content`, { responseType: "blob" });
+    const res = await api.get(`/onboarding/portal/${token}/documents/${documentId}/content`, {
+      responseType: "blob",
+      skipTransientRetry: true,
+      headers: { "Cache-Control": "no-cache" },
+    });
     return res.data as Blob;
   },
   updatePortalProfile: async (token: string, payload: any) => {
@@ -1438,6 +1446,8 @@ export const employeesApi = {
   getDocumentContent: async (employeeId: string, documentId: string) => {
     const res = await api.get(`/employees/${employeeId}/documents/${documentId}/content`, {
       responseType: "blob",
+      skipTransientRetry: true,
+      headers: { "Cache-Control": "no-cache" },
     });
     return res.data as Blob;
   },

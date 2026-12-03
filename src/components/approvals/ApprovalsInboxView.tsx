@@ -776,7 +776,7 @@ export default function ApprovalsInboxView() {
 
   const handleReviewShootSettlementOvertime = (
     id: string,
-    kind: "SHOOT" | "TRAVEL",
+    kind: "SHOOT",
     status: "APPROVED" | "REJECTED",
     minutes: number,
   ) => {
@@ -787,13 +787,12 @@ export default function ApprovalsInboxView() {
     return review(
       `shoot-${kind.toLowerCase()}-ot-act`,
       `Saving ${kind.toLowerCase()} overtime decision...`,
-      (st) => `${kind === "TRAVEL" ? "Travel" : "Shoot"} overtime ${st.toLowerCase()}!`,
+      (st) => `Shoot overtime ${st.toLowerCase()}!`,
       () => shootSettlementsApi.reviewOvertime(id, {
         kind,
         status,
         reviewNote,
-        approvedShootOtMinutes: kind === "SHOOT" ? minutes : undefined,
-        approvedTravelOtMinutes: kind === "TRAVEL" ? minutes : undefined,
+        approvedShootOtMinutes: minutes,
       }),
       status,
     );
@@ -1574,11 +1573,7 @@ export default function ApprovalsInboxView() {
                         <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "SHOOT", "APPROVED", Number(settlement.shootOvertimeMinutes || 0))} className="font-bold text-emerald-700 hover:underline">Approve</button>
                         <button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "SHOOT", "REJECTED", 0)} className="font-bold text-rose-700 hover:underline">Reject</button>
                       </div>}
-                      {settlement.travelOvertimeStatus === "PENDING" && settlement.status !== "REJECTED" && <div className="flex items-center justify-end gap-2 text-[11px]">
-                        <span className="font-semibold text-orange-700">Travel time {minutesLabel(settlement.travelMinutes)}</span>
-                        {settlement.travelOvertimeStatus === "PENDING" && <><button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "APPROVED", Number(settlement.travelMinutes || 0))} className="font-bold text-emerald-700 hover:underline">Approve</button><button type="button" onClick={() => handleReviewShootSettlementOvertime(settlement.id, "TRAVEL", "REJECTED", 0)} className="font-bold text-rose-700 hover:underline">Reject</button></>}
-                      </div>}
-                      {settlement.status !== "PENDING" && settlement.shootOvertimeStatus !== "PENDING" && settlement.travelOvertimeStatus !== "PENDING" && <StatusBadge status={settlement.status} />}
+                      {settlement.status !== "PENDING" && settlement.shootOvertimeStatus !== "PENDING" && <StatusBadge status={settlement.status} />}
                     </div>
                   </td>
                 </tr>

@@ -122,15 +122,6 @@ body {
   background: var(--background);
 }
 
-/* Keep one clear Travel OT action area. The older duplicate review panels are
-   hidden while the inline verification workflow remains the source of truth. */
-.shoot-settlement-shell > section:nth-of-type(3),
-.shoot-settlement-shell > section:nth-of-type(4),
-.shoot-settlement-shell > section:nth-of-type(5) {
-  display: none;
-}
-
-
 .marketing-grid {
   background-image: radial-gradient(rgba(148, 163, 184, 0.35) 0.7px, transparent 0.7px);
   background-size: 18px 18px;
