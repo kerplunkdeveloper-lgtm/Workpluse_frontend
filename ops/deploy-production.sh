@@ -16,6 +16,29 @@ HEALTH_URL=http://127.0.0.1:3000/
 mkdir -p "$RELEASES"
 PREVIOUS=""
 if [[ -L "$CURRENT" ]]; then PREVIOUS=$(readlink -f "$CURRENT"); fi
+
+# Keep the current release and one rollback release before allocating another
+# complete Next.js tree. Cleanup must happen before npm ci because npm can
+# temporarily need another copy of the dependency tree while extracting it.
+if [[ -d "$RELEASES" ]]; then
+  find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' \
+    | sort -nr | tail -n +3 | cut -d' ' -f2- \
+    | while IFS= read -r old; do
+        [[ -n "$old" ]] || continue
+        [[ "$old" == "$PREVIOUS" ]] && continue
+        [[ "$old" == "$(readlink -f "$CURRENT" 2>/dev/null || true)" ]] && continue
+        echo "Removing old inactive release $(basename "$old")"
+        rm -rf -- "$old"
+      done
+fi
+
+AVAILABLE_KB=$(df -Pk "$APP_ROOT" | awk 'NR==2 {print $4}')
+MIN_FREE_KB=$((1024 * 1024))
+if [[ "${AVAILABLE_KB:-0}" -lt "$MIN_FREE_KB" ]]; then
+  echo "Not enough disk space for a frontend release: ${AVAILABLE_KB:-0} KB free; need at least ${MIN_FREE_KB} KB" >&2
+  exit 20
+fi
+
 RELEASE="$RELEASES/$SHA"
 if [[ -e "$RELEASE" ]]; then
   ACTIVE_RELEASE=""
@@ -40,7 +63,7 @@ tar -C "$WORKDIR/source" --exclude=.git -cf - . | tar -C "$RELEASE" -xf -
 if [[ -f "$APP_ROOT/.env.production" ]]; then ln -s "$APP_ROOT/.env.production" "$RELEASE/.env.production"; fi
 # Next.js can exceed Node's default heap during the TypeScript phase on the
 # small production instances. Keep the limit explicit for reproducible deploys.
-(cd "$RELEASE" && npm ci && NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=2048" NEXT_PUBLIC_API_URL="$API_URL" npm run build)
+(cd "$RELEASE" && npm cache verify >/dev/null 2>&1 || true; npm ci --no-audit --no-fund && NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=2048" NEXT_PUBLIC_API_URL="$API_URL" npm run build)
 ln -sfn "$RELEASE" "$CURRENT.next"
 mv -Tf "$CURRENT.next" "$CURRENT"
 restart_from() {

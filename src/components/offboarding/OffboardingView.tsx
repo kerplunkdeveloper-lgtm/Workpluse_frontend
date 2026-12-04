@@ -42,6 +42,7 @@ export default function OffboardingView() {
   const [initiateComments, setInitiateComments] = useState("");
   const [initiateNoticeDays, setInitiateNoticeDays] = useState("30");
   const [initiateLwd, setInitiateLwd] = useState("");
+  const [terminateImmediately, setTerminateImmediately] = useState(false);
   const [isSubmittingExit, setIsSubmittingExit] = useState(false);
 
   // Documents Modal State
@@ -190,6 +191,7 @@ export default function OffboardingView() {
         employeeComments: initiateComments,
         noticePeriodDays: Number(initiateNoticeDays) || 30,
         preferredLastWorkingDate: initiateLwd || undefined,
+        terminateImmediately: initiateExitType === "TERMINATION" && terminateImmediately,
       });
 
       if (res?.success) {
@@ -198,6 +200,7 @@ export default function OffboardingView() {
         setInitiateEmployeeId("");
         setInitiateReason("");
         setInitiateComments("");
+        setTerminateImmediately(false);
         loadExits();
       }
     } catch (err: any) {
@@ -671,6 +674,7 @@ export default function OffboardingView() {
                   <p className="text-xs text-slate-500">Launch offboarding, notice period & clearances</p>
                 </div>
               </div>
+
               <button
                 onClick={() => setInitiateModalOpen(false)}
                 className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900"
@@ -723,6 +727,21 @@ export default function OffboardingView() {
                 </div>
               </div>
 
+              {initiateExitType === "TERMINATION" && (
+                <label className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={terminateImmediately}
+                    onChange={(e) => setTerminateImmediately(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rose-600"
+                  />
+                  <span>
+                    <span className="block font-semibold text-rose-900">Terminate immediately (without notice period)</span>
+                    <span className="block mt-0.5 text-rose-700">Effective today. The employee account is deactivated immediately; payroll and Full & Final settlement remain available for processing.</span>
+                  </span>
+                </label>
+              )}
+
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Preferred Last Working Day (Optional)</label>
                 <input
@@ -740,7 +759,7 @@ export default function OffboardingView() {
                   onChange={(e) => setInitiateReason(e.target.value)}
                   rows={2}
                   required
-                  placeholder="e.g. Better opportunity / Relocation / Education"
+                  placeholder={initiateExitType === "TERMINATION" ? "Required: policy reason, misconduct, redundancy, etc." : "e.g. Better opportunity / Relocation / Education"}
                   className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-rose-500"
                 />
               </div>
@@ -770,7 +789,7 @@ export default function OffboardingView() {
                   className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm shadow-sm flex items-center gap-2 cursor-pointer"
                 >
                   {isSubmittingExit && <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />}
-                  Submit Separation Request
+                  {terminateImmediately && initiateExitType === "TERMINATION" ? "Terminate employee" : "Submit Separation Request"}
                 </button>
               </div>
             </form>
