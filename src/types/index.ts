@@ -200,6 +200,7 @@ export interface Attendance {
   breakMinutes?: number;
   lunchMinutes?: number;
   totalPauseMinutes?: number;
+  totalAttendanceMinutes?: number;
   scheduledWorkMinutes?: number;
   overtimeMinutes?: number;
   workHours?: number;

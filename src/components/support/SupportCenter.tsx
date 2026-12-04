@@ -46,6 +46,10 @@ interface SupportTicket {
   category: string;
   priority: TicketPriority;
   status: TicketStatus;
+  supportTeam?: string | null;
+  requestType?: string | null;
+  assetType?: string | null;
+  expectedDeliveryDate?: string | null;
   sourcePage?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -56,6 +60,7 @@ interface SupportTicket {
 
 const CATEGORIES = [
   ["BUG", "Bug or broken screen"],
+  ["IT_SUPPORT", "IT support & equipment"],
   ["ATTENDANCE", "Attendance or avatar"],
   ["PAYROLL", "Payroll or payslip"],
   ["PROFILE", "Profile or account"],
@@ -69,6 +74,7 @@ const QUICK_ISSUES = [
   { icon: FileWarning, tone: "indigo", title: "Something is broken", description: "A page, button, or workflow is not working as expected.", subject: "A screen or workflow is not working", category: "BUG", priority: "NORMAL" as TicketPriority },
   { icon: Clock3, tone: "amber", title: "Attendance issue", description: "Punches, timesheets, or attendance history look wrong.", subject: "Attendance information is incorrect", category: "ATTENDANCE", priority: "HIGH" as TicketPriority },
   { icon: MessageCircle, tone: "violet", title: "Payroll question", description: "Payslips, salary calculations, or payroll records need attention.", subject: "I need help with payroll or payslip", category: "PAYROLL", priority: "NORMAL" as TicketPriority },
+  { icon: Ticket, tone: "sky", title: "Request equipment", description: "Ask for a mouse, laptop, replacement, repair, or software access.", subject: "I need IT equipment or support", category: "IT_SUPPORT", priority: "NORMAL" as TicketPriority },
 ] as const;
 
 const FAQS = [
@@ -148,6 +154,9 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("BUG");
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
+  const [requestType, setRequestType] = useState("NEW_EQUIPMENT");
+  const [assetType, setAssetType] = useState("");
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const activeTickets = view === "queue" ? queue : tickets;
@@ -161,6 +170,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
       setDescription("");
       setCategory(preset.category);
       setPriority(preset.priority);
+      if (preset.category === "IT_SUPPORT") setRequestType("NEW_EQUIPMENT");
     }
     setShowCreate(true);
   };
@@ -197,8 +207,8 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
 
   const submitTicket = async (event: FormEvent) => {
     event.preventDefault();
-    if (!subject.trim() || !description.trim()) {
-      toast.error("Add a short subject and explain the issue.");
+    if (!subject.trim() || !description.trim() || (category === "IT_SUPPORT" && !assetType.trim())) {
+      toast.error(category === "IT_SUPPORT" ? "Tell us which equipment or IT service you need." : "Add a short subject and explain the issue.");
       return;
     }
     setSubmitting(true);
@@ -208,6 +218,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
         description: description.trim(),
         category,
         priority,
+        ...(category === "IT_SUPPORT" ? { supportTeam: "IT_SUPPORT", requestType, assetType: assetType.trim() || undefined, expectedDeliveryDate: expectedDeliveryDate || undefined } : {}),
         sourcePage: pathname || "/support",
         userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
         metadata: typeof window !== "undefined" ? { viewport: `${window.innerWidth}x${window.innerHeight}`, language: navigator.language } : undefined,
@@ -218,6 +229,9 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
       setDescription("");
       setCategory("BUG");
       setPriority("NORMAL");
+      setRequestType("NEW_EQUIPMENT");
+      setAssetType("");
+      setExpectedDeliveryDate("");
       setShowCreate(false);
       toast.success(`Ticket ${created?.reference || "created"}. Support will follow up here.`);
       await loadTickets();
@@ -245,7 +259,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
     }
   };
 
-  const updateTicket = async (payload: { status?: string; priority?: string }) => {
+  const updateTicket = async (payload: { status?: string; priority?: string; expectedDeliveryDate?: string | null }) => {
     if (!selected) return;
     try {
       await supportApi.update(selected.id, payload);
@@ -309,8 +323,8 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
         </section>
 
         <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          {!selected ? <div className="flex min-h-[430px] flex-col items-center justify-center text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><LifeBuoy className="h-8 w-8" /></div><h2 className="mt-5 text-lg font-black text-slate-900">Select a ticket</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Open a request from the left to see its activity, reply, and current owner.</p></div> : <div><div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-black tracking-wider text-indigo-600">{selected.reference}</span><StatusBadge status={selected.status} /></div><h2 className="mt-2 text-xl font-black text-slate-900">{selected.subject}</h2><p className="mt-1 text-xs text-slate-500">{selected.category.replaceAll("_", " ")} · Created {formatDate(selected.createdAt)}{selected.sourcePage ? ` · From ${selected.sourcePage}` : ""}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close ticket details"><X className="h-4 w-4" /></button></div>
-            {canManage && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-3"><ShieldCheck className="h-4 w-4 text-indigo-600" /><span className="mr-1 text-xs font-bold text-slate-600">Agent controls</span><select value={selected.status} onChange={(event) => void updateTicket({ status: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700"><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="WAITING_ON_USER">Waiting on user</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option></select><select value={selected.priority} onChange={(event) => void updateTicket({ priority: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700"><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select><span className="text-xs text-slate-500">{selected.assignedTo ? `Owner: ${selected.assignedTo.name}` : "Unassigned"}</span></div>}
+          {!selected ? <div className="flex min-h-[430px] flex-col items-center justify-center text-center"><div className="grid h-16 w-16 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><LifeBuoy className="h-8 w-8" /></div><h2 className="mt-5 text-lg font-black text-slate-900">Select a ticket</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Open a request from the left to see its activity, reply, and current owner.</p></div> : <div><div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-black tracking-wider text-indigo-600">{selected.reference}</span><StatusBadge status={selected.status} /></div><h2 className="mt-2 text-xl font-black text-slate-900">{selected.subject}</h2><p className="mt-1 text-xs text-slate-500">{selected.category.replaceAll("_", " ")} · Created {formatDate(selected.createdAt)}{selected.sourcePage ? ` · From ${selected.sourcePage}` : ""}</p>{selected.category === "IT_SUPPORT" && <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-sky-800"><span className="rounded-full bg-sky-50 px-2.5 py-1">IT Support · {selected.requestType?.replaceAll("_", " ") || "Request"}</span>{selected.assetType && <span className="rounded-full bg-sky-50 px-2.5 py-1">{selected.assetType}</span>}{selected.expectedDeliveryDate && <span className="rounded-full bg-emerald-50 px-2.5 py-1">Needed by {formatDate(selected.expectedDeliveryDate)}</span>}</div>}</div><button type="button" onClick={() => setSelected(null)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close ticket details"><X className="h-4 w-4" /></button></div>
+            {canManage && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-3"><ShieldCheck className="h-4 w-4 text-indigo-600" /><span className="mr-1 text-xs font-bold text-slate-600">Agent controls</span><select value={selected.status} onChange={(event) => void updateTicket({ status: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700"><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="WAITING_ON_USER">Waiting on user</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option></select><select value={selected.priority} onChange={(event) => void updateTicket({ priority: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700"><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select>{selected.category === "IT_SUPPORT" && <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">ETA <input type="date" value={selected.expectedDeliveryDate ? selected.expectedDeliveryDate.slice(0, 10) : ""} onChange={(event) => void updateTicket({ expectedDeliveryDate: event.target.value || null })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700" /></label>}<span className="text-xs text-slate-500">{selected.assignedTo ? `Owner: ${selected.assignedTo.name}` : "Unassigned"}</span></div>}
             <div className="mt-5 max-h-[360px] space-y-3 overflow-y-auto pr-1">{detailLoading ? <div className="py-16 text-center text-sm text-slate-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading conversation…</div> : activeMessages.map((message) => <div key={message.id} className={`rounded-2xl p-4 ${message.isInternal ? "border border-amber-200 bg-amber-50" : message.author?.id === user?.id ? "ml-8 bg-indigo-50" : "mr-8 bg-slate-50"}`}><div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-slate-700">{message.author?.name || "Support"}{message.isInternal && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">Internal</span>}</span><span className="text-[11px] text-slate-400">{formatDate(message.createdAt)}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{message.body}</p></div>)}</div>
             {selected.status !== "CLOSED" && <form onSubmit={sendReply} className="mt-5 border-t border-slate-100 pt-4"><textarea value={replyText} onChange={(event) => setReplyText(event.target.value)} rows={3} placeholder={internalReply ? "Write an internal note for your support team…" : "Write a reply or add more details…"} className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white" /><div className="mt-2 flex items-center justify-between gap-3"><div className="flex items-center gap-3"><button type="button" onClick={() => void closeTicket()} className="text-xs font-bold text-slate-500 hover:text-rose-600">Close ticket</button>{canManage && <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><input type="checkbox" checked={internalReply} onChange={(event) => setInternalReply(event.target.checked)} className="rounded border-slate-300 text-indigo-600" /> Internal note</label>}</div><button type="submit" disabled={replying || !replyText.trim()} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{replying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} {internalReply ? "Add note" : "Send reply"}</button></div></form>}
           </div>}
@@ -327,7 +341,8 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
           <form id="support-ticket-form" onSubmit={submitTicket} className="space-y-4">
             <TextField label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} slotProps={{ htmlInput: { maxLength: 160 } }} autoFocus fullWidth placeholder="Example: Avatar is missing in Attendance" />
             <div className="grid gap-4 sm:grid-cols-2"><TextField select label="Category" value={category} onChange={(event) => setCategory(event.target.value)} fullWidth>{CATEGORIES.map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}</TextField><TextField select label="Priority" value={priority} onChange={(event) => setPriority(event.target.value as TicketPriority)} fullWidth><MenuItem value="LOW">Low · General question</MenuItem><MenuItem value="NORMAL">Normal · Needs help</MenuItem><MenuItem value="HIGH">High · Work is blocked</MenuItem><MenuItem value="URGENT">Urgent · Major outage</MenuItem></TextField></div>
-            <TextField label="What happened?" value={description} onChange={(event) => setDescription(event.target.value)} slotProps={{ htmlInput: { maxLength: 5000 } }} multiline minRows={6} fullWidth placeholder="Tell us what you expected, what happened, and how we can reproduce it…" helperText={`${description.length}/5000 characters`} />
+            {category === "IT_SUPPORT" && <div className="grid gap-4 rounded-2xl bg-sky-50 p-4 sm:grid-cols-3"><TextField select label="Request type" value={requestType} onChange={(event) => setRequestType(event.target.value)} fullWidth><MenuItem value="NEW_EQUIPMENT">New equipment</MenuItem><MenuItem value="REPLACEMENT">Replacement</MenuItem><MenuItem value="REPAIR">Repair</MenuItem><MenuItem value="SOFTWARE_ACCESS">Software access</MenuItem><MenuItem value="OTHER">Other</MenuItem></TextField><TextField label="What do you need?" value={assetType} onChange={(event) => setAssetType(event.target.value)} fullWidth placeholder="Mouse, laptop, monitor…" /><TextField label="Needed by (optional)" type="date" value={expectedDeliveryDate} onChange={(event) => setExpectedDeliveryDate(event.target.value)} fullWidth slotProps={{ inputLabel: { shrink: true } }} /></div>}
+            <TextField label={category === "IT_SUPPORT" ? "Request details" : "What happened?"} value={description} onChange={(event) => setDescription(event.target.value)} slotProps={{ htmlInput: { maxLength: 5000 } }} multiline minRows={6} fullWidth placeholder={category === "IT_SUPPORT" ? "Explain why you need it, current device details, and any urgency…" : "Tell us what you expected, what happened, and how we can reproduce it…"} helperText={`${description.length}/5000 characters`} />
           </form>
         </DialogContent>
         <DialogActions sx={{ flexShrink: 0, p: 2.5 }}><Button onClick={() => setShowCreate(false)} color="inherit" disabled={submitting}>Cancel</Button><Button form="support-ticket-form" type="submit" variant="contained" disabled={submitting} startIcon={submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}>{submitting ? "Creating…" : "Create ticket"}</Button></DialogActions>

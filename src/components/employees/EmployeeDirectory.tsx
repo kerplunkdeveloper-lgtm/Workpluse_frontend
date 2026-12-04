@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Employee } from "@/types";
 import { employeesApi, branchesApi, departmentsApi, shiftsApi, notificationsApi, orgApi } from "@/lib/api";
 import { formatCurrency, roleLabel, unwrapList } from "@/lib/utils";
+import { formatHoursWords, shiftLengthMinutes } from "@/components/attendance/attendanceUtils";
 import { Users, Search, Eye, Trash2, Plus, Mail, Loader2, UserX, UserCheck, Send, FileSpreadsheet, Megaphone, KeyRound, Download, Settings2, Check } from "lucide-react";
 import { toast } from "sonner";
 
@@ -72,6 +73,8 @@ export default function EmployeeDirectory() {
   // Profile & Documents Modal State
   const [selectedEmployeeForProfile, setSelectedEmployeeForProfile] = useState<Employee | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [avatarViewerEmployee, setAvatarViewerEmployee] = useState<Employee | null>(null);
+  const [avatarDownloading, setAvatarDownloading] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const canExport = viewerRole === "SUPER_ADMIN" || viewerRole === "COMPANY_ADMIN";
@@ -79,6 +82,42 @@ export default function EmployeeDirectory() {
   const [mandatoryProfileFields, setMandatoryProfileFields] = useState<string[]>([]);
   const [profileRequirementsOpen, setProfileRequirementsOpen] = useState(false);
   const [savingProfileRequirements, setSavingProfileRequirements] = useState(false);
+
+  const downloadEmployeeAvatar = async () => {
+    if (!avatarViewerEmployee?.avatarUrl) return;
+    setAvatarDownloading(true);
+    try {
+      let blob: Blob;
+      let fileName = `${avatarViewerEmployee.employeeCode || avatarViewerEmployee.firstName || "employee"}-avatar`;
+      try {
+        const response = await employeesApi.downloadAvatar(avatarViewerEmployee.id);
+        blob = response.data;
+        const disposition = response.headers?.["content-disposition"] || "";
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        if (match?.[1]) fileName = match[1];
+      } catch {
+        // Older public avatar URLs do not have an S3 storage key. Preserve
+        // download support for those records without bypassing the secure API
+        // for private employee photos.
+        const response = await fetch(avatarViewerEmployee.avatarUrl);
+        if (!response.ok) throw new Error("Avatar download failed");
+        blob = await response.blob();
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName.includes(".") ? fileName : `${fileName}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Employee avatar downloaded");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Could not download employee avatar");
+    } finally {
+      setAvatarDownloading(false);
+    }
+  };
 
   useEffect(() => {
     if (!canManageProfileRequirements) return;
@@ -788,16 +827,28 @@ export default function EmployeeDirectory() {
                         }}
                         className="flex min-w-0 cursor-pointer items-center gap-3"
                       >
-                        <AuthenticatedImage
-                          src={emp.avatarUrl}
-                          alt={`${emp.firstName} ${emp.lastName || ""}`}
-                          className="w-8 h-8 rounded-full object-cover shadow-xs group-hover:ring-2 group-hover:ring-indigo-400/40 transition"
-                          fallback={(
-                            <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs group-hover:ring-2 group-hover:ring-indigo-400/40 transition">
-                              {emp.firstName?.[0] || "E"}
-                            </div>
-                          )}
-                        />
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (emp.avatarUrl) setAvatarViewerEmployee(emp);
+                          }}
+                          disabled={!emp.avatarUrl}
+                          title={emp.avatarUrl ? "View employee avatar" : "No avatar uploaded"}
+                          aria-label={emp.avatarUrl ? `View ${emp.firstName}'s avatar` : `${emp.firstName} has no avatar`}
+                        >
+                          <AuthenticatedImage
+                            src={emp.avatarUrl}
+                            alt={`${emp.firstName} ${emp.lastName || ""}`}
+                            className="w-8 h-8 rounded-full object-cover shadow-xs group-hover:ring-2 group-hover:ring-indigo-400/40 transition"
+                            fallback={(
+                              <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs group-hover:ring-2 group-hover:ring-indigo-400/40 transition">
+                                {emp.firstName?.[0] || "E"}
+                              </div>
+                            )}
+                          />
+                        </button>
                          <div className="min-w-0">
                            <p className="whitespace-nowrap font-semibold text-slate-900 group-hover:text-indigo-600 transition">
                             {emp.firstName} {emp.lastName || ""}
@@ -877,7 +928,16 @@ export default function EmployeeDirectory() {
                       </Select>
                     </td>
                     <td className="whitespace-nowrap py-3.5 px-4 text-slate-500">
-                      {isCompanyAdminAccount(emp) ? <span className="text-slate-400">—</span> : emp.shift?.name || "General Shift"}
+                      {isCompanyAdminAccount(emp) ? <span className="text-slate-400">—</span> : emp.shift ? (
+                        <>
+                          <span>{emp.shift.name || "General Shift"}</span>
+                          {emp.shift.flexiblePunching && (
+                            <span className="mt-0.5 block text-[11px] font-semibold text-indigo-600">
+                              {formatHoursWords(Number(emp.shift.totalWorkingMinutes) > 0 ? Number(emp.shift.totalWorkingMinutes) : (shiftLengthMinutes(emp.shift.startTime, emp.shift.endTime) || 0))}/day
+                            </span>
+                          )}
+                        </>
+                      ) : "General Shift"}
                     </td>
                     <td className="py-3.5 px-4 text-slate-700">
                       {isCompanyAdminAccount(emp) ? <span className="text-slate-400">—</span> : emp.salaryStructure?.annualCtc ? (
@@ -1362,6 +1422,35 @@ export default function EmployeeDirectory() {
             </div>
           </div>
         </div>
+      )}
+
+      {avatarViewerEmployee && (
+        <Modal
+          title={`${avatarViewerEmployee.firstName} ${avatarViewerEmployee.lastName || ""}`.trim()}
+          description="Employee avatar"
+          size="sm"
+          onClose={() => setAvatarViewerEmployee(null)}
+          footer={(
+            <>
+              <button type="button" onClick={() => setAvatarViewerEmployee(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Close
+              </button>
+              <button type="button" onClick={() => void downloadEmployeeAvatar()} disabled={avatarDownloading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
+                {avatarDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {avatarDownloading ? "Downloading…" : "Download avatar"}
+              </button>
+            </>
+          )}
+        >
+          <div className="flex justify-center rounded-2xl bg-slate-50 p-5">
+            <AuthenticatedImage
+              src={avatarViewerEmployee.avatarUrl}
+              alt={`${avatarViewerEmployee.firstName} ${avatarViewerEmployee.lastName || ""}`}
+              className="max-h-[55vh] w-full rounded-xl object-contain"
+              fallback={<div className="flex h-64 w-full items-center justify-center rounded-xl bg-indigo-600 text-7xl font-bold text-white">{avatarViewerEmployee.firstName?.[0] || "E"}</div>}
+            />
+          </div>
+        </Modal>
       )}
 
       {selectedEmployeeForProfile && (

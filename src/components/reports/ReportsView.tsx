@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import AttendanceReportPdfModal from "./AttendanceReportPdfModal";
 import DatePicker from "@/components/ui/DatePicker";
 import MonthYearPicker, { MONTHS } from "@/components/ui/MonthYearPicker";
+import { totalAttendanceMinutes } from "@/components/attendance/attendanceUtils";
 
 const byEmployeeCode = (left: unknown, right: unknown) => {
   const a = String(left || "").trim();
@@ -80,7 +81,7 @@ export default function ReportsView() {
 
   const handleExportDailyCSV = () => {
     const records = dailyReport?.records || dailyReport?.attendances || [];
-    const headers = ["Employee Code", "Name", "Department", "Date", "Status", "Punch In", "Punch Out", "Break (min)", "Lunch (min)", "Work Hours", "Late Minutes"];
+    const headers = ["Employee Code", "Name", "Department", "Date", "Status", "Punch In", "Punch Out", "Break (min)", "Lunch (min)", "Total Hours Taken", "Late Minutes"];
     const rows = records.map((a: any) => [
       a.employee?.employeeCode || "WP-EMP",
       `"${a.employee?.firstName || ""} ${a.employee?.lastName || ""}"`.trim(),
@@ -91,7 +92,7 @@ export default function ReportsView() {
       a.checkOut ? formatTime(a.checkOut) : "-",
       a.breakMinutes || "0",
       a.lunchMinutes || "0",
-      a.workHours ? Number(a.workHours).toFixed(1) : "0",
+      (totalAttendanceMinutes(a) / 60).toFixed(1),
       a.lateMinutes || "0",
     ]);
 
@@ -454,7 +455,7 @@ export default function ReportsView() {
                   <th className="py-3.5 px-4">Punch Out</th>
                   <th className="py-3.5 px-4">Break</th>
                   <th className="py-3.5 px-4">Lunch</th>
-                  <th className="py-3.5 px-4">Total Hours</th>
+                  <th className="py-3.5 px-4">Total Hours Taken</th>
                   <th className="py-3.5 px-4">Late (Mins)</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                 </tr>
@@ -504,7 +505,7 @@ export default function ReportsView() {
                           {a.lunchMinutes > 0 ? formatDurationMinutes(a.lunchMinutes) : "-"}
                         </td>
                         <td className="py-3.5 px-4 font-bold text-indigo-700">
-                          {a.workHours ? `${Number(a.workHours).toFixed(1)} hrs` : "-"}
+                          {totalAttendanceMinutes(a) > 0 ? `${(totalAttendanceMinutes(a) / 60).toFixed(1)} hrs` : "-"}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-amber-600">
                           {a.lateMinutes && a.lateMinutes > 0 ? formatDurationMinutes(a.lateMinutes) : "-"}

@@ -13,14 +13,14 @@ import RegularizationModal from "./RegularizationModal";
 import AdminMarkDialog, { type AdminMarkInitial } from "./AdminMarkDialog";
 import EmployeeCombobox, { type EmployeeOption } from "./EmployeeCombobox";
 import AttendanceDateFilter, { ATTENDANCE_RANGES, type AttendanceRangeValue } from "./AttendanceDateFilter";
-import { breakMinutesOf, formatClock, formatHm, localDateKey, lunchMinutesOf, recordDateKey, statusMeta, workedMinutes } from "./attendanceUtils";
+import { breakMinutesOf, formatClock, formatHm, localDateKey, lunchMinutesOf, recordDateKey, statusMeta, totalAttendanceMinutes, workedMinutes } from "./attendanceUtils";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
 const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
+  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
   const records = rows
     .filter((row) => selectedStatus === "ALL"
       || displayStatus(row) === selectedStatus)
@@ -40,6 +40,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
+        formatHm(totalAttendanceMinutes(row)),
         Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "â€”",
         overtime.text,
         workModeDisplay(row).label,
@@ -61,7 +62,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
 };
 
 const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
+  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
   const records = rows
     .filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus)
     .map((row) => {
@@ -82,6 +83,7 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
+        formatHm(totalAttendanceMinutes(row)),
         Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : dash,
         overtime.text,
         workModeDisplay(row).label,
@@ -815,6 +817,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
               <th className={th}>Worked</th>
               <th className={`${th} hidden xl:table-cell`}>Break</th>
               <th className={`${th} hidden xl:table-cell`}>Lunch</th>
+              <th className={`${th} hidden xl:table-cell`}>Total hours taken</th>
               {isTeamView && <th className={`${th} hidden md:table-cell`}>Punch location</th>}
               {isTeamView && <th className={`${th} hidden lg:table-cell`}>Correction reason</th>}
               <th className={th}>Status</th>
@@ -825,12 +828,13 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
             {loading
               ? skeletonRows.map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={isTeamView ? 11 : 8} className="px-5 py-3.5"><span className="skeleton-shimmer block h-5 rounded-md" /></td>
+                    <td colSpan={isTeamView ? 12 : 9} className="px-5 py-3.5"><span className="skeleton-shimmer block h-5 rounded-md" /></td>
                   </tr>
                 ))
               : rows.map((row) => {
                   const day = dayLabel(row);
                   const mins = workedMinutes(row);
+                  const totalMins = totalAttendanceMinutes(row);
                   const late = Number(row.lateMinutes || 0);
                   const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
                   const workMode = workModeDisplay(row);
@@ -866,6 +870,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</td>
                       <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-slate-500 xl:table-cell">{pauseSummary(row, "BREAK", breakMinutesOf(row), now)}</td>
                       <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-slate-500 xl:table-cell">{pauseSummary(row, "LUNCH", lunchMinutesOf(row), now)}</td>
+                      <td className="hidden whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-indigo-700 xl:table-cell">{totalMins ? formatHm(totalMins) : "—"}</td>
                       {isTeamView && (
                         <td className="hidden min-w-[15rem] px-4 py-3 md:table-cell">
                           <PunchLocations row={row} />
@@ -907,6 +912,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
           : rows.map((row) => {
               const day = dayLabel(row);
               const mins = workedMinutes(row);
+              const totalMins = totalAttendanceMinutes(row);
               const late = Number(row.lateMinutes || 0);
               const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
               const workMode = workModeDisplay(row);
@@ -930,9 +936,10 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                     <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd></div>
                     <div><dt className="text-slate-500">Worked</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</dd></div>
                   </dl>
-                  <dl className="mt-2 grid grid-cols-2 gap-2 rounded-xl bg-indigo-50/60 px-3 py-2.5 text-xs">
+                  <dl className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-indigo-50/60 px-3 py-2.5 text-xs">
                     <div><dt className="text-slate-500">Break</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "BREAK", breakMinutesOf(row), now)}</dd></div>
                     <div><dt className="text-slate-500">Lunch</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "LUNCH", lunchMinutesOf(row), now)}</dd></div>
+                    <div><dt className="text-slate-500">Total time</dt><dd className="mt-0.5 font-semibold tabular-nums text-indigo-700">{totalMins ? formatHm(totalMins) : "—"}</dd></div>
                   </dl>
                   {isTeamView && (
                     <div className="mt-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">

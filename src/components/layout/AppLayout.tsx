@@ -25,6 +25,7 @@ import { NAV_SECTIONS, PLATFORM_SECTIONS, DEVELOPER_SECTIONS, DESKTOP_NAV_SCROLL
 import { enableFirebaseNotifications, listenForFirebaseNotifications } from "@/lib/firebaseMessaging";
 import { playNotificationSound, unlockNotificationSound } from "@/lib/notificationSound";
 import AssistantWidget from "@/components/ai/AssistantWidget";
+import LogoutConfirmDialog from "@/components/ui/LogoutConfirmDialog";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -54,6 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -1149,7 +1151,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <button
                       onClick={() => {
                         setProfileDropdownOpen(false);
-                        logout();
+                        setLogoutConfirmOpen(true);
                       }}
                       className="wp-profile-menu-signout w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                     >
@@ -1323,7 +1325,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    logout();
+                    setLogoutConfirmOpen(true);
                   }}
                   className="p-2 rounded-xl text-rose-400 hover:bg-rose-500/20"
                 >
@@ -1383,6 +1385,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         onConfirm={async (options) => {
           const ok = pendingPunch === "CHECK_OUT" ? await checkOut() : await checkIn(options);
           if (ok) setPendingPunch(null);
+        }}
+      />
+
+      <LogoutConfirmDialog
+        open={logoutConfirmOpen}
+        userName={displayName}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          void logout();
         }}
       />
 
