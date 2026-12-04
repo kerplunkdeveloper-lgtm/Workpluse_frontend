@@ -90,29 +90,9 @@ jobs:
           set -euo pipefail
 
           REMOTE_COMMAND=$(cat <<'REMOTE_SCRIPT'
-          sudo -iu ubuntu bash -lc '
-          set -Eeuo pipefail
-          APP_ROOT=/home/ubuntu/workpulse-frontend-production
-          RELEASES="$APP_ROOT/.releases"
-          CURRENT="$APP_ROOT/current"
-          ACTIVE="$(readlink -f "$CURRENT" 2>/dev/null || true)"
-          mkdir -p "$RELEASES"
-          find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -printf "%T@ %p\n" \
-            | sort -nr | tail -n +3 | cut -d" " -f2- \
-            | while IFS= read -r old; do
-                [ -n "$old" ] || continue
-                [ "$old" = "$ACTIVE" ] && continue
-                echo "Removing old inactive release $old"
-                rm -rf -- "$old"
-              done
-          npm cache verify >/dev/null 2>&1 || npm cache clean --force || true
-          FREE_KB=$(df -Pk "$APP_ROOT" | awk "NR==2 {print \$4}")
-          [ "${FREE_KB:-0}" -ge 1048576 ] || {
-            echo "Not enough disk space: ${FREE_KB:-0} KB free" >&2
-            exit 20
-          }
-          NODE_OPTIONS="--max-old-space-size=2048" /home/ubuntu/bin/deploy-alpha-frontend.sh __DEPLOY_SHA__
-          '
+          sudo -iu ubuntu bash -c 'find /home/ubuntu/workpulse-frontend-production/.releases -mindepth 1 -maxdepth 1 -type d -printf "%T@ %p\n" | sort -nr | tail -n +3 | cut -d" " -f2- | xargs -r rm -rf --'
+          sudo -iu ubuntu npm cache clean --force
+          sudo -iu ubuntu env NODE_OPTIONS="--max-old-space-size=2048" /home/ubuntu/bin/deploy-alpha-frontend.sh __DEPLOY_SHA__
           REMOTE_SCRIPT
           )
           REMOTE_COMMAND="${REMOTE_COMMAND//__DEPLOY_SHA__/$DEPLOY_SHA}"
