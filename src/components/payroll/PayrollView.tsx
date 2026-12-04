@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Branch, Payslip } from "@/types";
-import { branchesApi, employeesApi, jobsApi, payrollApi } from "@/lib/api";
+import { branchesApi, departmentsApi, employeesApi, jobsApi, payrollApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, unwrapList } from "@/lib/utils";
 import { formatCycleDate } from "@/lib/payrollCycle";
@@ -41,8 +41,11 @@ export default function PayrollView() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [payrollEmployees, setPayrollEmployees] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState("ALL");
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState("ALL");
+  const [selectedPayrollStatus, setSelectedPayrollStatus] = useState("ALL");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("ALL");
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const [departments, setDepartments] = useState<any[]>([]);
   const [payrollPage, setPayrollPage] = useState(1);
   const [payrollPageSize, setPayrollPageSize] = useState(10);
 
@@ -66,6 +69,7 @@ export default function PayrollView() {
   useEffect(() => {
     if (!isAdminOrManager) return;
     branchesApi.list().then((res) => setBranches(unwrapList<Branch>(res))).catch(() => setBranches([]));
+    departmentsApi.list().then((res) => setDepartments(unwrapList<any>(res))).catch(() => setDepartments([]));
     employeesApi.list({ page: 1, limit: 500, status: "WORKING" })
       .then((res) => setPayrollEmployees(unwrapList<any>(res)))
       .catch(() => setPayrollEmployees([]));
@@ -222,6 +226,7 @@ export default function PayrollView() {
     s.lateDeduction ?? 0,
     s.pauseDeduction ?? s.breakDeduction ?? 0,
     s.unpaidLeaveDeduction ?? s.lopDeduction ?? 0,
+    s.hoursShortfallDeduction ?? 0,
     s.deductionsTotal ?? s.totalDeductions ?? 0,
     s.netSalary ?? 0,
     s.status,
@@ -231,7 +236,10 @@ export default function PayrollView() {
     const branchId = (s.employee as any)?.branchId;
     const branchName = (s.employee as any)?.branch?.name;
     const matchesBranch = selectedBranchId === "ALL" || branchId === selectedBranchId || branches.find((b) => b.id === selectedBranchId)?.name === branchName;
-    return matchesBranch && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
+    const departmentId = (s.employee as any)?.departmentId || (s.employee as any)?.department?.id;
+    const departmentName = (s.employee as any)?.department?.name;
+    const matchesDepartment = selectedDepartmentId === "ALL" || departmentId === selectedDepartmentId || departments.find((d) => d.id === selectedDepartmentId)?.name === departmentName;
+    return matchesBranch && matchesDepartment && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
   });
 
   const filePart = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "all";
@@ -245,7 +253,7 @@ export default function PayrollView() {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "WorkPulse";
     const sheet = workbook.addWorksheet("Payroll");
-    sheet.columns = ["Employee", "Code", "Branch", "Month", "Year", "Basic", "Gross", "Late deduction", "Pause deduction", "LOP deduction", "Deductions", "Net take-home", "Status"].map((header) => ({ header, key: header, width: Math.max(16, header.length + 3) }));
+    sheet.columns = ["Employee", "Code", "Branch", "Month", "Year", "Basic", "Gross", "Late deduction", "Pause deduction", "LOP deduction", "Short-hours deduction", "Deductions", "Net take-home", "Status"].map((header) => ({ header, key: header, width: Math.max(16, header.length + 3) }));
     sheet.addRows(payrollExportRows(exportRows));
     sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
     sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4F46E5" } };
@@ -277,7 +285,7 @@ export default function PayrollView() {
     const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>\"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;" }[char] || char));
     const rows = payrollExportRows(exportRows).map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("");
     const title = `Payroll report · ${selectedMonth}/${selectedYear}`;
-    popup.document.write(`<!doctype html><html><head><title>${title}</title><style>body{font:12px Arial,sans-serif;color:#0f172a;padding:24px}h1{font-size:20px;margin:0 0 4px}p{color:#64748b;margin:0 0 18px}table{border-collapse:collapse;width:100%;font-size:10px}th{background:#eef2ff;color:#3730a3;text-align:left}th,td{border:1px solid #cbd5e1;padding:7px;white-space:nowrap}tr:nth-child(even){background:#f8fafc}@media print{body{padding:0}@page{size:A4 landscape;margin:12mm}}</style></head><body><h1>${title}</h1><p>WorkPulse payroll export · ${escapeHtml(selectedBranchId === "ALL" ? "All branches" : branches.find((b) => b.id === selectedBranchId)?.name || "Selected branch")} · ${exportRows.length} employees</p><table><thead><tr>${["Employee", "Code", "Branch", "Month", "Year", "Basic", "Gross", "Late deduction", "Pause deduction", "LOP deduction", "Deductions", "Net take-home", "Status"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><script>window.onload=function(){window.print()}</script></body></html>`);
+    popup.document.write(`<!doctype html><html><head><title>${title}</title><style>body{font:12px Arial,sans-serif;color:#0f172a;padding:24px}h1{font-size:20px;margin:0 0 4px}p{color:#64748b;margin:0 0 18px}table{border-collapse:collapse;width:100%;font-size:10px}th{background:#eef2ff;color:#3730a3;text-align:left}th,td{border:1px solid #cbd5e1;padding:7px;white-space:nowrap}tr:nth-child(even){background:#f8fafc}@media print{body{padding:0}@page{size:A4 landscape;margin:12mm}}</style></head><body><h1>${title}</h1><p>WorkPulse payroll export · ${escapeHtml(selectedBranchId === "ALL" ? "All branches" : branches.find((b) => b.id === selectedBranchId)?.name || "Selected branch")} · ${exportRows.length} employees</p><table><thead><tr>${["Employee", "Code", "Branch", "Month", "Year", "Basic", "Gross", "Late deduction", "Pause deduction", "LOP deduction", "Short-hours deduction", "Deductions", "Net take-home", "Status"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><script>window.onload=function(){window.print()}</script></body></html>`);
     popup.document.close();
   };
 
@@ -293,7 +301,9 @@ export default function PayrollView() {
         month: Number(selectedMonth),
         year: Number(selectedYear),
         branchId: selectedBranchId === "ALL" ? undefined : selectedBranchId,
+        departmentId: selectedDepartmentId === "ALL" ? undefined : selectedDepartmentId,
         employeeId: selectedEmployeeId === "ALL" ? undefined : selectedEmployeeId,
+        status: selectedPayrollStatus === "ALL" ? undefined : selectedPayrollStatus,
       });
       const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
       const link = document.createElement("a");
@@ -385,8 +395,16 @@ export default function PayrollView() {
   };
 
   const handleOvertimeAmountChange = async (slip: Payslip) => {
+    const currentHours = Number(slip.overtimeHours ?? 0);
     const current = Number(slip.overtimePay ?? 0);
-    const entered = window.prompt(`Final overtime amount for ${slip.employee?.employeeCode || "this employee"}`, current.toFixed(2));
+    const enteredHours = window.prompt(`Final overtime hours for ${slip.employee?.employeeCode || "this employee"}`, currentHours.toFixed(2));
+    if (enteredHours === null) return;
+    const overtimeHours = Number(enteredHours);
+    if (!Number.isFinite(overtimeHours) || overtimeHours < 0) {
+      toast.error("Enter valid overtime hours of 0 or more.");
+      return;
+    }
+    const entered = window.prompt("Final overtime amount", current.toFixed(2));
     if (entered === null) return;
     const overtimePay = Number(entered);
     if (!Number.isFinite(overtimePay) || overtimePay < 0) {
@@ -400,7 +418,7 @@ export default function PayrollView() {
     }
     setUpdatingStatusId(slip.id);
     try {
-      const res = await payrollApi.updateOvertimeAmount(slip.id, { overtimePay, reason: reason.trim() });
+      const res = await payrollApi.updateOvertimeAmount(slip.id, { overtimeHours, overtimePay, reason: reason.trim() });
       if (!res?.success) throw new Error(res?.message || "Could not update overtime amount");
       toast.success("Final overtime amount updated and net salary recalculated.");
       await loadPayslips();
@@ -424,7 +442,11 @@ export default function PayrollView() {
     const employeeText = `${(s.employee as any)?.firstName || ""} ${(s.employee as any)?.lastName || ""} ${(s.employee as any)?.employeeCode || ""}`.toLowerCase();
     const matchesSearch = !employeeSearch.trim() || employeeText.includes(employeeSearch.trim().toLowerCase());
     const matchesBranch = selectedBranchId === "ALL" || branchId === selectedBranchId || branches.find((b) => b.id === selectedBranchId)?.name === branchName;
-    return matchesSearch && matchesBranch && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
+    const departmentId = (s.employee as any)?.departmentId || (s.employee as any)?.department?.id;
+    const departmentName = (s.employee as any)?.department?.name;
+    const matchesDepartment = selectedDepartmentId === "ALL" || departmentId === selectedDepartmentId || departments.find((d) => d.id === selectedDepartmentId)?.name === departmentName;
+    const matchesStatus = selectedPayrollStatus === "ALL" || String(s.status) === selectedPayrollStatus;
+    return matchesSearch && matchesBranch && matchesDepartment && matchesStatus && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
   });
   const payrollTotalPages = Math.max(1, Math.ceil(displayPayslips.length / payrollPageSize));
   const visiblePayslips = displayPayslips.slice((payrollPage - 1) * payrollPageSize, payrollPage * payrollPageSize);
@@ -433,7 +455,7 @@ export default function PayrollView() {
   }, [payrollTotalPages]);
   useEffect(() => {
     setPayrollPage(1);
-  }, [selectedMonth, selectedYear, selectedBranchId, selectedEmployeeId, employeeSearch, payrollPageSize]);
+  }, [selectedMonth, selectedYear, selectedBranchId, selectedDepartmentId, selectedPayrollStatus, selectedEmployeeId, employeeSearch, payrollPageSize]);
   const employeeOptions = Array.from(new Map(
     [
       ...payrollEmployees.map((employee) => ({ id: employee.id, firstName: employee.firstName, lastName: employee.lastName, employeeCode: employee.employeeCode, branchId: employee.branchId, branch: employee.branch })),
@@ -581,13 +603,13 @@ export default function PayrollView() {
                   <p className="flex items-center gap-2 text-sm font-bold text-slate-900"><Download className="h-4 w-4 text-indigo-600" />Payroll downloads</p>
                   <p className="mt-1 text-xs text-slate-500">Choose a branch or employee, then download the exact filtered view as Excel or PDF.</p>
                 </div>
-                {(selectedBranchId !== "ALL" || selectedEmployeeId !== "ALL" || employeeSearch.trim()) && (
-                    <button type="button" onClick={() => { setSelectedBranchId("ALL"); setSelectedEmployeeId("ALL"); setEmployeeSearch(""); }} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800">
+                {(selectedBranchId !== "ALL" || selectedDepartmentId !== "ALL" || selectedPayrollStatus !== "ALL" || selectedEmployeeId !== "ALL" || employeeSearch.trim()) && (
+                    <button type="button" onClick={() => { setSelectedBranchId("ALL"); setSelectedDepartmentId("ALL"); setSelectedPayrollStatus("ALL"); setSelectedEmployeeId("ALL"); setEmployeeSearch(""); }} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800">
                     <X className="h-3.5 w-3.5" /> Clear filters
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
                 <label className="relative block">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
                   <input value={employeeSearch} onChange={(event) => setEmployeeSearch(event.target.value)} placeholder="Search employee or code" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
@@ -600,10 +622,28 @@ export default function PayrollView() {
                   </select>
                 </label>
                 <label className="relative block">
+                  <Layers className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
+                  <select value={selectedDepartmentId} onChange={(event) => { setSelectedDepartmentId(event.target.value); setSelectedEmployeeId("ALL"); }} className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
+                    <option value="ALL">All departments</option>
+                    {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </select>
+                </label>
+                <label className="relative block">
                   <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
                   <select value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
                     <option value="ALL">All employees</option>
                     {employeeOptions.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeCode || "No employee code"}</option>)}
+                  </select>
+                </label>
+                <label className="relative block">
+                  <CheckCircle2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
+                  <select value={selectedPayrollStatus} onChange={(event) => setSelectedPayrollStatus(event.target.value)} className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
+                    <option value="ALL">All statuses ({allDisplayPayslips.length})</option>
+                    <option value="PENDING_APPROVAL">In Process / Approval</option>
+                    <option value="ON_HOLD">On Hold</option>
+                    <option value="APPROVED">Approved</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="DISBURSED">Done / Disbursed</option>
                   </select>
                 </label>
                 <button type="button" onClick={() => void handleExportExcel()} disabled={displayPayslips.length === 0} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"><FileSpreadsheet className="h-4 w-4" /> Download Excel</button>
@@ -654,7 +694,7 @@ export default function PayrollView() {
       {/* Payslips Table */}
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="min-w-[1420px] w-full whitespace-nowrap text-left text-[13px] text-slate-700">
+          <table className="min-w-[1540px] w-full whitespace-nowrap text-left text-[13px] text-slate-700">
             <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold">
               <tr>
                 <th className="sticky left-0 z-10 bg-slate-50 py-3.5 px-4">Employee</th>
@@ -664,6 +704,7 @@ export default function PayrollView() {
                 <th className="py-3.5 px-4">Late deduction</th>
                 <th className="py-3.5 px-4">Pause deduction</th>
                 <th className="py-3.5 px-4">LOP deduction</th>
+                <th className="py-3.5 px-4">Short-hours deduction</th>
                 <th className="py-3.5 px-4">Basic</th>
                 <th className="py-3.5 px-4">Gross</th>
                 <th className="py-3.5 px-4">Deductions</th>
@@ -675,13 +716,13 @@ export default function PayrollView() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="text-center py-10 text-slate-500">
+                  <td colSpan={14} className="text-center py-10 text-slate-500">
                     Loading payroll records...
                   </td>
                 </tr>
               ) : displayPayslips.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center py-12 text-slate-500">
+                  <td colSpan={14} className="text-center py-12 text-slate-500">
                     No payslips for this cycle yet. Use "Generate payroll" to create them.
                   </td>
                 </tr>
@@ -728,6 +769,9 @@ export default function PayrollView() {
                     </td>
                     <td className="py-3.5 px-4 font-mono text-rose-600">
                       {formatCurrency(Number(slip.unpaidLeaveDeduction ?? slip.lopDeduction ?? 0))}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-violet-600">
+                      {formatCurrency(Number(slip.hoursShortfallDeduction ?? 0))}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-slate-700">
                       {formatCurrency(Number(slip.baseSalary ?? slip.basicSalary ?? 0))}
@@ -819,7 +863,7 @@ export default function PayrollView() {
                   </tr>
                   {expandedDailyId === slip.id && (
                     <tr>
-                      <td colSpan={13} className="bg-slate-50 px-4 py-4">
+                      <td colSpan={14} className="bg-slate-50 px-4 py-4">
                         <DailyPayrollAudit rows={(slip as any).dailyPayroll || []} />
                       </td>
                     </tr>
