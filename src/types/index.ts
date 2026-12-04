@@ -434,6 +434,10 @@ export interface Payslip {
   allowances?: number;
   allowancesTotal?: number;
   overtimePay: number;
+  overtimePayOverride?: number;
+  overtimeAdjustmentNote?: string | null;
+  overtimeAdjustedBy?: string | null;
+  overtimeAdjustedAt?: string | null;
   grossSalary: number;
   unpaidLeaveDeduction?: number;
   lopDeduction: number;

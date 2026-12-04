@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import AttendanceReportPdfModal from "./AttendanceReportPdfModal";
 import DatePicker from "@/components/ui/DatePicker";
 import MonthYearPicker, { MONTHS } from "@/components/ui/MonthYearPicker";
-import { totalAttendanceMinutes } from "@/components/attendance/attendanceUtils";
+import { formatHm, totalAttendanceMinutes } from "@/components/attendance/attendanceUtils";
 
 const byEmployeeCode = (left: unknown, right: unknown) => {
   const a = String(left || "").trim();
@@ -92,7 +92,7 @@ export default function ReportsView() {
       a.checkOut ? formatTime(a.checkOut) : "-",
       a.breakMinutes || "0",
       a.lunchMinutes || "0",
-      (totalAttendanceMinutes(a) / 60).toFixed(1),
+      formatHm(totalAttendanceMinutes(a)),
       a.lateMinutes || "0",
     ]);
 
@@ -505,7 +505,7 @@ export default function ReportsView() {
                           {a.lunchMinutes > 0 ? formatDurationMinutes(a.lunchMinutes) : "-"}
                         </td>
                         <td className="py-3.5 px-4 font-bold text-indigo-700">
-                          {totalAttendanceMinutes(a) > 0 ? `${(totalAttendanceMinutes(a) / 60).toFixed(1)} hrs` : "-"}
+                          {totalAttendanceMinutes(a) > 0 ? formatHm(totalAttendanceMinutes(a)) : "-"}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-amber-600">
                           {a.lateMinutes && a.lateMinutes > 0 ? formatDurationMinutes(a.lateMinutes) : "-"}

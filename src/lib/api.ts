@@ -849,6 +849,10 @@ export const payrollApi = {
     const res = await api.patch(`/payroll/payslips/${id}/status`, { status, remarks });
     return res.data;
   },
+  updateOvertimeAmount: async (id: string, payload: { overtimePay: number; reason: string }) => {
+    const res = await api.patch(`/payroll/payslips/${id}/overtime-amount`, payload);
+    return res.data;
+  },
   getReports: async (params?: any) => {
     const res = await api.get("/payroll/reports", { params });
     return res.data;

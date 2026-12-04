@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import ExcelJS from "exceljs";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Download, ExternalLink, FileSearch, MapPin, Pencil, Plus, Printer, RefreshCw } from "lucide-react";
 import { attendanceApi, branchesApi, correctionsApi } from "@/lib/api";
@@ -18,10 +19,18 @@ import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const sortAttendanceRows = (rows: Attendance[]) => [...rows].sort((a, b) => {
+  const dateOrder = recordDateKey(b).localeCompare(recordDateKey(a));
+  if (dateOrder) return dateOrder;
+  const aIn = a.checkIn ? new Date(a.checkIn).getTime() : Number.POSITIVE_INFINITY;
+  const bIn = b.checkIn ? new Date(b.checkIn).getTime() : Number.POSITIVE_INFINITY;
+  if (aIn !== bIn) return aIn - bIn;
+  return String(a.employee?.employeeCode || "").localeCompare(String(b.employee?.employeeCode || ""), undefined, { numeric: true, sensitivity: "base" });
+});
 
 const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
   const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
-  const records = rows
+  const records = sortAttendanceRows(rows)
     .filter((row) => selectedStatus === "ALL"
       || displayStatus(row) === selectedStatus)
     .map((row) => {
@@ -63,7 +72,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
 
 const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
   const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
-  const records = rows
+  const records = sortAttendanceRows(rows)
     .filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus)
     .map((row) => {
       const employee = row.employee;
@@ -104,15 +113,61 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
   return records.length;
 };
 
+const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
+  const filtered = sortAttendanceRows(rows).filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus);
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Clocked";
+  const sheet = workbook.addWorksheet("Attendance Log", { views: [{ state: "frozen", ySplit: 1 }] });
+  sheet.columns = [
+    { header: "Date", key: "date", width: 14 }, { header: "Employee Code", key: "code", width: 16 },
+    { header: "Employee", key: "employee", width: 26 }, { header: "Department", key: "department", width: 20 },
+    { header: "Designation", key: "designation", width: 20 }, { header: "Status", key: "status", width: 16 },
+    { header: "Punch In", key: "punchIn", width: 12 }, { header: "Punch Out", key: "punchOut", width: 12 },
+    { header: "Worked", key: "worked", width: 14 }, { header: "Break", key: "break", width: 12 },
+    { header: "Lunch", key: "lunch", width: 12 }, { header: "Total Time Taken", key: "total", width: 17 },
+    { header: "Late", key: "late", width: 12 }, { header: "Overtime", key: "overtime", width: 12 },
+    { header: "Work Mode", key: "mode", width: 16 }, { header: "Punch In Location", key: "inLocation", width: 28 },
+    { header: "Punch Out Location", key: "outLocation", width: 28 },
+  ];
+  filtered.forEach((row) => {
+    const employee = row.employee;
+    sheet.addRow({
+      date: recordDateKey(row), code: employee?.employeeCode || "-",
+      employee: `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-",
+      department: employee?.department?.name || "General", designation: employee?.designation || "-",
+      status: statusMeta(displayStatus(row)).label,
+      punchIn: row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+      punchOut: row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+      worked: formatHm(workedMinutes(row)), break: formatHm(breakMinutesOf(row)), lunch: formatHm(lunchMinutesOf(row)),
+      total: formatHm(totalAttendanceMinutes(row)), late: Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "-",
+      overtime: overtimeDisplay(row).text, mode: workModeDisplay(row).label,
+      inLocation: row.checkInLocation || "-", outLocation: row.checkOutLocation || "-",
+    });
+  });
+  const header = sheet.getRow(1);
+  header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4338CA" } };
+  header.alignment = { vertical: "middle", wrapText: true };
+  header.height = 24;
+  sheet.autoFilter = { from: "A1", to: `Q${Math.max(1, filtered.length + 1)}` };
+  sheet.eachRow((row, rowNumber) => { if (rowNumber > 1) row.alignment = { vertical: "top", wrapText: true }; });
+  const suffix = from && to && from !== to ? `${from}-to-${to}` : from || localDateKey(new Date());
+  const buffer = await workbook.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const link = document.createElement("a"); link.href = url; link.download = `Clocked_Attendance_${selectedStatus.toLowerCase()}_${suffix}.xlsx`;
+  document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filtered.length;
+};
+
 const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
   const esc = (value: unknown) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
-  const filtered = rows.filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus);
+  const filtered = sortAttendanceRows(rows).filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus);
   const rangeLabel = from && to && from !== to ? `${from} to ${to}` : from || "All dates";
   const body = filtered.map((row, index) => {
     const employee = row.employee;
     const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-";
     const time = (value?: string) => value ? new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-";
-    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(statusMeta(displayStatus(row)).label)}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(workModeDisplay(row).label)}</td></tr>`;
+    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(statusMeta(displayStatus(row)).label)}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(formatHm(totalAttendanceMinutes(row)))}</td><td>${esc(workModeDisplay(row).label)}</td></tr>`;
   }).join("");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -121,7 +176,7 @@ const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, f
   const doc = frame.contentDocument;
   if (!doc || !frame.contentWindow) { frame.remove(); throw new Error("Could not prepare the PDF report."); }
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:11px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:7px;border-bottom:1px solid #e2e8f0}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>Worked</th><th>Work mode</th></tr></thead><tbody>${body || '<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:10px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>Worked</th><th>Break</th><th>Lunch</th><th>Total time</th><th>Work mode</th></tr></thead><tbody>${body || '<tr><td colspan="11" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
   doc.close();
   const win = frame.contentWindow;
   win.addEventListener("afterprint", () => window.setTimeout(() => frame.remove(), 1000));
@@ -463,6 +518,19 @@ useEffect(() => {
     }
   };
 
+  const exportAttendanceExcel = async () => {
+    setExporting(true);
+    try {
+      const allRows = await fetchAllAttendanceRows();
+      const count = await downloadAttendanceExcel(allRows, status, from, to);
+      toast.success(`${count} attendance record${count === 1 ? "" : "s"} exported to Excel.`);
+    } catch (error: any) {
+      toast.error(error?.message || "Could not create the Excel report.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const exportAttendancePdf = async () => {
     setExportingPdf(true);
     try {
@@ -502,6 +570,9 @@ useEffect(() => {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" onClick={() => void exportAttendance()} disabled={exporting} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50 disabled:opacity-50">
               <Download className="h-3.5 w-3.5" /> {exporting ? "Preparing…" : `Download ${status === "ALL" ? "all" : STATUS_FILTERS.find((filter) => filter.value === status)?.label || "filtered"}`}
+            </button>
+            <button type="button" onClick={() => void exportAttendanceExcel()} disabled={exporting} title="Download the attendance log as Excel" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50">
+              <Download className="h-3.5 w-3.5" /> Excel
             </button>
             <button type="button" onClick={() => void exportAttendancePdf()} disabled={exportingPdf} title="Open a print-ready PDF report" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50">
               <Printer className="h-3.5 w-3.5" /> {exportingPdf ? "Preparing…" : "Download PDF"}
@@ -589,7 +660,7 @@ useEffect(() => {
       </div>
 
       <AttendanceLogView
-        rows={rows}
+        rows={sortAttendanceRows(rows)}
         loading={loading}
         failed={failed}
         isTeamView={isTeamView}

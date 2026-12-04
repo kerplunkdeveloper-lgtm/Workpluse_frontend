@@ -1457,7 +1457,7 @@ export default function LeavesView() {
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Schedule change</p><h3 className="mt-1 text-lg font-bold">Move approved leave</h3><p className="mt-1 text-xs text-slate-500">Your HR/manager will review this change. Submit at least one day before the new leave date.</p></div><button type="button" onClick={() => setDateChangeRequest(null)} className="text-slate-400 hover:text-slate-700">×</button></div>
           <form onSubmit={submitDateChange} className="mt-5 space-y-4">
             <div className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">Current dates: <span className="font-bold text-slate-900">{formatDate(dateChangeRequest.startDate)} – {formatDate(dateChangeRequest.endDate)}</span><br /><span className="text-[11px]">The number of leave days must remain the same.</span></div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><div><label className="mb-1.5 block text-xs font-semibold text-slate-700">New start date</label><DatePicker value={dateChangeStart} onChange={setDateChangeStart} min={dateKey(addDays(new Date(), 1))} required /></div><div><label className="mb-1.5 block text-xs font-semibold text-slate-700">New end date</label><DatePicker value={dateChangeEnd} onChange={setDateChangeEnd} min={dateChangeStart || dateKey(addDays(new Date(), 1))} required /></div></div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><div><label className="mb-1.5 block text-xs font-semibold text-slate-700">New start date</label><DatePicker value={dateChangeStart} onChange={setDateChangeStart} min={dateKey(addDays(new Date(), 1))} required /></div><div><label className="mb-1.5 block text-xs font-semibold text-slate-700">New end date</label><DatePicker value={dateChangeEnd} onChange={setDateChangeEnd} min={dateChangeStart || dateKey(addDays(new Date(), 1))} align="right" required /></div></div>
             <div><label className="mb-1.5 block text-xs font-semibold text-slate-700">Reason for change <span className="text-rose-500">*</span></label><Select value="" onChange={(event) => { if (event.target.value) setDateChangeReason(event.target.value); }} className="mb-2 w-full text-xs"><option value="">Choose a reason (optional)</option><option value="Personal emergency">Personal emergency</option><option value="Medical appointment">Medical appointment</option><option value="Family commitment">Family commitment</option><option value="Travel change">Travel change</option><option value="Work or handover requirement">Work or handover requirement</option><option value="Other">Other</option></Select><textarea value={dateChangeReason} onChange={(event) => setDateChangeReason(event.target.value.slice(0, 500))} rows={4} required placeholder="Explain why you need to move these dates" className="w-full resize-none rounded-xl border border-slate-300 p-3 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /><p className="mt-1 text-right text-[10px] text-slate-400">{dateChangeReason.length}/500</p></div>
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setDateChangeRequest(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="submit" disabled={submittingDateChange || !dateChangeReason.trim()} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">{submittingDateChange && <Loader2 className="h-4 w-4 animate-spin" />}Send for approval</button></div>
           </form>
@@ -1529,7 +1529,7 @@ export default function LeavesView() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                     Start Date <span className="text-rose-500">*</span>
@@ -1557,6 +1557,7 @@ export default function LeavesView() {
                     onChange={(val) => setEndDate(val)}
                     min={startDate}
                     disabled={isHalfDay}
+                    align="right"
                     placeholder="Select end date"
                     required
                   />
