@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Branch, Payslip } from "@/types";
-import { branchesApi, employeesApi, payrollApi } from "@/lib/api";
+import { branchesApi, employeesApi, jobsApi, payrollApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, unwrapList } from "@/lib/utils";
 import { formatCycleDate } from "@/lib/payrollCycle";
@@ -150,24 +150,38 @@ export default function PayrollView() {
   const handleGenerateBatch = async () => {
     setIsGenerating(true);
     try {
-      const res = await payrollApi.generateBatch({
+      // The synchronous endpoint can exceed the live platform's ~30 second
+      // request limit for larger organizations. Queue the same calculation
+      // and poll its status so live production does not turn a successful
+      // long-running payroll into a gateway 500/timeout.
+      const queued = await payrollApi.generateBatchAsync({
         month: Number(selectedMonth),
         year: Number(selectedYear),
       });
 
-      if (res?.success) {
-        toast.success(res.message || "Monthly payroll generated successfully with live attendance calculations!");
-        confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
-        loadPayslips();
-      } else {
-        toast.error(res?.message || "Failed to generate payroll batch");
+      const jobId = queued?.data?.id;
+      if (!jobId) throw new Error(queued?.message || "Could not queue payroll generation");
+      toast.success("Payroll generation started. This may take a few minutes for larger teams.");
+
+      const startedAt = Date.now();
+      while (Date.now() - startedAt < 10 * 60 * 1000) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const result = await jobsApi.get(jobId);
+        const job = result?.data;
+        if (job?.status === "COMPLETED") {
+          toast.success("Monthly payroll generated successfully with updated attendance calculations!");
+          confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
+          await loadPayslips();
+          return;
+        }
+        if (job?.status === "FAILED") {
+          throw new Error(job.error || "Payroll generation failed");
+        }
       }
+      throw new Error("Payroll generation is still processing. Please refresh payroll shortly.");
     } catch (err: any) {
-      const isTimeout = err?.code === "ECONNABORTED" || /timeout/i.test(err?.message || "");
       toast.error(
-        isTimeout
-          ? "Payroll generation is still processing. Please wait, then refresh payroll before trying again."
-          : err?.response?.data?.message || err?.message || "Failed to generate batch",
+        err?.response?.data?.message || err?.message || "Failed to generate batch",
       );
     } finally {
       setIsGenerating(false);

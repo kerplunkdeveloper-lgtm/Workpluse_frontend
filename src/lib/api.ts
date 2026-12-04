@@ -1093,6 +1093,10 @@ export const supportApi = {
     subject: string;
     description: string;
     category?: string;
+    supportTeam?: string;
+    requestType?: string;
+    assetType?: string;
+    expectedDeliveryDate?: string;
     priority?: string;
     sourcePage?: string;
     userAgent?: string;
@@ -1100,7 +1104,7 @@ export const supportApi = {
   }) => (await api.post("/support", payload)).data,
   reply: async (id: string, body: string, isInternal = false) =>
     (await api.post(`/support/${id}/messages`, { body, isInternal })).data,
-  update: async (id: string, payload: { status?: string; priority?: string; assignedToId?: string | null }) =>
+  update: async (id: string, payload: { status?: string; priority?: string; assignedToId?: string | null; expectedDeliveryDate?: string | null }) =>
     (await api.patch(`/support/${id}`, payload)).data,
   close: async (id: string) => (await api.post(`/support/${id}/close`)).data,
 };
@@ -1408,6 +1412,7 @@ export const employeesApi = {
     const res = await api.post(`/employees/${employeeId}/avatar`, form);
     return res.data;
   },
+  downloadAvatar: async (employeeId: string) => api.get(`/employees/${employeeId}/avatar-file?download=1`, { responseType: "blob" }),
   create: async (payload: any) => {
     const res = await api.post("/employees", payload);
     return res.data;

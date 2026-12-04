@@ -1,12 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { PauseCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import LogoutConfirmDialog from "@/components/ui/LogoutConfirmDialog";
 
 /** Shown instead of the app when the platform owner has suspended this workspace. */
 export default function WorkspaceSuspended() {
   const { user, logout } = useAuth();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   return (
     <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-slate-50 p-6 text-center">
       <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
@@ -19,11 +21,12 @@ export default function WorkspaceSuspended() {
       </p>
       <button
         type="button"
-        onClick={() => void logout()}
+        onClick={() => setLogoutConfirmOpen(true)}
         className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
       >
         Sign out
       </button>
+      <LogoutConfirmDialog userName={`${user?.employee?.firstName || ""} ${user?.employee?.lastName || ""}`.trim() || user?.email || undefined} open={logoutConfirmOpen} onCancel={() => setLogoutConfirmOpen(false)} onConfirm={() => { setLogoutConfirmOpen(false); void logout(); }} />
     </main>
   );
 }

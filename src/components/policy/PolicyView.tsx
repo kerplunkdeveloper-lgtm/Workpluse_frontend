@@ -36,6 +36,7 @@ const DEFAULTS = {
   permissionRequiresProbation: true,
   leaveEligibilityActive: true,
   halfDayThresholdMinutes: 240,
+  halfDaySalaryMode: "HALF_DAY_RATE",
   maxLatesBeforeDeduction: 3,
   lateDeductionPercent: 0.25,
   breakDeductionEnabled: false,
@@ -187,6 +188,7 @@ export default function PolicyView() {
             permissionRequiresProbation: Boolean(policy.permissionRequiresProbation ?? DEFAULTS.permissionRequiresProbation),
             leaveEligibilityActive: Boolean(policy.leaveEligibilityActive ?? policy.permissionRequiresProbation ?? DEFAULTS.leaveEligibilityActive),
             halfDayThresholdMinutes: Number(policy.halfDayThresholdMinutes ?? DEFAULTS.halfDayThresholdMinutes),
+            halfDaySalaryMode: String(policy.halfDaySalaryMode ?? DEFAULTS.halfDaySalaryMode),
             maxLatesBeforeDeduction: Number(policy.maxLatesBeforeDeduction ?? DEFAULTS.maxLatesBeforeDeduction),
             lateDeductionPercent: Number(policy.lateDeductionPercent ?? DEFAULTS.lateDeductionPercent),
             breakDeductionEnabled: Boolean(policy.breakDeductionEnabled ?? DEFAULTS.breakDeductionEnabled),
@@ -306,7 +308,7 @@ export default function PolicyView() {
 
       <PolicyOverview form={form} weeklyOff={weeklyOff} />
       <nav className={`${PANEL} flex gap-2 overflow-x-auto p-2`} aria-label="Policy sections">
-        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['shoot-policy-heading', 'Shoot & travel']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
+        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
       </nav>
 
       <section id="late-coming-policy" className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(260px,0.34fr)_minmax(0,1fr)] items-start">
@@ -600,13 +602,13 @@ export default function PolicyView() {
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Maximum pause deduction / day</span><input type="number" min={0} step="0.01" value={form.maxPauseDeductionPerDay} onChange={(e) => setNum("maxPauseDeductionPerDay", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">0 means no cap. A cap protects employees from an accidental long pause.</span></label>
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break grace (minutes)</span><input type="number" min={0} max={1440} value={form.breakGraceMinutes} onChange={(e) => setNum("breakGraceMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Lunch grace (minutes)</span><input type="number" min={0} max={1440} value={form.lunchGraceMinutes} onChange={(e) => setNum("lunchGraceMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
-          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break calculation</span><Select value={form.breakDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, breakDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option></Select>{form.breakDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.breakFixedPerMinute} onChange={(e) => setNum("breakFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
-          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Lunch calculation</span><Select value={form.lunchDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, lunchDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option></Select>{form.lunchDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.lunchFixedPerMinute} onChange={(e) => setNum("lunchFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break calculation</span><Select value={form.breakDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, breakDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option><option value="HALF_DAY_SALARY">Half-day salary deduction</option></Select>{form.breakDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.breakFixedPerMinute} onChange={(e) => setNum("breakFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Lunch calculation</span><Select value={form.lunchDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, lunchDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option><option value="HALF_DAY_SALARY">Half-day salary deduction</option></Select>{form.lunchDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.lunchFixedPerMinute} onChange={(e) => setNum("lunchFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
         </div>
         <div className="mt-4 rounded-2xl border border-amber-200 bg-white/80 p-4 text-xs leading-5 text-amber-950"><strong>Payroll rule:</strong> no deduction is created while an attendance session is still open. The final amount appears in payroll preview, payslip deductions and the employee&apos;s daily audit.</div>
       </section>
 
-      <section className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_14px_32px_-24px_rgba(15,23,42,0.22)]" aria-labelledby="shoot-policy-heading">
+      {false && <section className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_14px_32px_-24px_rgba(15,23,42,0.22)]" aria-labelledby="shoot-policy-heading">
         <div className="flex items-start gap-3">
           <div className="rounded-2xl bg-violet-600 p-2.5 text-white"><CheckCircle2 className="h-5 w-5" /></div>
           <div>
@@ -621,7 +623,7 @@ export default function PolicyView() {
           <div className="space-y-2 text-sm text-slate-700"><label className="flex items-center gap-2"><input type="checkbox" checked={form.shootRecoveryEnabled} onChange={(e) => setForm((p) => ({ ...p, shootRecoveryEnabled: e.target.checked }))} /> Enable recovery leave eligibility</label></div>
         </div>
         <div className="mt-5 rounded-2xl border border-violet-200 bg-white/80 p-4 text-xs leading-5 text-violet-950"><strong>Employee-friendly explanation:</strong> Travel time is recorded for the settlement and does not create overtime pay. Approved food, room and transport claims move as reimbursement. Recovery Leave remains a separate eligibility option.</div>
-      </section>
+      </section>}
 
     </form>
   );

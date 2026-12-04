@@ -474,6 +474,12 @@ html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canva
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas table thead { background: linear-gradient(180deg, #151b2f, #121829); }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas table th { color: #9098ae; }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas table tbody tr:hover { background: rgba(99, 102, 241, 0.07); }
+/* A few legacy pages still use gray-* instead of the shared slate palette. */
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .text-gray-700 { color: #c6ccda !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .bg-gray-100 { background-color: #151b2f !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .bg-gray-400 { background-color: #717b96 !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .bg-gray-500 { background-color: #9098ae !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .border-gray-200 { border-color: #242b42 !important; }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-glass { background: rgba(18, 24, 41, 0.72); border-color: rgba(255, 255, 255, 0.06); }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .skeleton-shimmer { background: linear-gradient(100deg, #151b2f 20%, #1e2540 38%, #151b2f 56%); background-size: 200% 100%; }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) ::selection { background: rgba(129, 140, 248, 0.32); color: #fff; }

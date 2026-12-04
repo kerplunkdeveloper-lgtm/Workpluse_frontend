@@ -398,6 +398,13 @@ export default function ApprovalsInboxView() {
   const [workflowTo, setWorkflowTo] = useState("");
   const [approvalPage, setApprovalPage] = useState(1);
   const [approvalPageSize, setApprovalPageSize] = useState(10);
+
+  // Always return to the first page when the employee list changes context.
+  // This keeps the leave table from opening on an empty later page after a
+  // status, search, branch, or date filter is changed.
+  useEffect(() => {
+    setApprovalPage(1);
+  }, [activeTab, requestFilter, workflowSearch, workflowStatus, branchFilter, workflowFrom, workflowTo]);
   const [leaves, setLeaves] = useState<any[]>([]);
   const [permissions, setPermissions] = useState<any[]>([]);
   const [overtimes, setOvertimes] = useState<any[]>([]);
@@ -1687,7 +1694,7 @@ export default function ApprovalsInboxView() {
               onPageChange={setApprovalPage}
               onPageSizeChange={(size) => { setApprovalPageSize(size); setApprovalPage(1); }}
               pageSizeOptions={[10, 20, 50]}
-              noun="approval requests"
+              noun={`${(APPROVAL_LABELS[activeTab] || "Approval").toLowerCase()} requests`}
             />
           </div>
         )}

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { useState } from "react";
 import { AlertTriangle, CreditCard } from "lucide-react";
 import type { Organization, WorkspaceEntitlement } from "@/types";
+import LogoutConfirmDialog from "@/components/ui/LogoutConfirmDialog";
 
 export function trialDaysRemaining(
   entitlement?: WorkspaceEntitlement | null,
@@ -81,6 +83,7 @@ export function SubscriptionBanner() {
 
 export function BillingLocked() {
   const { user, role, logout } = useAuth();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const isAdmin = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
   const message =
     user?.entitlement?.message ||
@@ -103,9 +106,10 @@ export function BillingLocked() {
       ) : (
         <p className="text-xs text-slate-500">Ask a company admin to renew the workspace plan.</p>
       )}
-      <button onClick={() => logout()} className="mt-4 text-xs text-slate-500 hover:text-slate-800">
+      <button onClick={() => setLogoutConfirmOpen(true)} className="mt-4 text-xs text-slate-500 hover:text-slate-800">
         Sign out
       </button>
+      <LogoutConfirmDialog userName={`${user?.employee?.firstName || ""} ${user?.employee?.lastName || ""}`.trim() || user?.email || undefined} open={logoutConfirmOpen} onCancel={() => setLogoutConfirmOpen(false)} onConfirm={() => { setLogoutConfirmOpen(false); void logout(); }} />
     </div>
   );
 }

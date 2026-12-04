@@ -33,6 +33,8 @@ export const workedMinutes = (record: Partial<Attendance>) =>
 
 export const breakMinutesOf = (record: Partial<Attendance>) => Number(record.breakMinutes ?? record.totalBreakMinutes ?? 0) || 0;
 export const lunchMinutesOf = (record: Partial<Attendance>) => Number(record.lunchMinutes ?? record.totalLunchMinutes ?? 0) || 0;
+export const totalAttendanceMinutes = (record: Partial<Attendance>) =>
+  Math.max(0, workedMinutes(record) + breakMinutesOf(record) + lunchMinutesOf(record));
 
 /** "7h 42m" — compact, for tight table cells and KPIs. */
 export const formatHm = (minutes: number) => {
