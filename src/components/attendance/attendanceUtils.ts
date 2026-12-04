@@ -33,8 +33,18 @@ export const workedMinutes = (record: Partial<Attendance>) =>
 
 export const breakMinutesOf = (record: Partial<Attendance>) => Number(record.breakMinutes ?? record.totalBreakMinutes ?? 0) || 0;
 export const lunchMinutesOf = (record: Partial<Attendance>) => Number(record.lunchMinutes ?? record.totalLunchMinutes ?? 0) || 0;
-export const totalAttendanceMinutes = (record: Partial<Attendance>) =>
-  Math.max(0, workedMinutes(record) + breakMinutesOf(record) + lunchMinutesOf(record));
+export const totalAttendanceMinutes = (record: Partial<Attendance>) => {
+  const storedTotal = Number(record.totalAttendanceMinutes);
+  if (Number.isFinite(storedTotal) && storedTotal > 0) return Math.round(storedTotal);
+  const pauses = breakMinutesOf(record) + lunchMinutesOf(record);
+  const worked = workedMinutes(record);
+  if (worked > 0) return Math.max(0, Math.round(worked + pauses));
+  if (record.checkIn && record.checkOut) {
+    const elapsed = Math.max(0, (new Date(record.checkOut).getTime() - new Date(record.checkIn).getTime()) / 60000);
+    if (Number.isFinite(elapsed)) return Math.max(0, Math.round(elapsed));
+  }
+  return Math.max(0, Math.round(pauses));
+};
 
 /** "7h 42m" — compact, for tight table cells and KPIs. */
 export const formatHm = (minutes: number) => {

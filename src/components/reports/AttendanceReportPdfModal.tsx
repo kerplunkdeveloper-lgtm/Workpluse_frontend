@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { formatDate, formatTime, formatDurationMinutes } from "@/lib/utils";
+import { formatHm, totalAttendanceMinutes } from "@/components/attendance/attendanceUtils";
 import { Printer, Download, X, ShieldCheck, Filter, MapPin } from "lucide-react";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
@@ -358,7 +359,8 @@ export default function AttendanceReportPdfModal({
                   <col style={{ width: "8%" }} />
                   <col style={{ width: "17%" }} />
                   <col style={{ width: "14%" }} />
-                  <col style={{ width: "9%" }} />
+                  <col style={{ width: "8%" }} />
+                  <col style={{ width: "8%" }} />
                   <col style={{ width: "9%" }} />
                   <col style={{ width: "8%" }} />
                   <col style={{ width: "8%" }} />
@@ -377,6 +379,7 @@ export default function AttendanceReportPdfModal({
                     <th className="py-2.5 px-2">Break</th>
                     <th className="py-2.5 px-2">Lunch</th>
                     <th className="py-2.5 px-2">Worked</th>
+                    <th className="py-2.5 px-2">Total time</th>
                     <th className="py-2.5 px-2">Late</th>
                     <th className="py-2.5 px-2 text-center">Status</th>
                   </tr>
@@ -384,7 +387,7 @@ export default function AttendanceReportPdfModal({
                 <tbody className="divide-y divide-slate-200">
                   {filteredDailyRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="text-center py-8 text-slate-400 text-xs">
+                      <td colSpan={12} className="text-center py-8 text-slate-400 text-xs">
                         No attendance entries matching this status.
                       </td>
                     </tr>
@@ -418,6 +421,9 @@ export default function AttendanceReportPdfModal({
                           </td>
                           <td className="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">
                             {r.workHours ? `${Number(r.workHours).toFixed(1)} h` : "-"}
+                          </td>
+                          <td className="py-2 px-2 font-bold text-indigo-700 whitespace-nowrap">
+                            {totalAttendanceMinutes(r) > 0 ? formatHm(totalAttendanceMinutes(r)) : "-"}
                           </td>
                           <td className="py-2 px-2 font-mono text-amber-600 font-semibold whitespace-nowrap">
                             {minutesOrDash(r.lateMinutes)}

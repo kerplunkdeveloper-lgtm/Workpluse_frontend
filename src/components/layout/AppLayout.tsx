@@ -8,7 +8,7 @@ import Brand from "@/components/ui/Brand";
 import { useAttendance } from "@/context/AttendanceContext";
 import { Settings, Bell, LogOut, ChevronRight, ChevronDown, ShieldCheck, CheckCircle2, MapPin, Coffee, Utensils, Pause, Play, Menu, X, FileCheck2, Search, MessageSquare, HelpCircle, ChevronsLeft, ChevronsRight, Command, Home, Megaphone, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig, useReducedMotion } from "framer-motion";
 import { employeesApi, notificationsApi, orgApi } from "@/lib/api";
 import { NotificationItem } from "@/types";
 import { INDIA_TIME_ZONE, roleLabel, unwrapList } from "@/lib/utils";
@@ -31,6 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const navLocation = `${pathname || ""}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const { user, role, logout } = useAuth();
   const isPlatformOwner = role === "SUPER_ADMIN";
@@ -421,6 +422,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   });
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="wp-app-shell fixed inset-0 w-full h-full bg-slate-50 text-slate-900 flex overflow-hidden antialiased font-sans">
       {/* ─────────────────────────────────────────────────────────────────────────────
           1. Sleek Modern Enterprise Left Sidebar
@@ -1175,7 +1177,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
               className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
             />
@@ -1186,7 +1188,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ type: "spring", damping: 32, stiffness: 340 }}
+              transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 32, stiffness: 340 }}
               className="wp-mobile-drawer absolute inset-y-0 left-0 w-[80%] max-w-[360px] bg-slate-950 text-slate-200 p-5 pl-[max(1.25rem,env(safe-area-inset-left))] pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col rounded-r-3xl shadow-[24px_0_60px_-20px_rgba(0,0,0,0.6)]"
             >
               <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
@@ -1340,10 +1342,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Main Application Canvas */}
         <main className="wp-main-canvas relative min-h-0 min-w-0 flex-1 h-full overflow-y-auto overscroll-contain p-3 sm:p-6 lg:p-8 bg-slate-50 pb-[max(5rem,calc(env(safe-area-inset-bottom)+2rem))] sm:pb-8">
           <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 6 }}
+            key={navLocation}
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
             className="min-h-full w-full min-w-0 max-w-full overflow-x-hidden"
           >
             {role !== "DEVELOPER" && <SubscriptionBanner />}
@@ -1479,6 +1481,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 }
 

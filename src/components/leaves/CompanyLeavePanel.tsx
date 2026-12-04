@@ -169,7 +169,7 @@ export default function CompanyLeavePanel({ canManage }: { canManage: boolean })
             />
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-slate-600 uppercase">From *</span>
               <input

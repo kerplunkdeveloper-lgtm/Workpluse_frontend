@@ -7,7 +7,7 @@ import { branchesApi, employeesApi, jobsApi, payrollApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, unwrapList } from "@/lib/utils";
 import { formatCycleDate } from "@/lib/payrollCycle";
-import { Receipt, Calculator, Send, Download, Eye, CheckCircle2, AlertCircle, Loader2, DollarSign, TrendingUp, Palette, Layers, FileSpreadsheet, FileText, MapPin, Users, Search, X } from "lucide-react";
+import { Receipt, Calculator, Send, Download, Eye, CheckCircle2, AlertCircle, Loader2, DollarSign, TrendingUp, Palette, Layers, FileSpreadsheet, FileText, MapPin, Users, Search, X, Pencil } from "lucide-react";
 import ExcelJS from "exceljs";
 import PayslipModal from "./PayslipModal";
 import dynamic from "next/dynamic";
@@ -17,6 +17,7 @@ import SalaryStructuresView from "./SalaryStructuresView";
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
 import MonthYearPicker from "@/components/ui/MonthYearPicker";
+import Pagination from "@/components/ui/Pagination";
 
 export default function PayrollView() {
   const { role } = useAuth();
@@ -42,6 +43,8 @@ export default function PayrollView() {
   const [selectedBranchId, setSelectedBranchId] = useState("ALL");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("ALL");
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const [payrollPage, setPayrollPage] = useState(1);
+  const [payrollPageSize, setPayrollPageSize] = useState(10);
 
   const isAdminOrManager = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
   // HR and finance payroll operators are allowed to finalize payroll; the
@@ -381,6 +384,33 @@ export default function PayrollView() {
     }
   };
 
+  const handleOvertimeAmountChange = async (slip: Payslip) => {
+    const current = Number(slip.overtimePay ?? 0);
+    const entered = window.prompt(`Final overtime amount for ${slip.employee?.employeeCode || "this employee"}`, current.toFixed(2));
+    if (entered === null) return;
+    const overtimePay = Number(entered);
+    if (!Number.isFinite(overtimePay) || overtimePay < 0) {
+      toast.error("Enter a valid overtime amount of 0 or more.");
+      return;
+    }
+    const reason = window.prompt("Reason for changing the final overtime amount (required)");
+    if (!reason?.trim()) {
+      toast.error("A reason is required for the adjustment.");
+      return;
+    }
+    setUpdatingStatusId(slip.id);
+    try {
+      const res = await payrollApi.updateOvertimeAmount(slip.id, { overtimePay, reason: reason.trim() });
+      if (!res?.success) throw new Error(res?.message || "Could not update overtime amount");
+      toast.success("Final overtime amount updated and net salary recalculated.");
+      await loadPayslips();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Could not update overtime amount");
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   // Exactly one header action is primary: whichever step comes next in generate → approve → disburse.
   const allApproved = payslips.length > 0 && payslips.every((p) => ["APPROVED", "PAID", "DISBURSED"].includes(String(p.status)));
   const allPaid = payslips.length > 0 && payslips.every((p) => ["PAID", "DISBURSED"].includes(String(p.status)));
@@ -396,6 +426,14 @@ export default function PayrollView() {
     const matchesBranch = selectedBranchId === "ALL" || branchId === selectedBranchId || branches.find((b) => b.id === selectedBranchId)?.name === branchName;
     return matchesSearch && matchesBranch && (selectedEmployeeId === "ALL" || s.employeeId === selectedEmployeeId);
   });
+  const payrollTotalPages = Math.max(1, Math.ceil(displayPayslips.length / payrollPageSize));
+  const visiblePayslips = displayPayslips.slice((payrollPage - 1) * payrollPageSize, payrollPage * payrollPageSize);
+  useEffect(() => {
+    setPayrollPage((current) => Math.min(current, payrollTotalPages));
+  }, [payrollTotalPages]);
+  useEffect(() => {
+    setPayrollPage(1);
+  }, [selectedMonth, selectedYear, selectedBranchId, selectedEmployeeId, employeeSearch, payrollPageSize]);
   const employeeOptions = Array.from(new Map(
     [
       ...payrollEmployees.map((employee) => ({ id: employee.id, firstName: employee.firstName, lastName: employee.lastName, employeeCode: employee.employeeCode, branchId: employee.branchId, branch: employee.branch })),
@@ -648,7 +686,7 @@ export default function PayrollView() {
                   </td>
                 </tr>
               ) : (
-                displayPayslips.map((slip) => (
+                visiblePayslips.map((slip) => (
                   <React.Fragment key={slip.id}>
                   <tr className="hover:bg-slate-50/80 transition">
                     <td className="sticky left-0 z-[1] bg-white py-3.5 px-4 font-semibold text-slate-900">
@@ -666,7 +704,21 @@ export default function PayrollView() {
                       {Number(slip.presentDays ?? 0)} days
                     </td>
                     <td className="py-3.5 px-4 font-mono text-indigo-700">
-                      {Number(slip.overtimeHours ?? 0).toFixed(1)} hrs / {formatCurrency(Number(slip.overtimePay ?? 0))}
+                      <div className="flex items-center gap-2">
+                        <span>{Number(slip.overtimeHours ?? 0).toFixed(1)} hrs / {formatCurrency(Number(slip.overtimePay ?? 0))}</span>
+                        {canFinalizePayroll && !['APPROVED', 'DISBURSED', 'PAID'].includes(String(slip.status)) && (
+                          <button
+                            type="button"
+                            disabled={updatingStatusId === slip.id}
+                            onClick={() => void handleOvertimeAmountChange(slip)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-600 ring-1 ring-amber-200 transition hover:bg-amber-50 disabled:opacity-50"
+                            title="Edit final overtime amount"
+                            aria-label={`Edit overtime amount for ${slip.employee?.employeeCode || "employee"}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-amber-700">
                       {formatCurrency(Number(slip.lateDeduction ?? 0))}
@@ -739,6 +791,17 @@ export default function PayrollView() {
                           >
                             <FileText className="w-3.5 h-3.5" /> PDF
                           </button>
+                          {canFinalizePayroll && !['APPROVED', 'DISBURSED', 'PAID'].includes(String(slip.status)) && (
+                            <button
+                              type="button"
+                              disabled={updatingStatusId === slip.id}
+                              onClick={() => void handleOvertimeAmountChange(slip)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              title="Change final overtime amount before approval"
+                            >
+                              <Pencil className="w-3.5 h-3.5" /> Adjust OT
+                            </button>
+                          )}
                           {canDisburseIndividual && slip.status === "APPROVED" && (
                             <button
                               type="button"
@@ -767,6 +830,16 @@ export default function PayrollView() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={payrollPage}
+          totalPages={payrollTotalPages}
+          total={displayPayslips.length}
+          pageSize={payrollPageSize}
+          onPageChange={setPayrollPage}
+          onPageSizeChange={(size) => { setPayrollPageSize(size); setPayrollPage(1); }}
+          pageSizeOptions={[10, 20, 50]}
+          noun="payslips"
+        />
       </div>
       </>
       )}

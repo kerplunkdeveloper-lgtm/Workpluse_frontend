@@ -197,7 +197,7 @@ export default function PermissionRequestsPanel({ canReview, eligible = true, el
               <p className="text-sm font-semibold text-slate-900 mt-1">
                 {formatCycleDate(parseDay(allowance.cycleStart))} to {formatCycleDate(parseDay(allowance.cycleEnd))}
               </p>
-              <div className="mt-4 grid grid-cols-1 min-[400px]:grid-cols-3 gap-3 text-center">
+              <div className="mt-4 grid grid-cols-1 gap-3 text-center sm:grid-cols-3">
                 <div className="rounded-2xl bg-slate-50 p-3">
                   <p className="text-lg font-bold text-slate-900 tabular-nums">{formatMinutes(allowance.allowanceMinutes ?? allowance.allowanceHours * 60)}</p>
                   <p className="text-[11px] text-slate-500">Free / no-deduction time</p>
@@ -247,7 +247,7 @@ export default function PermissionRequestsPanel({ canReview, eligible = true, el
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </label>
-            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-slate-600 uppercase">Start time</span>
                 <input type="time" step={900} value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />

@@ -162,7 +162,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
   const activeTickets = view === "queue" ? queue : tickets;
   const openCount = activeTickets.filter((ticket) => !["RESOLVED", "CLOSED"].includes(ticket.status)).length;
   const resolvedCount = activeTickets.filter((ticket) => ["RESOLVED", "CLOSED"].includes(ticket.status)).length;
-  const supportEmail = "support@clocked.work";
+  const supportEmail = "support@goclocked.com";
 
   const startTicket = (preset?: (typeof QUICK_ISSUES)[number]) => {
     if (preset) {
@@ -334,9 +334,27 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
        <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]"><div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-indigo-600" /><h2 className="text-lg font-black text-slate-900">Quick answers</h2></div><div className="mt-4 divide-y divide-slate-100">{FAQS.map(([question, answer], index) => <div key={question}><button type="button" onClick={() => setOpenFaq(openFaq === index ? null : index)} className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-bold text-slate-800"><span>{question}</span><ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${openFaq === index ? "rotate-180" : ""}`} /></button>{openFaq === index && <p className="-mt-1 pb-4 pr-6 text-xs leading-5 text-slate-500">{answer}</p>}</div>)}</div></div><div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-violet-50 p-5 shadow-sm sm:p-6"><div className="flex items-center gap-2"><AlertCircle className="h-5 w-5 text-indigo-600" /><h2 className="text-lg font-black text-indigo-950">Before you submit</h2></div><ul className="mt-4 space-y-3 text-xs leading-5 text-indigo-950/75"><li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Mention the employee code or ticket reference, never a password.</li><li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Tell us the exact page and approximate time of the problem.</li><li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Add the expected result and the actual result.</li><li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />For payroll issues, include the pay period but never bank credentials.</li></ul><a href="/assistant" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-indigo-700 shadow-sm ring-1 ring-indigo-100 hover:bg-indigo-50"><Sparkles className="h-4 w-4" /> Try AI guidance first</a>
         </div></section>
 
-      <Dialog open={showCreate} onClose={() => !submitting && setShowCreate(false)} fullWidth maxWidth="md" slotProps={{ paper: { sx: { display: "flex", maxHeight: "calc(100% - 32px)", borderRadius: 3 } } }}>
+      <Dialog
+        open={showCreate}
+        onClose={() => !submitting && setShowCreate(false)}
+        fullWidth
+        maxWidth="md"
+        slotProps={{
+          paper: {
+            sx: {
+              display: "flex",
+              width: "calc(100% - 24px)",
+              maxHeight: "calc(100dvh - 24px)",
+              height: "min(800px, calc(100dvh - 24px))",
+              m: 1.5,
+              overflow: "hidden",
+              borderRadius: { xs: 2.5, sm: 3 },
+            },
+          },
+        }}
+      >
         <DialogTitle sx={{ flexShrink: 0, fontWeight: 900, pb: 1 }}>Tell us what happened</DialogTitle>
-        <DialogContent dividers sx={{ minHeight: 0, overflowY: "auto", px: { xs: 2, sm: 3 } }}>
+        <DialogContent dividers sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: { xs: 2, sm: 3 } }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>A clear subject and reproduction detail helps your HR or support team resolve it faster.</Typography>
           <form id="support-ticket-form" onSubmit={submitTicket} className="space-y-4">
             <TextField label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} slotProps={{ htmlInput: { maxLength: 160 } }} autoFocus fullWidth placeholder="Example: Avatar is missing in Attendance" />
