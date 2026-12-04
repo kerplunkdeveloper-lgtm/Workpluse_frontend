@@ -780,7 +780,7 @@ export const payrollApi = {
     });
     return res.data;
   },
-  downloadPayrollPdf: async (params: { month: number; year: number; branchId?: string; employeeId?: string }) => {
+  downloadPayrollPdf: async (params: { month: number; year: number; branchId?: string; departmentId?: string; employeeId?: string; status?: string }) => {
     const res = await api.get("/payroll/payslips/export.pdf", { params, responseType: "blob" });
     return res.data;
   },
@@ -849,7 +849,7 @@ export const payrollApi = {
     const res = await api.patch(`/payroll/payslips/${id}/status`, { status, remarks });
     return res.data;
   },
-  updateOvertimeAmount: async (id: string, payload: { overtimePay: number; reason: string }) => {
+  updateOvertimeAmount: async (id: string, payload: { overtimeHours: number; overtimePay: number; reason: string }) => {
     const res = await api.patch(`/payroll/payslips/${id}/overtime-amount`, payload);
     return res.data;
   },
