@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, WorkspaceChoice } from "@/context/AuthContext";
 import Link from "next/link";
 import { Lock, Mail, Phone, ArrowRight, Loader2, Eye, EyeOff, Building2 } from "lucide-react";
 import AuthShell, {
@@ -42,6 +42,8 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [ssoLoading, setSsoLoading] = useState(false);
+  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceChoice[]>([]);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const loginWithGoogleRef = useRef(loginWithGoogle);
 
@@ -84,7 +86,12 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    await login(email, password);
+    const result = await login(email, password, undefined, selectedWorkspaceId || undefined);
+    if (result.workspaces?.length) {
+      setWorkspaceOptions(result.workspaces);
+      setSelectedWorkspaceId("");
+      toast.info("Select the workspace you want to open, then sign in again.");
+    }
     setSubmitting(false);
   };
 
@@ -142,13 +149,34 @@ export default function LoginPage() {
               name="email"
               autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setWorkspaceOptions([]);
+                setSelectedWorkspaceId("");
+              }}
               placeholder="you@company.com or +91 9876543210"
               className={authInput}
               required
             />
           </div>
         </div>
+
+        {workspaceOptions.length > 0 ? (
+          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+            <label htmlFor="login-workspace" className="mb-1.5 block text-[13px] font-semibold text-slate-700">Choose workspace</label>
+            <select
+              id="login-workspace"
+              value={selectedWorkspaceId}
+              onChange={(e) => setSelectedWorkspaceId(e.target.value)}
+              className="h-11 w-full rounded-xl border border-indigo-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              required
+            >
+              <option value="">Select your workspace</option>
+              {workspaceOptions.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+            </select>
+            <p className="mt-2 text-xs leading-5 text-indigo-900/70">This login is connected to more than one workspace. Choose the correct one to continue.</p>
+          </div>
+        ) : null}
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
@@ -186,7 +214,7 @@ export default function LoginPage() {
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <>
-              Sign in
+              {workspaceOptions.length > 0 ? "Continue to workspace" : "Sign in"}
               <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" />
             </>
           )}

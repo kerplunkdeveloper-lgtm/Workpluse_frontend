@@ -31,6 +31,7 @@ export default function PayrollView() {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [generationProgress, setGenerationProgress] = useState(0);
   const [isApproving, setIsApproving] = useState<boolean>(false);
   const [isDisbursing, setIsDisbursing] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
@@ -47,6 +48,7 @@ export default function PayrollView() {
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [departments, setDepartments] = useState<any[]>([]);
   const [loanRows, setLoanRows] = useState<any[]>([]);
+  const [loanLoadError, setLoanLoadError] = useState<string | null>(null);
   const [payrollPage, setPayrollPage] = useState(1);
   const [payrollPageSize, setPayrollPageSize] = useState(10);
 
@@ -58,6 +60,16 @@ export default function PayrollView() {
   const canDisburseIndividual = isAdmin || role === "HR" || role === "FINANCE_PAYROLL_ADMIN";
   const canGenerate = isAdminOrManager;
   const [cycle, setCycle] = useState<any>(null);
+
+  const loadLoanRows = async () => {
+    try {
+      setLoanLoadError(null);
+      setLoanRows(unwrapList<any>(await loansApi.list()));
+    } catch (err: any) {
+      setLoanRows([]);
+      setLoanLoadError(err?.response?.data?.message || "Advance / loan data could not be loaded.");
+    }
+  };
 
   useEffect(() => {
     if (!isAdminOrManager) return;
@@ -74,10 +86,8 @@ export default function PayrollView() {
     employeesApi.list({ page: 1, limit: 500, status: "WORKING" })
       .then((res) => setPayrollEmployees(unwrapList<any>(res)))
       .catch(() => setPayrollEmployees([]));
-    loansApi.list()
-      .then((res) => setLoanRows(unwrapList<any>(res)))
-      .catch(() => setLoanRows([]));
-  }, [isAdminOrManager]);
+    void loadLoanRows();
+  }, [isAdminOrManager, selectedMonth, selectedYear]);
 
   const generateLocked = Boolean(cycle && !cycle.canGenerate);
 
@@ -152,6 +162,7 @@ export default function PayrollView() {
           : err?.response?.data?.message || "Could not load payroll preview",
       );
     } finally {
+      if (isAdminOrManager) void loadLoanRows();
       setLoading(false);
     }
   };
@@ -161,6 +172,7 @@ export default function PayrollView() {
 
   const handleGenerateBatch = async () => {
     setIsGenerating(true);
+    setGenerationProgress(10);
     try {
       // The synchronous endpoint can exceed the live platform's ~30 second
       // request limit for larger organizations. Queue the same calculation
@@ -180,6 +192,7 @@ export default function PayrollView() {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const result = await jobsApi.get(jobId);
         const job = result?.data;
+        setGenerationProgress(Math.max(10, Math.min(100, Number(job?.progress || 10))));
         if (job?.status === "COMPLETED") {
           toast.success("Monthly payroll generated successfully with updated attendance calculations!");
           confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
@@ -195,8 +208,10 @@ export default function PayrollView() {
       toast.error(
         err?.response?.data?.message || err?.message || "Failed to generate batch",
       );
+      setGenerationProgress(0);
     } finally {
       setIsGenerating(false);
+      setGenerationProgress(0);
     }
   };
 
@@ -477,15 +492,41 @@ export default function PayrollView() {
     0,
   );
   const totalLoanRecovery = displayPayslips.reduce((acc, p) => acc + (Number(p.loanRecovery) || 0), 0);
-  const recoveryRows = displayPayslips.map((slip) => {
-    const employeeLoans = loanRows.filter((loan) => loan.employeeId === slip.employeeId && loan.status === "APPROVED");
+  const loanMatchesCurrentFilters = (loan: any) => {
+    const employee = loan.employee || {};
+    const employeeText = `${employee.firstName || ""} ${employee.lastName || ""} ${employee.employeeCode || ""}`.toLowerCase();
+    const selectedBranch = branches.find((branch) => branch.id === selectedBranchId);
+    const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId);
+    return (
+      (selectedBranchId === "ALL" || employee.branchId === selectedBranchId || employee.branch?.name === selectedBranch?.name) &&
+      (selectedDepartmentId === "ALL" || employee.departmentId === selectedDepartmentId || employee.department?.name === selectedDepartment?.name) &&
+      (selectedEmployeeId === "ALL" || loan.employeeId === selectedEmployeeId) &&
+      (!employeeSearch.trim() || employeeText.includes(employeeSearch.trim().toLowerCase()))
+    );
+  };
+  const approvedLoanGroups = new Map<string, { loans: any[]; employee: any }>();
+  loanRows
+    .filter((loan) => loan.status === "APPROVED" && Number(loan.outstanding || 0) > 0 && Number(loan.monthlyRecovery || 0) > 0 && loanMatchesCurrentFilters(loan))
+    .forEach((loan) => {
+      const current = approvedLoanGroups.get(loan.employeeId) || { loans: [], employee: loan.employee };
+      current.loans.push(loan);
+      approvedLoanGroups.set(loan.employeeId, current);
+    });
+  const recoveryRows = Array.from(approvedLoanGroups.entries()).map(([employeeId, group]) => {
+    const slip = displayPayslips.find((item) => item.employeeId === employeeId);
+    const outstanding = group.loans.reduce((sum: number, loan: any) => sum + Number(loan.outstanding || 0), 0);
+    const monthly = group.loans.reduce((sum: number, loan: any) => sum + Number(loan.monthlyRecovery || 0), 0);
+    const scheduled = Math.min(monthly, outstanding);
+    const recovery = slip ? Number(slip.loanRecovery) || 0 : scheduled;
     return {
-      slip,
-      recovery: Number(slip.loanRecovery) || 0,
-      outstanding: employeeLoans.reduce((sum, loan) => sum + (Number(loan.outstanding) || 0), 0),
-      monthly: employeeLoans.reduce((sum, loan) => sum + (Number(loan.monthlyRecovery) || 0), 0),
+      slip: slip || { id: `loan-${employeeId}`, employeeId, employee: group.employee },
+      recovery,
+      outstanding,
+      monthly,
+      notice: slip && recovery <= 0 ? "Approved after payroll was created — regenerate payroll to apply" : !slip ? "Scheduled; payroll record not generated yet" : null,
     };
-  }).filter((row) => row.recovery > 0 || row.outstanding > 0);
+  });
+  const displayedLoanRecovery = recoveryRows.reduce((sum, row) => sum + Number(row.recovery || 0), 0);
 
   return (
     <div className="min-w-0 space-y-6">
@@ -536,7 +577,7 @@ export default function PayrollView() {
               className={`px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("GENERATE")}`}
             >
               {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
-              Generate payroll
+              {isGenerating ? `Generating payroll ${generationProgress}%` : "Generate payroll"}
             </button>
 
             {canFinalizePayroll && <>
@@ -694,7 +735,11 @@ export default function PayrollView() {
             Advance / loan recovery
           </p>
           <p className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-amber-700 truncate">{formatCurrency(totalLoanRecovery)}</p>
-          <p className="text-xs text-slate-500 mt-1">Deducted in this payroll cycle</p>
+          <p className="text-xs text-slate-500 mt-1">
+            {displayedLoanRecovery > totalLoanRecovery
+              ? `${formatCurrency(displayedLoanRecovery)} scheduled for this view`
+              : "Deducted in this payroll cycle"}
+          </p>
         </div>
 
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs overflow-hidden">
@@ -717,14 +762,16 @@ export default function PayrollView() {
           </div>
           <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Total recovered: {formatCurrency(totalLoanRecovery)}</span>
         </div>
-        {recoveryRows.length === 0 ? (
+        {loanLoadError ? (
+          <p className="px-5 py-6 text-sm text-rose-600">{loanLoadError} Refresh the page and try again.</p>
+        ) : recoveryRows.length === 0 ? (
           <p className="px-5 py-6 text-sm text-slate-500">No approved advance or loan recovery is scheduled for this payroll cycle.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-[720px] w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3 text-right">This payroll</th><th className="px-5 py-3 text-right">Monthly recovery</th><th className="px-5 py-3 text-right">Remaining balance</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {recoveryRows.map(({ slip, recovery, monthly, outstanding }) => <tr key={`loan-recovery-${slip.id}`} className="text-slate-700"><td className="px-5 py-3"><p className="font-semibold text-slate-900">{slip.employee?.firstName} {slip.employee?.lastName}</p><p className="text-xs text-slate-500">{slip.employee?.employeeCode || "WP-EMP"}</p></td><td className="px-5 py-3 text-right font-semibold text-amber-700">{formatCurrency(recovery)}</td><td className="px-5 py-3 text-right">{formatCurrency(monthly)}</td><td className="px-5 py-3 text-right font-semibold text-slate-900">{formatCurrency(showingPreview ? Math.max(0, outstanding - recovery) : outstanding)}</td></tr>)}
+                {recoveryRows.map(({ slip, recovery, monthly, outstanding, notice }) => <tr key={`loan-recovery-${slip.id}`} className="text-slate-700"><td className="px-5 py-3"><p className="font-semibold text-slate-900">{slip.employee?.firstName} {slip.employee?.lastName}</p><p className="text-xs text-slate-500">{slip.employee?.employeeCode || "WP-EMP"}</p>{notice ? <p className="mt-1 max-w-[280px] whitespace-normal text-[11px] font-medium text-amber-700">{notice}</p> : null}</td><td className="px-5 py-3 text-right font-semibold text-amber-700">{formatCurrency(recovery)}</td><td className="px-5 py-3 text-right">{formatCurrency(monthly)}</td><td className="px-5 py-3 text-right font-semibold text-slate-900">{formatCurrency(showingPreview ? Math.max(0, outstanding - recovery) : outstanding)}</td></tr>)}
               </tbody>
             </table>
           </div>

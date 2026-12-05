@@ -282,10 +282,13 @@ export const authApi = {
     const res = await api.post("/auth/google", { idToken, client: "web" });
     return res.data;
   },
-  login: async (identifier: string, password: string) => {
+  login: async (identifier: string, password: string, organizationId?: string) => {
     const value = identifier.trim();
     const isPhone = /^\+?[\d\s()\-]+$/.test(value) && value.replace(/\D/g, "").length >= 10;
-    const payload = isPhone ? { phone: value, password, client: "web" } : { email: value, password, client: "web" };
+    const workspace = organizationId ? { organizationId } : {};
+    const payload = isPhone
+      ? { phone: value, password, client: "web", ...workspace }
+      : { email: value, password, client: "web", ...workspace };
     const res = await api.post("/auth/login", payload);
     return res.data;
   },
