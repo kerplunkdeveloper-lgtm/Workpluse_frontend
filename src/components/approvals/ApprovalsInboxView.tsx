@@ -15,6 +15,7 @@ import {
   shootRequestsApi,
   shootSettlementsApi,
   workFromHomeApi,
+  loansApi,
   branchesApi,
   employeesApi,
 } from "@/lib/api";
@@ -43,6 +44,7 @@ import {
   FileDown,
   MessageSquareText,
   AlertCircle,
+  HandCoins,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -60,7 +62,8 @@ type ApprovalCategory =
   | "DAYOFF"
   | "SHOOTS"
   | "SHOOT_SETTLEMENTS"
-  | "WORK_FROM_HOME";
+  | "WORK_FROM_HOME"
+  | "LOANS";
 
 const DAY_KIND_LABEL: Record<string, string> = {
   WEEK_OFF: "Weekly off",
@@ -165,6 +168,7 @@ const APPROVAL_LABELS: Record<ApprovalCategory, string> = {
   SHOOTS: "Shoot request",
   SHOOT_SETTLEMENTS: "Shoot settlement",
   WORK_FROM_HOME: "Work-from-home request",
+  LOANS: "Loan / advance request",
 };
 
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -205,6 +209,7 @@ const approvalDetail = (row: any, category: ApprovalCategory) => {
   if (category === "SHOOTS") return `${row.shootName || "Shoot"} · ${row.location || "No location"}`;
   if (category === "SHOOT_SETTLEMENTS") return `${row.shootRequest?.shootName || "Shoot settlement"} · ${minutesLabel(row.shootMinutes)} shoot · ${minutesLabel(row.travelMinutes)} travel · ${row.employeeNote || "No note"}`;
   if (category === "WORK_FROM_HOME") return `${row.reason || "No reason"}`;
+  if (category === "LOANS") return `${row.type === "LOAN" ? "Loan" : "Advance"} - ${formatCurrency(Number(row.amount || 0))} - recovery ${formatCurrency(Number(row.monthlyRecovery || 0))}/month`;
   if (category === "DAYOFF") return `${DAY_KIND_LABEL[row.dayKind] || "Day off"} · ${DAY_REASON_LABEL[row.reasonType] || row.reasonType || ""} · ${row.note || "No details"}`;
   return `${row.requestedCheckIn ? formatTime(row.requestedCheckIn) : "—"} / ${row.requestedCheckOut ? formatTime(row.requestedCheckOut) : "—"} · ${row.reason || "No reason"}`;
 };
@@ -375,6 +380,7 @@ export default function ApprovalsInboxView() {
       "DAYOFF",
       "SHOOTS",
       "WORK_FROM_HOME",
+      "LOANS",
     ].includes(requestedTab)
       ? requestedTab
       : "CORRECTIONS",
@@ -415,6 +421,7 @@ export default function ApprovalsInboxView() {
   const [shoots, setShoots] = useState<any[]>([]);
   const [shootSettlements, setShootSettlements] = useState<any[]>([]);
   const [workFromHomeRequests, setWorkFromHomeRequests] = useState<any[]>([]);
+  const [loans, setLoans] = useState<any[]>([]);
   const [approvedOvertimeMinutes, setApprovedOvertimeMinutes] = useState<
     Record<string, string>
   >({});
@@ -444,6 +451,7 @@ export default function ApprovalsInboxView() {
         "DAYOFF",
         "SHOOTS",
         "WORK_FROM_HOME",
+        "LOANS",
       ].includes(requestedTab)
     )
       setActiveTab(requestedTab);
@@ -485,6 +493,7 @@ export default function ApprovalsInboxView() {
         shootRes,
         shootSettlementRes,
         wfhRes,
+        loanRes,
         branchRes,
         employeeRes,
       ] = await Promise.allSettled([
@@ -507,6 +516,7 @@ export default function ApprovalsInboxView() {
         isReviewer
           ? workFromHomeApi.getAll({ status: "ALL" })
           : Promise.resolve(null),
+        isReviewer ? loansApi.list() : Promise.resolve(null),
         isReviewer ? branchesApi.list() : Promise.resolve(null),
         isReviewer ? employeesApi.list({ limit: 500 }) : Promise.resolve(null),
       ]);
@@ -534,6 +544,8 @@ export default function ApprovalsInboxView() {
         setShootSettlements(unwrapList(shootSettlementRes.value));
       if (wfhRes.status === "fulfilled" && wfhRes.value)
         setWorkFromHomeRequests(unwrapList(wfhRes.value));
+      if (loanRes.status === "fulfilled" && loanRes.value)
+        setLoans(unwrapList(loanRes.value));
       if (branchRes.status === "fulfilled" && branchRes.value)
         setBranchOptions(unwrapList(branchRes.value));
       if (employeeRes.status === "fulfilled" && employeeRes.value) {
@@ -814,6 +826,15 @@ export default function ApprovalsInboxView() {
       status,
     );
 
+  const handleReviewLoan = (id: string, status: "APPROVED" | "REJECTED") =>
+    review(
+      "loan-act",
+      "Saving loan decision...",
+      (st) => `Loan / advance request ${st.toLowerCase()}!`,
+      () => loansApi.review(id, { status, reviewNote: "Reviewed in approvals inbox" }),
+      status,
+    );
+
   const handleReviewDayOff = (id: string, status: "APPROVED" | "REJECTED") =>
     review(
       "dayoff-act",
@@ -837,7 +858,8 @@ export default function ApprovalsInboxView() {
     dayOffWork.filter((row) => row.status === "PENDING").length +
     shoots.filter((row) => row.status === "PENDING").length +
     shootSettlements.filter((row) => row.status === "PENDING").length +
-    workFromHomeRequests.filter((row) => row.status === "PENDING").length;
+    workFromHomeRequests.filter((row) => row.status === "PENDING").length +
+    loans.filter((row) => row.status === "PENDING").length;
 
   const filterRequests = (rows: any[]) =>
     requestFilter === "ALL"
@@ -848,6 +870,7 @@ export default function ApprovalsInboxView() {
   const visibleShoots = filterWorkflowRows(filterRequests(shoots), "SHOOTS");
   const visibleShootSettlements = filterWorkflowRows(filterRequests(shootSettlements), "SHOOT_SETTLEMENTS");
   const visibleWorkFromHome = filterWorkflowRows(filterRequests(workFromHomeRequests), "WORK_FROM_HOME");
+  const visibleLoans = filterWorkflowRows(filterRequests(loans), "LOANS");
   const visibleOvertimes = filterWorkflowRows(filterRequests(overtimes), "OVERTIME");
   const visibleOvertimeAllocations = filterWorkflowRows(filterRequests(overtimeAllocations), "OT_ALLOCATIONS");
   const visibleExpenses = filterWorkflowRows(filterRequests(expenses), "EXPENSES");
@@ -873,7 +896,9 @@ export default function ApprovalsInboxView() {
                   ? visibleShoots
                   : activeTab === "SHOOT_SETTLEMENTS"
                     ? visibleShootSettlements
-                  : visibleWorkFromHome;
+                  : activeTab === "WORK_FROM_HOME"
+                    ? visibleWorkFromHome
+                    : visibleLoans;
 
   // Pagination is intentionally client-side for the inbox: the workflows are
   // already loaded together for cross-tab counts and the existing review
@@ -893,6 +918,7 @@ export default function ApprovalsInboxView() {
   const pagedShoots = pageRows(visibleShoots);
   const pagedShootSettlements = pageRows(visibleShootSettlements);
   const pagedWorkFromHome = pageRows(visibleWorkFromHome);
+  const pagedLoans = pageRows(visibleLoans);
 
   const exportApprovals = (kind: "CSV" | "PDF") => {
     setExporting(kind);
@@ -936,6 +962,12 @@ export default function ApprovalsInboxView() {
       label: "Work from home",
       icon: Home,
       count: workFromHomeRequests.filter((row) => row.status === "PENDING").length,
+    },
+    {
+      key: "LOANS",
+      label: "Loans / advances",
+      icon: HandCoins,
+      count: loans.filter((row) => row.status === "PENDING").length,
     },
     {
       key: "LEAVES",
@@ -1610,6 +1642,34 @@ export default function ApprovalsInboxView() {
                     />
                   ) : (
                     <td className="whitespace-nowrap px-4 py-4 text-right"><StatusBadge status={request.status} /></td>
+                  )}
+                </tr>
+              ))}
+            </TableShell>
+          )
+        ) : activeTab === "LOANS" ? (
+          visibleLoans.length === 0 ? (
+            emptyNote(
+              requestFilter === "PENDING"
+                ? "No pending loan or advance requests."
+                : "No loan or advance requests found for this filter.",
+            )
+          ) : (
+            <TableShell heads={["Employee", "Type", "Amount", "Monthly recovery", "Reason", "Status / action"]}>
+              {pagedLoans.map((loan) => (
+                <tr key={loan.id} className={rowClass}>
+                  <PersonCell emp={loan.employee} />
+                  <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">{loan.type === "LOAN" ? "Loan" : "Advance"}</td>
+                  <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-900">{formatCurrency(Number(loan.amount || 0))}</td>
+                  <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">{formatCurrency(Number(loan.monthlyRecovery || 0))}</td>
+                  <ReasonCell text={loan.reason || "No reason"} />
+                  {loan.status === "PENDING" ? (
+                    <ActionCell
+                      onApprove={() => handleReviewLoan(loan.id, "APPROVED")}
+                      onReject={() => handleReviewLoan(loan.id, "REJECTED")}
+                    />
+                  ) : (
+                    <td className="whitespace-nowrap px-4 py-4 text-right"><StatusBadge status={loan.status} /></td>
                   )}
                 </tr>
               ))}

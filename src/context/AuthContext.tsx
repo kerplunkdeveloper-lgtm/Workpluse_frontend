@@ -22,6 +22,14 @@ interface RegistrationPayload {
   subscriptionPlan?: string;
   billingCycle?: "MONTHLY" | "ANNUAL";
 }
+export interface WorkspaceChoice {
+  id: string;
+  name: string;
+}
+interface LoginResult {
+  success: boolean;
+  workspaces?: WorkspaceChoice[];
+}
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (axios.isAxiosError<{ message?: string; code?: string }>(error)) {
     const status = error.response?.status || 0;
@@ -39,7 +47,7 @@ interface AuthContextType {
   token: string | null;
   role: UserRole | null;
   isLoading: boolean;
-  login: (email: string, pass: string, expectedRole?: UserRole) => Promise<boolean>;
+  login: (email: string, pass: string, expectedRole?: UserRole, organizationId?: string) => Promise<LoginResult>;
   completeTwoFactorLogin: (code: string) => Promise<boolean>;
   loginWithGoogle: (idToken: string) => Promise<boolean>;
   register: (payload: RegistrationPayload) => Promise<boolean>;
@@ -246,37 +254,43 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const login = async (email: string, pass: string, expectedRole?: UserRole): Promise<boolean> => {
+  const login = async (email: string, pass: string, expectedRole?: UserRole, organizationId?: string): Promise<LoginResult> => {
     authOperationRef.current += 1;
     setIsLoading(true);
     try {
-      const res = await authApi.login(email, pass);
+      const res = await authApi.login(email, pass, organizationId);
       if (res?.success && res?.data?.twoFactorRequired && res?.data?.challengeToken) {
         sessionStorage.setItem("workpulse_2fa_challenge", res.data.challengeToken);
         go("/two-factor");
-        return false;
+        return { success: false };
       }
       if (res?.success && (res?.data?.accessToken || res?.data?.token)) {
         const at = res.data.accessToken || res.data.token;
         const rt = res.data.refreshToken || res.data?.data?.refreshToken;
         if (expectedRole && res.data.user?.role !== expectedRole) {
           toast.error(`This login is for ${expectedRole === "DEVELOPER" ? "developer" : "workspace"} accounts only.`);
-          return false;
+          return { success: false };
         }
         finishLogin(res.data.user, at, rt);
-        return true;
+        return { success: true };
       } else {
         toast.error(res?.message || "Login failed");
-        return false;
+        return { success: false };
       }
     } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.data?.code === "MULTIPLE_WORKSPACES") {
+        return {
+          success: false,
+          workspaces: Array.isArray(error.response.data.workspaces) ? error.response.data.workspaces : [],
+        };
+      }
       if (axios.isAxiosError<{ code?: string }>(error) && error.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         toast.info("Please verify your email to continue. Enter the code we sent you.");
         go(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}&resend=1`);
-        return false;
+        return { success: false };
       }
       toast.error(getErrorMessage(error, "Failed to log in"));
-      return false;
+      return { success: false };
     } finally {
       setIsLoading(false);
     }
