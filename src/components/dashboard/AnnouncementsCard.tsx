@@ -129,9 +129,19 @@ export default function AnnouncementsCard() {
                   <div className="relative aspect-[2.35/1] w-full overflow-hidden bg-indigo-950">
                     <Image src={artwork.src} alt={artwork.alt} fill sizes="(max-width: 640px) 100vw, 760px" className="object-cover" />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+                    {canPost && mayChange && (
+                      <div className="absolute right-3 top-3 flex items-center gap-1">
+                        <button type="button" onClick={() => void togglePin(item)} aria-label={item.pinned ? "Unpin" : "Pin to top"} title={item.pinned ? "Unpin" : "Pin to top"} className="rounded-lg bg-white/85 p-1.5 text-slate-500 backdrop-blur transition hover:bg-white hover:text-indigo-600">
+                          {item.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                        </button>
+                        <button type="button" onClick={() => void remove(item)} aria-label="Delete announcement" title="Delete" className="rounded-lg bg-white/85 p-1.5 text-slate-500 backdrop-blur transition hover:bg-white hover:text-rose-600">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
-                <div className="relative p-4 sm:p-5">
+                {!artwork && <div className="relative p-4 sm:p-5">
                   <div className="min-w-0 pr-16">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
                       {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
@@ -154,7 +164,7 @@ export default function AnnouncementsCard() {
                       </button>
                     </div>
                   )}
-                </div>
+                </div>}
               </li>
             );
           })}

@@ -462,6 +462,7 @@ export const attendanceApi = {
     status?: string;
     employeeId?: string;
     branchId?: string;
+    departmentId?: string;
     page?: number;
     limit?: number;
   }) => {

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { EmployeeExit, Employee } from "@/types";
-import { offboardingApi, employeesApi } from "@/lib/api";
+import { EmployeeExit, Employee, Branch } from "@/types";
+import { offboardingApi, employeesApi, branchesApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 /** Readable pipeline status: who has to act next while a resignation is pending. */
@@ -24,6 +24,7 @@ export default function OffboardingView() {
   const [exits, setExits] = useState<EmployeeExit[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [branchFilter, setBranchFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Selected Exit Detail Modal State
@@ -36,6 +37,8 @@ export default function OffboardingView() {
   // Initiate Exit Modal State
   const [initiateModalOpen, setInitiateModalOpen] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [initiateBranchFilter, setInitiateBranchFilter] = useState("ALL");
   const [initiateEmployeeId, setInitiateEmployeeId] = useState("");
   const [initiateExitType, setInitiateExitType] = useState<string>("RESIGNATION");
   const [initiateReason, setInitiateReason] = useState("");
@@ -89,6 +92,7 @@ export default function OffboardingView() {
     try {
       const res = await offboardingApi.list({
         status: statusFilter !== "ALL" ? statusFilter : undefined,
+        branchId: branchFilter !== "ALL" ? branchFilter : undefined,
         search: searchQuery || undefined,
       });
       if (res?.success && res.data) {
@@ -120,12 +124,29 @@ export default function OffboardingView() {
     }
   };
 
+  const loadBranches = async () => {
+    try {
+      const res = await branchesApi.list();
+      const data = Array.isArray(res) ? res : res?.data || res?.branches || [];
+      setBranches(data);
+    } catch (err) {
+      console.warn("Could not fetch branches for offboarding filters:", err);
+      setBranches([]);
+    }
+  };
+
+  const filteredInitiateEmployees = useMemo(
+    () => initiateBranchFilter === "ALL" ? employees : employees.filter((employee) => (employee.branchId || employee.branch?.id) === initiateBranchFilter),
+    [employees, initiateBranchFilter],
+  );
+
   useEffect(() => {
     loadExits();
-  }, [statusFilter]);
+  }, [statusFilter, branchFilter]);
 
   useEffect(() => {
     loadEmployees();
+    loadBranches();
   }, []);
 
   const openExitDetails = async (exitId: string) => {
@@ -537,6 +558,15 @@ export default function OffboardingView() {
             className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500"
           />
         </div>
+        <Select
+          aria-label="Filter offboarding by branch"
+          value={branchFilter}
+          onChange={(e) => setBranchFilter(e.target.value)}
+          className="w-full sm:w-52 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-rose-500"
+        >
+          <option value="ALL">All branches</option>
+          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        </Select>
       </div>
 
       {/* Exit Cases Table */}
@@ -687,18 +717,33 @@ export default function OffboardingView() {
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Select Employee *</label>
                 <Select
+                  aria-label="Filter employees by branch"
+                  value={initiateBranchFilter}
+                  onChange={(e) => {
+                    setInitiateBranchFilter(e.target.value);
+                    if (e.target.value !== "ALL" && !employees.some((employee) => employee.id === initiateEmployeeId && (employee.branchId || employee.branch?.id) === e.target.value)) {
+                      setInitiateEmployeeId("");
+                    }
+                  }}
+                  className="mb-2 w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-rose-500"
+                >
+                  <option value="ALL">All branches</option>
+                  {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </Select>
+                <Select
                   value={initiateEmployeeId}
                   onChange={(e) => setInitiateEmployeeId(e.target.value)}
                   required
                   className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-rose-500"
                 >
                   <option value="">-- Choose active workforce member --</option>
-                  {employees.map((emp) => (
+                  {filteredInitiateEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.firstName} {emp.lastName || ""} ({emp.employeeCode}) • {emp.department?.name || "General"}
                     </option>
                   ))}
                 </Select>
+                {filteredInitiateEmployees.length === 0 && <p className="mt-1 text-[11px] text-rose-600">No active employees found in this branch.</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
