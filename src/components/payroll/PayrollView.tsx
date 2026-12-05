@@ -506,7 +506,10 @@ export default function PayrollView() {
   };
   const approvedLoanGroups = new Map<string, { loans: any[]; employee: any }>();
   loanRows
-    .filter((loan) => loan.status === "APPROVED" && Number(loan.outstanding || 0) > 0 && Number(loan.monthlyRecovery || 0) > 0 && loanMatchesCurrentFilters(loan))
+    // Keep approved balances visible even when an older/legacy approval has
+    // no monthly recovery configured. It cannot be deducted yet, but hiding
+    // it makes a real advance look as if it does not exist.
+    .filter((loan) => loan.status === "APPROVED" && Number(loan.outstanding || 0) > 0 && loanMatchesCurrentFilters(loan))
     .forEach((loan) => {
       const current = approvedLoanGroups.get(loan.employeeId) || { loans: [], employee: loan.employee };
       current.loans.push(loan);
@@ -523,10 +526,18 @@ export default function PayrollView() {
       recovery,
       outstanding,
       monthly,
-      notice: slip && recovery <= 0 ? "Approved after payroll was created — regenerate payroll to apply" : !slip ? "Scheduled; payroll record not generated yet" : null,
+      approvedAmount: group.loans.reduce((sum: number, loan: any) => sum + Number(loan.amount || 0), 0),
+      notice: monthly <= 0
+        ? "Approved balance found, but monthly recovery is not configured"
+        : slip && recovery <= 0
+          ? "Approved after payroll was created — regenerate payroll to apply"
+          : !slip
+            ? "Scheduled; payroll record not generated yet"
+            : null,
     };
   });
   const displayedLoanRecovery = recoveryRows.reduce((sum, row) => sum + Number(row.recovery || 0), 0);
+  const payrollLoanRecovery = showingPreview ? displayedLoanRecovery : totalLoanRecovery;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -734,9 +745,9 @@ export default function PayrollView() {
             <HandCoins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             Advance / loan recovery
           </p>
-          <p className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-amber-700 truncate">{formatCurrency(totalLoanRecovery)}</p>
+          <p className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-amber-700 truncate">{formatCurrency(payrollLoanRecovery)}</p>
           <p className="text-xs text-slate-500 mt-1">
-            {displayedLoanRecovery > totalLoanRecovery
+            {displayedLoanRecovery > payrollLoanRecovery
               ? `${formatCurrency(displayedLoanRecovery)} scheduled for this view`
               : "Deducted in this payroll cycle"}
           </p>
@@ -760,7 +771,7 @@ export default function PayrollView() {
             <h2 id="payroll-loan-recovery-title" className="flex items-center gap-2 text-sm font-bold text-slate-900"><HandCoins className="h-4 w-4 text-amber-600" />Advance / Loan Recovery</h2>
             <p className="mt-1 text-xs text-slate-500">Payroll deduction and remaining approved balance for the selected period.</p>
           </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Total recovered: {formatCurrency(totalLoanRecovery)}</span>
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">This payroll: {formatCurrency(payrollLoanRecovery)}</span>
         </div>
         {loanLoadError ? (
           <p className="px-5 py-6 text-sm text-rose-600">{loanLoadError} Refresh the page and try again.</p>
@@ -769,9 +780,9 @@ export default function PayrollView() {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-[720px] w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3 text-right">This payroll</th><th className="px-5 py-3 text-right">Monthly recovery</th><th className="px-5 py-3 text-right">Remaining balance</th></tr></thead>
+              <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3 text-right">Approved amount</th><th className="px-5 py-3 text-right">This payroll</th><th className="px-5 py-3 text-right">Monthly recovery</th><th className="px-5 py-3 text-right">Remaining balance</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {recoveryRows.map(({ slip, recovery, monthly, outstanding, notice }) => <tr key={`loan-recovery-${slip.id}`} className="text-slate-700"><td className="px-5 py-3"><p className="font-semibold text-slate-900">{slip.employee?.firstName} {slip.employee?.lastName}</p><p className="text-xs text-slate-500">{slip.employee?.employeeCode || "WP-EMP"}</p>{notice ? <p className="mt-1 max-w-[280px] whitespace-normal text-[11px] font-medium text-amber-700">{notice}</p> : null}</td><td className="px-5 py-3 text-right font-semibold text-amber-700">{formatCurrency(recovery)}</td><td className="px-5 py-3 text-right">{formatCurrency(monthly)}</td><td className="px-5 py-3 text-right font-semibold text-slate-900">{formatCurrency(showingPreview ? Math.max(0, outstanding - recovery) : outstanding)}</td></tr>)}
+                {recoveryRows.map(({ slip, recovery, monthly, outstanding, approvedAmount, notice }) => <tr key={`loan-recovery-${slip.id}`} className="text-slate-700"><td className="px-5 py-3"><p className="font-semibold text-slate-900">{slip.employee?.firstName} {slip.employee?.lastName}</p><p className="text-xs text-slate-500">{slip.employee?.employeeCode || "WP-EMP"}</p>{notice ? <p className="mt-1 max-w-[280px] whitespace-normal text-[11px] font-medium text-amber-700">{notice}</p> : null}</td><td className="px-5 py-3 text-right">{formatCurrency(approvedAmount)}</td><td className="px-5 py-3 text-right font-semibold text-amber-700">{formatCurrency(recovery)}</td><td className="px-5 py-3 text-right">{formatCurrency(monthly)}</td><td className="px-5 py-3 text-right font-semibold text-slate-900">{formatCurrency(showingPreview ? Math.max(0, outstanding - recovery) : outstanding)}</td></tr>)}
               </tbody>
             </table>
           </div>
