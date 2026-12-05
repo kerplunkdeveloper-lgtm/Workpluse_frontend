@@ -71,7 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
     glow: "rgba(16, 185, 129, 0.4)",
     items: [
       { label: "Payroll", href: "/payroll", icon: Receipt, hint: "Automated payroll runs and payslip distribution", keywords: ["salary", "payslip", "pay"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "EMPLOYEE"], feature: "hasPayroll", badge: "Auto", badgeColor: "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30" },
-      { label: "Loans", href: "/loans", icon: HandCoins, hint: "Request salary advances and view EMI deductions", keywords: ["advance", "loan"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },
+      { label: "Loans", href: "/loans", icon: HandCoins, hint: "Request salary advances and view EMI deductions", keywords: ["advance", "loan"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "EMPLOYEE"] },
       { label: "Statutory", href: "/statutory", icon: Landmark, hint: "PF, ESI, Professional Tax, and compliance registers", keywords: ["pf", "esi", "tax", "compliance"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN"], feature: "hasPayroll" },
       { label: "Expenses", href: "/expenses", icon: CreditCard, hint: "Submit claims and review reimbursements", keywords: ["claim", "reimburse"], roles: [...COMPANY_ADMIN_ROLES, "DEPARTMENT_MANAGER", "EMPLOYEE"] },
       { label: "Overtime", href: "/overtime", icon: Layers, hint: "Request overtime and view comp-off balances", keywords: ["ot", "comp off"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },

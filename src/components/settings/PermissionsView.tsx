@@ -92,7 +92,7 @@ const roles: {
 ];
 
 const financeAccess = (module: string): Access => {
-  if (["Payroll & statutory", "Reports"].includes(module)) return true;
+  if (["Payroll & statutory", "Loans & advances", "Reports"].includes(module)) return true;
   if (module === "Employee directory") return "View payroll fields";
   if (["Dashboard & my profile", "Announcements"].includes(module)) return "View only";
   return false;
@@ -144,6 +144,11 @@ const permissions: { module: string; description: string; access: Partial<Record
     module: "Payroll & statutory",
     description: "Prepare payroll, approve and lock the month, view payslips",
     access: { COMPANY_ADMIN: "Approve & lock", MANAGER: "Prepare & view", HR: "Prepare & view", EMPLOYEE: "Own payslips" },
+  },
+  {
+    module: "Loans & advances",
+    description: "View employee loan requests, approve recoveries and track outstanding balances",
+    access: { COMPANY_ADMIN: true, EMPLOYEE: "Own requests" },
   },
   {
     module: "Reports",

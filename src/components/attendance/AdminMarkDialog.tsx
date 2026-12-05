@@ -17,7 +17,6 @@ const STATUSES: { value: AttendanceStatus; label: string }[] = [
   { value: "LATE", label: "Late" },
   { value: "HALF_DAY", label: "Half day" },
   { value: "SHORT_HOURS", label: "Short hours" },
-  { value: "WORK_FROM_HOME", label: "Work from home" },
   { value: "ON_LEAVE", label: "On leave" },
   { value: "ABSENT", label: "Absent" },
 ];

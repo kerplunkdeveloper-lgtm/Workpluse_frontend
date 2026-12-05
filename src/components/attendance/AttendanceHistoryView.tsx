@@ -4,11 +4,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ExcelJS from "exceljs";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Download, ExternalLink, FileSearch, MapPin, Pencil, Plus, Printer, RefreshCw } from "lucide-react";
-import { attendanceApi, branchesApi, correctionsApi } from "@/lib/api";
+import { attendanceApi, branchesApi, correctionsApi, departmentsApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatTime, unwrapList } from "@/lib/utils";
 import { toast } from "sonner";
-import type { Attendance, Branch } from "@/types";
+import type { Attendance, Branch, Department } from "@/types";
 import Pagination from "@/components/ui/Pagination";
 import RegularizationModal from "./RegularizationModal";
 import AdminMarkDialog, { type AdminMarkInitial } from "./AdminMarkDialog";
@@ -202,11 +202,6 @@ const isMissedPunchOut = (row: Attendance) => Boolean(row.checkIn && !row.checkO
 const displayStatus = (row: Attendance) =>
   isMissedPunchOut(row) ? "PUNCH_OUT" : row.status;
 
-const absentReason = (row: Attendance) =>
-  isMissedPunchOut(row)
-    ? "This shift is still open because no punch out was recorded. Submit an attendance correction if this was a mistake."
-    : null;
-
 const pauseSummary = (row: Attendance, kind: "BREAK" | "LUNCH", minutes: number, now = Date.now()) => {
   const starts = row.events?.filter((event) => event.type === `${kind}_START`) || [];
   const start = starts[starts.length - 1];
@@ -380,6 +375,7 @@ export default function AttendanceHistoryView() {
   const customFrom = params?.get("from") || "";
   const customTo = params?.get("to") || "";
   const branchId = params?.get("branchId") || "ALL";
+  const departmentId = params?.get("departmentId") || "ALL";
   const employee: EmployeeOption | null = params?.get("employee")
     ? { id: params.get("employee")!, name: params.get("employeeName") || "Selected employee", meta: "" }
     : null;
@@ -401,10 +397,14 @@ export default function AttendanceHistoryView() {
   const [exporting, setExporting] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
 
   useEffect(() => {
     if (!isTeamView) return;
-    branchesApi.list().then((res) => setBranches(unwrapList<Branch>(res))).catch(() => setBranches([]));
+    Promise.allSettled([branchesApi.list(), departmentsApi.list()]).then(([branchResult, departmentResult]) => {
+      setBranches(branchResult.status === "fulfilled" ? unwrapList<Branch>(branchResult.value) : []);
+      setDepartments(departmentResult.status === "fulfilled" ? unwrapList<Department>(departmentResult.value) : []);
+    });
   }, [isTeamView]);
 
   const setFilters = useCallback(
@@ -430,6 +430,7 @@ export default function AttendanceHistoryView() {
         status: status !== "ALL" ? status : undefined,
         employeeId: isTeamView ? employee?.id : undefined,
         branchId: isTeamView && branchId !== "ALL" ? branchId : undefined,
+        departmentId: isTeamView && departmentId !== "ALL" ? departmentId : undefined,
         page,
         limit: pageSize,
       })
@@ -448,7 +449,7 @@ export default function AttendanceHistoryView() {
     return () => {
       active = false;
     };
-  }, [from, to, status, employee?.id, branchId, isTeamView, page, pageSize, reloadKey]);
+  }, [from, to, status, employee?.id, branchId, departmentId, isTeamView, page, pageSize, reloadKey]);
 
 useEffect(() => {
     let active = true;
@@ -493,6 +494,7 @@ useEffect(() => {
         status: status !== "ALL" ? status : undefined,
         employeeId: employee?.id,
         branchId: branchId !== "ALL" ? branchId : undefined,
+        departmentId: departmentId !== "ALL" ? departmentId : undefined,
         page: currentPage,
         limit: 500,
       });
@@ -646,6 +648,15 @@ useEffect(() => {
                 <option value="ALL">All branches</option>
                 {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
               </select>
+              <select
+                value={departmentId}
+                onChange={(e) => setFilters({ departmentId: e.target.value === "ALL" ? null : e.target.value, employee: null, employeeName: null })}
+                aria-label="Filter attendance by department"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400 sm:w-52"
+              >
+                <option value="ALL">All departments</option>
+                {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+              </select>
               <EmployeeCombobox
                 value={employee}
                 onChange={(o) => setFilters({ employee: o?.id || null, employeeName: o?.name || null })}
@@ -664,9 +675,9 @@ useEffect(() => {
         loading={loading}
         failed={failed}
         isTeamView={isTeamView}
-        filtered={status !== "ALL" || Boolean(employee) || branchId !== "ALL" || range !== "month"}
+        filtered={status !== "ALL" || Boolean(employee) || branchId !== "ALL" || departmentId !== "ALL" || range !== "month"}
         onRetry={reload}
-        onClearFilters={() => setFilters({ status: null, range: "month", date: null, from: null, to: null, employee: null, employeeName: null, branchId: null })}
+        onClearFilters={() => setFilters({ status: null, range: "month", date: null, from: null, to: null, employee: null, employeeName: null, branchId: null, departmentId: null })}
         onCorrect={openCorrection}
         correctionRequests={correctionRequests}
         now={clockNow}
@@ -949,8 +960,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       )}
                       {isTeamView && (
                         <td className="hidden max-w-[18rem] px-4 py-3 lg:table-cell">
-                          {(row.holidayName || row.correctionReason || correction?.reason || absentReason(row)) ? (
-                            <ReasonCell text={String(row.holidayName || row.correctionReason || correction?.reason || absentReason(row))} maxW="max-w-[16rem]" />
+                          {(row.holidayName || row.correctionReason || correction?.reason) ? (
+                            <ReasonCell text={String(row.holidayName || row.correctionReason || correction?.reason)} maxW="max-w-[16rem]" />
                           ) : <span className="text-xs text-slate-400">—</span>}
                         </td>
                       )}
@@ -1018,10 +1029,10 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       <PunchLocations row={row} />
                     </div>
                   )}
-                  {(row.holidayName || row.correctionReason || correction?.reason || absentReason(row)) && (
+                  {(row.holidayName || row.correctionReason || correction?.reason) && (
                     <div className="mt-2 rounded-xl bg-indigo-50/70 px-3 py-2 ring-1 ring-indigo-100">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-indigo-600">{row.holidayName ? "Holiday" : "Attendance note"}</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-700">{row.holidayName || row.correctionReason || correction?.reason || absentReason(row)}</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-700">{row.holidayName || row.correctionReason || correction?.reason}</p>
                     </div>
                   )}
                   <div className="mt-2.5 flex items-center justify-between">
