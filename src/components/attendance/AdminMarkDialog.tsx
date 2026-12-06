@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { attendanceApi } from "@/lib/api";
+import { attendanceApi, leavesApi } from "@/lib/api";
 import type { AttendanceStatus } from "@/types";
 import DatePicker from "@/components/ui/DatePicker";
 import TimeSelect from "@/components/ui/TimeSelect";
@@ -22,6 +22,8 @@ const STATUSES: { value: AttendanceStatus; label: string }[] = [
 ];
 
 const NO_TIMES: AttendanceStatus[] = ["ON_LEAVE", "ABSENT"];
+const leaveCodeLabel = (type: { code: string; isPaid?: boolean }) =>
+  !type.isPaid && String(type.code).toUpperCase() === "LWP" ? "LOP" : type.code;
 
 /**
  * The time pickers give wall-clock "HH:mm". Build the instant in the admin's
@@ -42,6 +44,7 @@ export interface AdminMarkInitial {
   employee?: EmployeeOption | null;
   date?: string;
   status?: AttendanceStatus;
+  leaveTypeId?: string;
   inTime?: string;
   outTime?: string;
 }
@@ -55,6 +58,8 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
   const [employee, setEmployee] = useState<EmployeeOption | null>(initial?.employee || null);
   const [date, setDate] = useState(() => initial?.date || localDateKey(new Date()));
   const [status, setStatus] = useState<AttendanceStatus>(initial?.status || "PRESENT");
+  const [leaveTypeId, setLeaveTypeId] = useState(initial?.leaveTypeId || "");
+  const [leaveTypes, setLeaveTypes] = useState<Array<{ id: string; name: string; code: string; isPaid?: boolean }>>([]);
   const [inTime, setInTime] = useState(initial?.inTime || "09:30");
   const openPunchOut = Boolean(initial?.inTime && !initial?.outTime);
   const [outTime, setOutTime] = useState(initial?.outTime || (openPunchOut && initial?.date === localDateKey(new Date()) ? localTimeKey() : "18:30"));
@@ -62,6 +67,22 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const needsTimes = !NO_TIMES.includes(status);
+
+  useEffect(() => {
+    let active = true;
+    leavesApi.getTypes().then((res: any) => {
+      const types = Array.isArray(res) ? res : res?.data || [];
+      if (active) setLeaveTypes(types.filter((type: any) => type?.id));
+    }).catch(() => {
+      if (active) setLeaveTypes([]);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (status !== "ON_LEAVE") setLeaveTypeId("");
+    else if (!leaveTypeId && leaveTypes.length) setLeaveTypeId(leaveTypes[0].id);
+  }, [status, leaveTypeId, leaveTypes]);
 
   useEffect(() => {
     if (!needsTimes || !employee?.shift) return;
@@ -73,6 +94,7 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
     e.preventDefault();
     setError(null);
     if (!employee) return setError("Choose the employee you're marking attendance for.");
+    if (status === "ON_LEAVE" && !leaveTypeId) return setError("Choose the paid or unpaid leave type.");
     if (reason.trim().length < 3) return setError("Add a short reason so the change is clear in the audit log.");
 
     setSaving(true);
@@ -81,6 +103,7 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
         employeeId: employee.id,
         date,
         status,
+        ...(status === "ON_LEAVE" ? { leaveTypeId } : {}),
         ...(needsTimes ? {
           checkIn: toInstant(date, inTime),
           // An earlier checkout time is an overnight checkout for flexible
@@ -101,6 +124,15 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
   };
 
   const field = "w-full rounded-lg bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+  const statusSelectValue = status === "ON_LEAVE" && leaveTypeId ? `ON_LEAVE:${leaveTypeId}` : status;
+  const onStatusChange = (value: string) => {
+    if (value.startsWith("ON_LEAVE:")) {
+      setStatus("ON_LEAVE");
+      setLeaveTypeId(value.slice("ON_LEAVE:".length));
+      return;
+    }
+    setStatus(value as AttendanceStatus);
+  };
 
   return (
     <Modal
@@ -132,12 +164,37 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
           </div>
           <div>
             <label htmlFor="admin-mark-status" className="mb-1.5 block text-xs font-medium text-slate-700">Status</label>
-            <Select id="admin-mark-status" value={status} onChange={(e) => setStatus(e.target.value as AttendanceStatus)} className={field}>
+            <Select id="admin-mark-status" value={statusSelectValue} onChange={(e) => onStatusChange(e.target.value)} className={field}>
               {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              {leaveTypes.length > 0 && (
+                <optgroup label="On leave — choose leave type">
+                  {leaveTypes.map((type) => <option key={`status-leave-${type.id}`} value={`ON_LEAVE:${type.id}`}>{leaveCodeLabel(type)} — {type.name} ({type.isPaid === false ? "LOP" : "Paid"})</option>)}
+                </optgroup>
+              )}
             </Select>
             {employee?.shift && needsTimes && <p className="mt-1 text-[11px] text-slate-500">Calculated automatically from punch duration and shift target.</p>}
           </div>
         </div>
+
+        {status === "ON_LEAVE" && (
+          <div>
+            <label htmlFor="admin-mark-leave-type" className="mb-1.5 block text-xs font-medium text-slate-700">Leave type</label>
+            <Select id="admin-mark-leave-type" value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)} className={field}>
+              {!leaveTypes.length && <option value="">Loading company leave types…</option>}
+              {leaveTypes.filter((type) => type.isPaid !== false).length > 0 && (
+                <optgroup label="Paid leave">
+                  {leaveTypes.filter((type) => type.isPaid !== false).map((type) => <option key={type.id} value={type.id}>{leaveCodeLabel(type)} — {type.name} (Paid)</option>)}
+                </optgroup>
+              )}
+              {leaveTypes.filter((type) => type.isPaid === false).length > 0 && (
+                <optgroup label="Unpaid leave / LOP">
+                  {leaveTypes.filter((type) => type.isPaid === false).map((type) => <option key={type.id} value={type.id}>{leaveCodeLabel(type)} — {type.name} (LOP)</option>)}
+                </optgroup>
+              )}
+            </Select>
+            <p className="mt-1 text-[11px] text-slate-500">This type is saved with the approved leave day and used by payroll.</p>
+          </div>
+        )}
 
         {needsTimes && (
           <div className="grid grid-cols-2 gap-3">

@@ -451,6 +451,16 @@ export interface Payslip {
   ptDeduction?: number;
   tdsDeduction?: number;
   loanRecovery?: number;
+  loanRecoveryDetails?: Array<{
+    repaymentId?: string;
+    loanId?: string;
+    amount: number;
+    approvedAmount?: number;
+    monthlyRecovery?: number;
+    outstanding?: number;
+    loanStatus?: string;
+    payslipId?: string | null;
+  }>;
   reimbursements?: number;
   totalDeductions: number;
   /** Backend payroll records use deductionsTotal; totalDeductions remains for older clients. */

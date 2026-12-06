@@ -480,6 +480,7 @@ export const attendanceApi = {
     employeeId: string;
     date: string;
     status: string;
+    leaveTypeId?: string;
     checkIn?: string;
     checkOut?: string;
     reason?: string;

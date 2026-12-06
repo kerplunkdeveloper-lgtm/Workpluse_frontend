@@ -820,27 +820,27 @@ export default function PayslipTemplateCustomizer() {
             {/* A4 Paper Frame */}
             <div
               ref={previewPrintRef}
-              className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl print:p-0 print:border-none print:shadow-none min-h-[750px] flex flex-col justify-between"
+              className="min-w-0 bg-white rounded-3xl p-4 sm:p-10 border border-slate-200 shadow-xl print:p-0 print:border-none print:shadow-none min-h-[750px] flex flex-col justify-between"
               style={{ fontFamily: fontFamily || "Inter" }}
             >
               <div className="space-y-6">
                 {/* 1. Header Layout based on selected style */}
                 {headerLayout === "BANNER" ? (
                   <div
-                    className="p-6 rounded-2xl text-white -mx-2 -mt-2 flex items-center justify-between"
+                    className="p-6 rounded-2xl text-white -mx-2 -mt-2 flex flex-wrap items-center justify-between gap-4"
                     style={{ backgroundColor: primaryColor }}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       {logoUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <AuthenticatedImage src={logoUrl} alt="Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 shrink-0" />
                       )}
-                      <div>
-                        <h2 className="text-lg font-semibold tracking-tight">{companyName || "Acme Global Technologies"}</h2>
-                        <p className="text-xs text-white/80">{addressLine1 || "Corporate Headquarters, Cyber City, Phase II"}</p>
+                      <div className="min-w-0">
+                        <h2 className="break-words text-lg font-semibold tracking-tight">{companyName || "Acme Global Technologies"}</h2>
+                        <p className="break-words text-xs text-white/80">{addressLine1 || "Corporate Headquarters, Cyber City, Phase II"}</p>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 text-left sm:text-right">
                       <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-white/20 uppercase tracking-wider block mb-1">
                         Salary Slip
                       </span>
@@ -853,7 +853,7 @@ export default function PayslipTemplateCustomizer() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <AuthenticatedImage src={logoUrl} alt="Logo" className="w-12 h-12 object-contain mx-auto mb-2" />
                     )}
-                    <h2 className="text-xl font-semibold text-slate-900 tracking-tight">
+                    <h2 className="break-words text-xl font-semibold text-slate-900 tracking-tight">
                       {companyName || "Acme Global Technologies"}
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -865,9 +865,9 @@ export default function PayslipTemplateCustomizer() {
                   </div>
                 ) : (
                   /* SPLIT DUAL LAYOUT */
-                  <div className="flex items-start justify-between pb-6 border-b-2" style={{ borderColor: primaryColor }}>
-                    <div>
-                      <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-2" style={{ borderColor: primaryColor }}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         {logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <AuthenticatedImage src={logoUrl} alt="Logo" className="w-10 h-10 object-contain rounded-xl shrink-0" />
@@ -876,11 +876,11 @@ export default function PayslipTemplateCustomizer() {
                             {companyName ? companyName.charAt(0) : "W"}
                           </div>
                         )}
-                        <div>
-                          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                        <div className="min-w-0">
+                          <h2 className="break-words text-lg font-semibold tracking-tight text-slate-900">
                             {companyName || "Acme Global Technologies Pvt Ltd"}
                           </h2>
-                          <p className="text-xs text-slate-500">
+                          <p className="break-words text-xs text-slate-500">
                             {addressLine1 || "Corporate Headquarters, Cyber City"} {addressLine2 ? `, ${addressLine2}` : ""}
                           </p>
                         </div>
@@ -890,7 +890,7 @@ export default function PayslipTemplateCustomizer() {
                       </p>
                     </div>
 
-                    <div className="text-right">
+                    <div className="shrink-0 text-left sm:text-right">
                       <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-900">Monthly Payslip</h3>
                       <p className="text-xs font-bold" style={{ color: primaryColor }}>{sampleData.period}</p>
                       <p className="text-xs text-slate-400 mt-0.5">{sampleData.payslipNo}</p>
@@ -899,31 +899,31 @@ export default function PayslipTemplateCustomizer() {
                 )}
 
                 {/* 2. Employee Info Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-                  <div>
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+                  <div className="min-w-0 break-words">
                     <span className="text-slate-400 block text-xs uppercase font-bold">Employee Name</span>
                     <span className="font-bold text-slate-900">{sampleData.employee.name}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <span className="text-slate-400 block text-xs uppercase font-bold">Employee ID</span>
                     <span className="font-bold text-slate-900">{sampleData.employee.code}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <span className="text-slate-400 block text-xs uppercase font-bold">Designation</span>
                     <span className="font-bold text-slate-900">{sampleData.employee.designation}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <span className="text-slate-400 block text-xs uppercase font-bold">Department</span>
                     <span className="font-bold text-slate-900">{sampleData.employee.department}</span>
                   </div>
 
                   {showBankDetails && (
                     <>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <span className="text-slate-400 block text-xs uppercase font-bold">Bank Name</span>
                         <span className="font-bold text-slate-900">{sampleData.employee.bankName}</span>
                       </div>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <span className="text-slate-400 block text-xs uppercase font-bold">Bank A/C No</span>
                         <span className="font-bold text-slate-900">{sampleData.employee.accountNumber}</span>
                       </div>
@@ -932,11 +932,11 @@ export default function PayslipTemplateCustomizer() {
 
                   {showPanUan && (
                     <>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <span className="text-slate-400 block text-xs uppercase font-bold">PAN Number</span>
                         <span className="font-bold text-slate-900">{sampleData.employee.panNumber}</span>
                       </div>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <span className="text-slate-400 block text-xs uppercase font-bold">UAN / PF No</span>
                         <span className="font-bold text-slate-900">{sampleData.employee.uanNumber}</span>
                       </div>
@@ -946,7 +946,7 @@ export default function PayslipTemplateCustomizer() {
 
                 {/* 3. Attendance Metrics Bar */}
                 {showAttendanceSummary && (
-                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 text-center p-3 rounded-xl border border-slate-200 text-xs bg-white">
+                  <div className="grid grid-cols-2 min-[460px]:grid-cols-4 sm:grid-cols-5 gap-2 text-center p-3 rounded-xl border border-slate-200 text-xs bg-white">
                     <div>
                       <span className="text-xs text-slate-400 block">Working Days</span>
                       <span className="font-bold text-slate-900">{sampleData.attendance.workingDays}</span>
@@ -976,19 +976,19 @@ export default function PayslipTemplateCustomizer() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Earnings */}
                   <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 font-bold border-b border-slate-200 flex justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 font-bold border-b border-slate-200">
                       <span className="text-slate-700">Earnings & Allowances</span>
                       <span className="text-slate-500">Amount (INR)</span>
                     </div>
                     <div className="divide-y divide-slate-100 p-2 space-y-1">
                       {sampleData.earnings.map((e, idx) => (
-                        <div key={idx} className="flex justify-between px-2 py-1">
-                          <span className="text-slate-600">{e.label}</span>
+                        <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-2 py-1">
+                          <span className="min-w-0 break-words text-slate-600">{e.label}</span>
                           <span className="font-semibold text-slate-900">{formatCurrency(e.amount)}</span>
                         </div>
                       ))}
                     </div>
-                    <div className="bg-slate-50 px-4 py-2 border-t border-slate-200 flex justify-between font-bold text-slate-900">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-slate-50 px-4 py-2 border-t border-slate-200 font-bold text-slate-900">
                       <span>Total Gross Earnings</span>
                       <span style={{ color: primaryColor }}>{formatCurrency(sampleData.grossSalary)}</span>
                     </div>
@@ -996,19 +996,19 @@ export default function PayslipTemplateCustomizer() {
 
                   {/* Deductions */}
                   <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 font-bold border-b border-slate-200 flex justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 font-bold border-b border-slate-200">
                       <span className="text-slate-700">Deductions & Taxes</span>
                       <span className="text-slate-500">Amount (INR)</span>
                     </div>
                     <div className="divide-y divide-slate-100 p-2 space-y-1">
                       {sampleData.deductions.map((d, idx) => (
-                        <div key={idx} className="flex justify-between px-2 py-1">
-                          <span className="text-slate-600">{d.label}</span>
+                        <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-2 py-1">
+                          <span className="min-w-0 break-words text-slate-600">{d.label}</span>
                           <span className="font-semibold text-rose-600">{formatCurrency(d.amount)}</span>
                         </div>
                       ))}
                     </div>
-                    <div className="bg-slate-50 px-4 py-2 border-t border-slate-200 flex justify-between font-bold text-slate-900">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-slate-50 px-4 py-2 border-t border-slate-200 font-bold text-slate-900">
                       <span>Total Deductions</span>
                       <span className="text-rose-600">{formatCurrency(sampleData.totalDeductions)}</span>
                     </div>
@@ -1020,7 +1020,7 @@ export default function PayslipTemplateCustomizer() {
                   className="rounded-2xl p-4 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="text-xs font-semibold text-white/80 block uppercase tracking-wider">
                       Net Take-Home Pay
                     </span>
@@ -1031,7 +1031,7 @@ export default function PayslipTemplateCustomizer() {
                   </div>
 
                   {showBarcodeOrQr && (
-                    <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl text-xs font-mono">
+                    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl text-xs font-mono">
                       <QrCode className="w-5 h-5 text-white" />
                       <span>AUTHENTICATED • ID {sampleData.payslipNo.slice(-8)}</span>
                     </div>
@@ -1040,7 +1040,7 @@ export default function PayslipTemplateCustomizer() {
 
                 {/* 6. Leave Balance Ledger */}
                 {showLeaveBalances && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-600">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex flex-col items-start gap-2 text-slate-600 sm:flex-row sm:items-center sm:justify-between">
                     <span className="font-bold text-slate-800">Leave Balance as of Period End:</span>
                     <span>Casual Leave (CL): <strong>{sampleData.attendance.casualLeaveBalance} days</strong></span>
                     <span>Sick Leave (SL): <strong>{sampleData.attendance.sickLeaveBalance} days</strong></span>
@@ -1050,13 +1050,13 @@ export default function PayslipTemplateCustomizer() {
 
               {/* 7. Signatory & Legal Footer */}
               <div className="pt-8 border-t border-slate-200 space-y-4">
-                <div className="flex items-end justify-between">
-                  <div className="max-w-xs text-xs text-slate-500 leading-relaxed">
+                <div className="flex flex-col items-stretch justify-between gap-5 sm:flex-row sm:items-end">
+                  <div className="min-w-0 max-w-xs text-xs text-slate-500 leading-relaxed">
                     <p>{declarationText}</p>
                     <p className="mt-1 font-semibold">Support: {contactEmail || "payroll@company.com"}</p>
                   </div>
 
-                  <div className="text-right space-y-1">
+                  <div className="space-y-1 text-left sm:text-right">
                     {signatureImageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={signatureImageUrl} alt="Signature Stamp" className="h-10 object-contain ml-auto" />
