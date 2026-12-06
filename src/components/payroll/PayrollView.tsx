@@ -134,6 +134,7 @@ export default function PayrollView() {
               pauseDeduction: preview.deductions?.pauseDeduction || 0,
               overtimePay: preview.salaryBreakdown?.overtimePay || 0,
               loanRecovery: preview.deductions?.loanRecovery || 0,
+              loanRecoveryDetails: preview.loanRecoveryDetails || [],
               netSalary: preview.netSalary || 0,
               dailyPayroll: preview.dailyPayroll || [],
               status: "DRAFT",
@@ -504,29 +505,47 @@ export default function PayrollView() {
       (!employeeSearch.trim() || employeeText.includes(employeeSearch.trim().toLowerCase()))
     );
   };
-  const approvedLoanGroups = new Map<string, { loans: any[]; employee: any }>();
+  const activeLoanGroups = new Map<string, { loans: any[]; employee: any; periodDetails?: any[] }>();
   loanRows
     // Keep approved balances visible even when an older/legacy approval has
     // no monthly recovery configured. It cannot be deducted yet, but hiding
     // it makes a real advance look as if it does not exist.
     .filter((loan) => loan.status === "APPROVED" && Number(loan.outstanding || 0) > 0 && loanMatchesCurrentFilters(loan))
     .forEach((loan) => {
-      const current = approvedLoanGroups.get(loan.employeeId) || { loans: [], employee: loan.employee };
+      const current = activeLoanGroups.get(loan.employeeId) || { loans: [], employee: loan.employee };
       current.loans.push(loan);
-      approvedLoanGroups.set(loan.employeeId, current);
+      activeLoanGroups.set(loan.employeeId, current);
     });
-  const recoveryRows = Array.from(approvedLoanGroups.entries()).map(([employeeId, group]) => {
+  displayPayslips.forEach((slip) => {
+    const details = Array.isArray((slip as any).loanRecoveryDetails) ? (slip as any).loanRecoveryDetails : [];
+    const savedRecovery = Number(slip.loanRecovery || 0);
+    if (!details.length && !savedRecovery) return;
+    const current = activeLoanGroups.get(slip.employeeId) || { loans: [], employee: slip.employee };
+    current.employee = slip.employee || current.employee;
+    current.periodDetails = details.length ? details : [{ amount: savedRecovery }];
+    activeLoanGroups.set(slip.employeeId, current);
+  });
+  const recoveryRows = Array.from(activeLoanGroups.entries()).map(([employeeId, group]) => {
     const slip = displayPayslips.find((item) => item.employeeId === employeeId);
-    const outstanding = group.loans.reduce((sum: number, loan: any) => sum + Number(loan.outstanding || 0), 0);
-    const monthly = group.loans.reduce((sum: number, loan: any) => sum + Number(loan.monthlyRecovery || 0), 0);
-    const scheduled = Math.min(monthly, outstanding);
-    const recovery = slip ? Number(slip.loanRecovery) || 0 : scheduled;
+    const details = group.periodDetails || [];
+    const outstanding = details.some((detail: any) => detail.outstanding != null)
+      ? details.reduce((sum: number, detail: any) => sum + Number(detail.outstanding || 0), 0)
+      : group.loans.reduce((sum: number, loan: any) => sum + Number(loan.outstanding || 0), 0);
+    const monthly = details.some((detail: any) => detail.monthlyRecovery != null)
+      ? details.reduce((sum: number, detail: any) => sum + Number(detail.monthlyRecovery || 0), 0)
+      : group.loans.reduce((sum: number, loan: any) => sum + Number(loan.monthlyRecovery || 0), 0);
+    const recovery = details.length
+      ? details.reduce((sum: number, detail: any) => sum + Number(detail.amount || 0), 0)
+      : Math.min(monthly, outstanding);
+    const approvedAmount = details.some((detail: any) => detail.approvedAmount != null)
+      ? details.reduce((sum: number, detail: any) => sum + Number(detail.approvedAmount || 0), 0)
+      : group.loans.reduce((sum: number, loan: any) => sum + Number(loan.amount || 0), 0);
     return {
       slip: slip || { id: `loan-${employeeId}`, employeeId, employee: group.employee },
       recovery,
       outstanding,
       monthly,
-      approvedAmount: group.loans.reduce((sum: number, loan: any) => sum + Number(loan.amount || 0), 0),
+      approvedAmount,
       notice: monthly <= 0
         ? "Approved balance found, but monthly recovery is not configured"
         : slip && recovery <= 0
@@ -707,6 +726,7 @@ export default function PayrollView() {
                   <CheckCircle2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
                   <select value={selectedPayrollStatus} onChange={(event) => setSelectedPayrollStatus(event.target.value)} className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
                     <option value="ALL">All statuses ({allDisplayPayslips.length})</option>
+                    <option value="DRAFT">Draft</option>
                     <option value="PENDING_APPROVAL">In Process / Approval</option>
                     <option value="ON_HOLD">On Hold</option>
                     <option value="APPROVED">Approved</option>

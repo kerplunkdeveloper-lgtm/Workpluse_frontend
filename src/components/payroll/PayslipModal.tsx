@@ -315,7 +315,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
         </div>
 
         {/* Printable Payslip Letterhead Document */}
-        <div ref={printRef} className="space-y-6 text-slate-800">
+        <div ref={printRef} className="min-w-0 space-y-6 text-slate-800">
           
           {/* 1. Header rendered based on Company Template headerLayout */}
           {headerLayout === "BANNER" ? (
@@ -323,20 +323,20 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
               className="p-6 rounded-2xl text-white flex flex-wrap items-center justify-between gap-5 shadow-sm"
               style={{ backgroundColor: primaryColor }}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 {logoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <AuthenticatedImage src={logoUrl} alt="Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 shrink-0" />
                 )}
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight">{companyName}</h2>
-                  <p className="text-xs text-white/80">{companyAddress}</p>
+                <div className="min-w-0">
+                  <h2 className="break-words text-xl font-bold tracking-tight">{companyName}</h2>
+                  <p className="break-words text-xs text-white/80">{companyAddress}</p>
                   {taxValue && (
                     <p className="text-xs text-white/70 mt-0.5">{taxLabel}: {taxValue}</p>
                   )}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 text-left sm:text-right">
                 <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-white/20 uppercase tracking-wider block mb-0.5">
                   Salary Payslip
                 </span>
@@ -349,8 +349,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 // eslint-disable-next-line @next/next/no-img-element
                 <AuthenticatedImage src={logoUrl} alt="Logo" className="w-12 h-12 object-contain mx-auto mb-2" />
               )}
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">{companyName}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{companyAddress}</p>
+              <h2 className="break-words text-xl font-bold text-slate-900 tracking-tight">{companyName}</h2>
+              <p className="break-words text-xs text-slate-500 mt-0.5">{companyAddress}</p>
               {taxValue && (
                 <p className="text-xs text-slate-400 mt-0.5">
                   {taxLabel}: <span className="font-semibold text-slate-600">{taxValue}</span>
@@ -365,16 +365,16 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             </div>
           ) : (
             /* SPLIT DUAL LAYOUT */
-            <div className="flex flex-col items-start justify-between gap-5 pb-6 border-b-2 sm:flex-row" style={{ borderColor: primaryColor }}>
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-2" style={{ borderColor: primaryColor }}>
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 shadow-xs border border-slate-200 p-1 flex items-center justify-center bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                 <AuthenticatedImage src={logoUrl} alt="Company Logo" className="max-w-full max-h-full object-contain" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold tracking-tight text-slate-900">{companyName}</h2>
-                    <p className="text-xs text-slate-500 max-w-sm">{companyAddress}</p>
+                    <h2 className="break-words text-xl font-bold tracking-tight text-slate-900">{companyName}</h2>
+                    <p className="max-w-sm break-words text-xs text-slate-500">{companyAddress}</p>
                   </div>
                 </div>
                 {taxValue && (
@@ -384,7 +384,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 )}
               </div>
 
-              <div className="text-left sm:text-right">
+              <div className="shrink-0 text-left sm:text-right">
                 <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 mb-1">
                   Salary Payslip
                 </span>
@@ -399,26 +399,26 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           )}
 
           {/* 2. Employee Profile Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200 text-xs">
-            <div>
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200 text-xs">
+            <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Employee Name</span>
               <span className="block break-words font-bold text-slate-900 text-sm">
                 {details?.employee?.name || `${payslip.employee?.firstName} ${payslip.employee?.lastName || ""}`.trim()}
               </span>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Employee Code</span>
               <span className="block break-words font-bold text-slate-900 font-mono">
                 {details?.employee?.employeeCode || payslip.employee?.employeeCode || "WP-EMP-001"}
               </span>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Designation</span>
               <span className="block break-words font-semibold text-slate-800">
                 {details?.employee?.designation || (payslip.employee as any)?.designation || "Staff Professional"}
               </span>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Department</span>
               <span className="block break-words font-semibold text-slate-800">
                 {details?.employee?.department || payslip.employee?.department?.name || "General Operations"}
@@ -427,13 +427,13 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
             {showBank && (
               <>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Bank Name</span>
                   <span className="font-semibold text-slate-800">
                     {details?.employee?.bankName || "Salary Account"}
                   </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Account Number</span>
                   <span className="font-semibold text-slate-800 font-mono">
                     {details?.employee?.accountNumber || "••••••••4892"}
@@ -444,13 +444,13 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
             {showPan && (
               <>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">PAN Number</span>
                   <span className="font-semibold text-slate-800 font-mono">
                     {details?.employee?.panNumber || "—"}
                   </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">UAN / PF Number</span>
                   <span className="font-semibold text-slate-800 font-mono">
                     {details?.employee?.uanNumber || "—"}
@@ -536,7 +536,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                     <div><h3 className="text-xs font-bold uppercase tracking-wider text-sky-800">Holidays</h3><p className="mt-1 text-xs text-sky-700">Paid holidays included in this payroll cycle.</p></div>
                     <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">{holidayList.length} days</span>
                   </div>
-                  <div className="mt-3 space-y-1.5">{holidayList.map((holiday: any) => <div key={`${holiday.date}-${holiday.name}`} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{holiday.name || "Holiday"}</span><span className="font-mono text-slate-500">{holiday.date}</span></div>)}</div>
+                  <div className="mt-3 space-y-1.5">{holidayList.map((holiday: any) => <div key={`${holiday.date}-${holiday.name}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg bg-white px-3 py-2 text-xs"><span className="min-w-0 break-words font-semibold text-slate-800">{holiday.name || "Holiday"}</span><span className="shrink-0 font-mono text-slate-500">{holiday.date}</span></div>)}</div>
                 </div>
               )}
               {companyLeaveList.length > 0 && (
@@ -545,7 +545,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                     <div><h3 className="text-xs font-bold uppercase tracking-wider text-cyan-800">Company leave</h3><p className="mt-1 text-xs text-cyan-700">Organization or branch leave applied to this employee.</p></div>
                     <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-cyan-700 ring-1 ring-cyan-200">{companyLeaveList.length} days</span>
                   </div>
-                  <div className="mt-3 space-y-1.5">{companyLeaveList.map((leave: any) => <div key={`${leave.date}-${leave.title}`} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{leave.title || "Company leave"} <span className={leave.isPaid ? "text-emerald-600" : "text-rose-600"}>({leave.isPaid ? "Paid" : "Unpaid"})</span></span><span className="font-mono text-slate-500">{leave.date}</span></div>)}</div>
+                  <div className="mt-3 space-y-1.5">{companyLeaveList.map((leave: any) => <div key={`${leave.date}-${leave.title}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg bg-white px-3 py-2 text-xs"><span className="min-w-0 break-words font-semibold text-slate-800">{leave.title || "Company leave"} <span className={leave.isPaid ? "text-emerald-600" : "text-rose-600"}>({leave.isPaid ? "Paid" : "Unpaid"})</span></span><span className="shrink-0 font-mono text-slate-500">{leave.date}</span></div>)}</div>
                 </div>
               )}
             </section>
@@ -595,7 +595,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 
                 <div className="p-4 space-y-3 text-xs">
                   {earningsItems.map((item: any, idx: number) => (
-                    <div key={idx} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2 last:border-none last:pb-0">
+                    <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-slate-100 pb-2 last:border-none last:pb-0">
                       <span className="min-w-0 break-words text-slate-600 font-medium">{item.label}</span>
                       <span className="shrink-0 whitespace-nowrap text-right font-semibold text-slate-900">{formatCurrency(item.amount)}</span>
                     </div>
@@ -628,7 +628,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                         Attendance & Hours Deductions
                       </span>
                       {attendanceDeductionItems.map((item, idx) => (
-                        <div key={idx} className="flex items-start justify-between gap-4">
+                        <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                           <div className="min-w-0 break-words">
                             <span className="text-rose-700 font-semibold block">{item.label}</span>
                             {item.note && <span className="text-xs text-slate-400 block break-words">{item.note}</span>}
@@ -649,7 +649,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
                     {statutoryAndOtherDeductions.length > 0 ? (
                       statutoryAndOtherDeductions.map((item, idx) => (
-                        <div key={idx} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2 last:border-none last:pb-0">
+                        <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-slate-100 pb-2 last:border-none last:pb-0">
                           <span className="min-w-0 break-words text-slate-600 font-medium">{item.label}</span>
                           <span className="shrink-0 whitespace-nowrap text-right font-semibold text-slate-800">{formatCurrency(item.amount)}</span>
                         </div>
@@ -676,7 +676,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             className="p-5 sm:p-6 rounded-2xl text-white flex flex-wrap items-center justify-between gap-4 shadow-md"
             style={{ backgroundColor: primaryColor }}
           >
-            <div>
+            <div className="min-w-0 flex-1">
               <span className="text-xs font-bold text-white/80 uppercase tracking-wider block">
                 Net Take-Home Disbursed Pay
               </span>
@@ -689,7 +689,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             </div>
 
             {showQr && (
-              <div className="flex items-center gap-2.5 bg-white/10 backdrop-blur-xs px-3.5 py-2 rounded-xl text-xs font-mono border border-white/15">
+              <div className="flex max-w-full shrink-0 items-center gap-2.5 bg-white/10 backdrop-blur-xs px-3.5 py-2 rounded-xl text-xs font-mono border border-white/15">
                 <QrCode className="w-5 h-5 text-white shrink-0" />
                 <div>
                   <span className="block font-bold text-white">AUTHENTICATED</span>
@@ -728,13 +728,13 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           </div>
 
           {/* 7. Footer, Declaration & Authorized Signatory */}
-          <div className="pt-6 border-t border-slate-200 flex flex-wrap items-end justify-between gap-4 text-xs text-slate-500">
-            <div className="max-w-md space-y-1">
+          <div className="pt-6 border-t border-slate-200 flex flex-col items-stretch justify-between gap-5 text-xs text-slate-500 sm:flex-row sm:items-end">
+            <div className="min-w-0 max-w-md space-y-1">
               <p className="font-semibold text-slate-800">Compliance & Authenticity Notice:</p>
               <p className="text-xs leading-relaxed text-slate-500">{declarationText}</p>
             </div>
 
-            <div className="text-right space-y-1 ml-auto">
+            <div className="space-y-1 text-left sm:ml-auto sm:text-right">
               {signatureImageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={signatureImageUrl} alt="Signature Stamp" className="h-10 object-contain ml-auto" />

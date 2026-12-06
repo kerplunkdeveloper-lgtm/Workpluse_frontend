@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { employeesApi, payrollApi } from "@/lib/api";
 import { formatCurrency, unwrapList, unwrapItem } from "@/lib/utils";
 import { Employee } from "@/types";
-import { Calculator, Loader2, Save, Wallet } from "lucide-react";
+import { Calculator, Loader2, Save, Search, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import BulkSalaryPanel from "./BulkSalaryPanel";
 
@@ -30,8 +30,36 @@ function IndividualSalaryView() {
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<any>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const month = new Date().getMonth() + 1;
   const year = new Date().getFullYear();
+
+  const branches = useMemo(() => {
+    const values = new Map<string, string>();
+    employees.forEach((employee: any) => {
+      if (employee.branchId && employee.branch?.name) values.set(employee.branchId, String(employee.branch.name));
+    });
+    return Array.from(values, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [employees]);
+  const departments = useMemo(() => {
+    const values = new Map<string, string>();
+    employees.forEach((employee: any) => {
+      if (employee.departmentId && employee.department?.name) values.set(employee.departmentId, String(employee.department.name));
+    });
+    return Array.from(values, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [employees]);
+  const filteredEmployees = useMemo(() => {
+    const query = employeeSearch.trim().toLowerCase();
+    return employees.filter((employee: any) => {
+      const name = `${employee.firstName || ""} ${employee.lastName || ""}`.trim().toLowerCase();
+      const matchesSearch = !query || name.includes(query) || String(employee.employeeCode || "").toLowerCase().includes(query);
+      return matchesSearch
+        && (branchFilter === "ALL" || employee.branchId === branchFilter)
+        && (departmentFilter === "ALL" || employee.departmentId === departmentFilter);
+    });
+  }, [employees, employeeSearch, branchFilter, departmentFilter]);
 
   useEffect(() => {
     (async () => {
@@ -139,8 +167,32 @@ function IndividualSalaryView() {
         {loading ? (
           <p className="p-6 text-xs text-slate-500">Loading…</p>
         ) : (
-          <div className="max-h-[520px] overflow-y-auto divide-y divide-slate-100">
-            {employees.map((emp) => (
+          <>
+            <div className="space-y-2 border-b border-slate-100 p-3">
+              <label className="relative block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={employeeSearch}
+                  onChange={(e) => setEmployeeSearch(e.target.value)}
+                  placeholder="Search by name or employee code"
+                  aria-label="Search employees by name or employee code"
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} aria-label="Filter by branch" className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-indigo-400">
+                  <option value="ALL">All branches</option>
+                  {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </select>
+                <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} aria-label="Filter by department" className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-indigo-400">
+                  <option value="ALL">All departments</option>
+                  {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                </select>
+              </div>
+              <p className="text-[11px] text-slate-500">Showing {filteredEmployees.length} of {employees.length} active employees</p>
+            </div>
+            <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-100">
+            {filteredEmployees.map((emp) => (
               <button
                 key={emp.id}
                 onClick={() => openEmployee(emp)}
@@ -152,9 +204,12 @@ function IndividualSalaryView() {
                   {emp.firstName} {emp.lastName}
                 </div>
                 <div className="text-slate-500">{emp.employeeCode}</div>
+                {(emp as any).branch?.name || (emp as any).department?.name ? <div className="mt-0.5 text-[11px] text-slate-400">{[(emp as any).branch?.name, (emp as any).department?.name].filter(Boolean).join(" · ")}</div> : null}
               </button>
             ))}
-          </div>
+            {!filteredEmployees.length && <p className="p-6 text-center text-xs text-slate-500">No employees match these filters.</p>}
+            </div>
+          </>
         )}
       </div>
 
