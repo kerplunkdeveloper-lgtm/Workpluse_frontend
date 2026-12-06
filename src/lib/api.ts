@@ -1872,6 +1872,10 @@ export const overtimeApi = {
     const res = await api.patch(`/overtime/${id}/review`, payload);
     return res.data;
   },
+  correctApproved: async (id: string, payload: { approvedMinutes: number; reviewNote: string }) => {
+    const res = await api.patch(`/overtime/${id}/correct`, payload);
+    return res.data;
+  },
 };
 
 export const overtimeAllocationApi = {

@@ -581,7 +581,9 @@ export default function PayrollView() {
         </div>
 
         {isAdminOrManager && activeSection === "RECORDS" && (
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-3 md:w-auto md:justify-end">
+          <div className="flex w-full min-w-0 flex-col gap-2 md:ml-auto md:w-auto md:items-end">
+            {/* Row 1: period + the three payroll steps on one line (wraps only when the screen is too narrow) */}
+            <div className="flex min-w-0 flex-wrap items-center gap-3 md:justify-end">
             <MonthYearPicker
               month={selectedMonth}
               year={selectedYear}
@@ -589,30 +591,13 @@ export default function PayrollView() {
               onYearChange={setSelectedYear}
             />
 
-            {cycle?.start && cycle?.end && (
-              <span className={`text-xs ${generateLocked ? "text-amber-700" : "text-slate-500"}`}>
-                Cycle {formatCycleDate(new Date(`${cycle.start}T00:00:00Z`))} to {formatCycleDate(new Date(`${cycle.end}T00:00:00Z`))}
-                {" · "}
-                {cycle.days} days, {cycle.dayBasis === "FIXED_30" ? "fixed 30-day" : cycle.dayBasis === "WORKING_DAYS" ? "working-day" : "actual-day"} basis
-                {generateLocked && ` · generate after ${formatCycleDate(new Date(`${cycle.generateAfter}T00:00:00Z`))} ends`}
-                {isAdmin && (
-                  <>
-                    {" · "}
-                    <Link href="/policy" className="font-semibold text-indigo-600 underline hover:text-indigo-800">
-                      Change cycle (1–31, 20th–20th…)
-                    </Link>
-                  </>
-                )}
-              </span>
-            )}
-
             {canGenerate ? (
               <>
             <button
               onClick={handleGenerateBatch}
               disabled={isGenerating || generateLocked}
               title={generateLocked ? `Available after the cycle ends on ${cycle.generateAfter}` : undefined}
-              className={`px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("GENERATE")}`}
+              className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("GENERATE")}`}
             >
               {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
               {isGenerating ? `Generating payroll ${generationProgress}%` : "Generate payroll"}
@@ -622,7 +607,7 @@ export default function PayrollView() {
               <button
                 onClick={handleApproveBatch}
                 disabled={isApproving || payslips.length === 0}
-                className={`px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("APPROVE")}`}
+                className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("APPROVE")}`}
               >
                 {isApproving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                 Approve
@@ -631,7 +616,7 @@ export default function PayrollView() {
               <button
                 onClick={handleDisburseBatch}
                 disabled={isDisbursing || payslips.length === 0}
-                className={`px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("DISBURSE")}`}
+                className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("DISBURSE")}`}
               >
                 {isDisbursing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 Disburse & notify
@@ -641,7 +626,25 @@ export default function PayrollView() {
             ) : (
               <span className="text-xs font-medium text-slate-500">Payroll processing access is restricted to HR and admins.</span>
             )}
+            </div>
 
+            {/* Row 2: cycle details, kept out of the button row so it can never push buttons down */}
+            {cycle?.start && cycle?.end && (
+              <p className={`text-xs leading-5 md:text-right ${generateLocked ? "text-amber-700" : "text-slate-500"}`}>
+                Cycle {formatCycleDate(new Date(`${cycle.start}T00:00:00Z`))} to {formatCycleDate(new Date(`${cycle.end}T00:00:00Z`))}
+                {" · "}
+                {cycle.days} days, {cycle.dayBasis === "FIXED_30" ? "fixed 30-day" : cycle.dayBasis === "WORKING_DAYS" ? "working-day" : "actual-day"} basis
+                {generateLocked && ` · generate after ${formatCycleDate(new Date(`${cycle.generateAfter}T00:00:00Z`))} ends`}
+                {isAdmin && (
+                  <>
+                    {" · "}
+                    <Link href="/policy" title="Change the payroll cycle (1–31, 20th–20th…)" className="font-semibold text-indigo-600 underline hover:text-indigo-800">
+                      Change cycle
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -849,11 +852,21 @@ export default function PayrollView() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={15} className="text-center py-10 text-slate-500">
-                    Loading payroll records...
-                  </td>
-                </tr>
+                // Row-shaped placeholders keep the table height steady while records load.
+                Array.from({ length: 6 }).map((_, row) => (
+                  <tr key={`payroll-skeleton-${row}`} aria-hidden="true">
+                    <td className="sticky left-0 z-[1] bg-white py-3.5 px-4">
+                      <span className="skeleton-shimmer block h-4 w-32 rounded-md" />
+                      <span className="skeleton-shimmer mt-1.5 block h-3 w-16 rounded-md" />
+                    </td>
+                    {Array.from({ length: 13 }).map((__, col) => (
+                      <td key={col} className="py-3.5 px-4">
+                        <span className={`skeleton-shimmer block h-4 rounded-md ${col % 3 === 0 ? "w-20" : col % 3 === 1 ? "w-14" : "w-16"}`} />
+                      </td>
+                    ))}
+                    <td className="py-3.5 px-4 text-right"><span className="skeleton-shimmer ml-auto block h-8 w-20 rounded-lg" /></td>
+                  </tr>
+                ))
               ) : displayPayslips.length === 0 ? (
                 <tr>
                   <td colSpan={15} className="text-center py-12 text-slate-500">

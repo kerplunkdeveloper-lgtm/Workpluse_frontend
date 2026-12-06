@@ -23,6 +23,7 @@ import {
   formatDate,
   formatTime,
   formatCurrency,
+  formatDurationMinutes,
   unwrapList,
 } from "@/lib/utils";
 import {
@@ -45,6 +46,7 @@ import {
   MessageSquareText,
   AlertCircle,
   HandCoins,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -91,15 +93,60 @@ const dayOf = (value?: string | null) =>
   value ? formatDate(String(value).slice(0, 10)) : "—";
 
 const minutesLabel = (minutes?: number | null) => {
-  const total = Number(minutes || 0);
-  if (!total) return "—";
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`;
+  return formatDurationMinutes(Number(minutes || 0));
 };
 
 const personName = (emp: any) =>
   `${emp?.firstName || ""} ${emp?.lastName || ""}`.trim() || "Unknown employee";
+
+function OvertimeMinuteInput({
+  valueMinutes,
+  maxMinutes,
+  onChange,
+  label,
+}: {
+  valueMinutes: number;
+  maxMinutes: number;
+  onChange: (minutes: number) => void;
+  label: string;
+}) {
+  const hours = Math.floor(Math.max(0, valueMinutes) / 60);
+  const minutes = Math.max(0, valueMinutes) % 60;
+  const minuteMax = Math.min(59, Math.max(0, maxMinutes - hours * 60));
+  return (
+    <div className="inline-flex items-center gap-1.5" aria-label={label}>
+      <input
+        type="number"
+        min={0}
+        max={Math.floor(maxMinutes / 60)}
+        step={1}
+        value={hours}
+        onChange={(event) => {
+          const nextHours = Math.max(0, Number(event.target.value) || 0);
+          onChange(Math.min(maxMinutes, nextHours * 60 + minutes));
+        }}
+        className="w-14 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        aria-label={`${label} hours`}
+      />
+      <span className="text-xs text-slate-500">hr</span>
+      <input
+        type="number"
+        min={0}
+        max={minuteMax}
+        step={1}
+        value={minutes}
+        onChange={(event) => {
+          const nextMinutes = Math.max(0, Number(event.target.value) || 0);
+          onChange(Math.min(maxMinutes, hours * 60 + nextMinutes));
+        }}
+        className="w-14 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        aria-label={`${label} minutes`}
+      />
+      <span className="text-xs text-slate-500">min</span>
+    </div>
+  );
+}
+
 const isShootCorrection = (correction: any) =>
   String(correction?.attendance?.wfhNote || "")
     .toUpperCase()
@@ -430,6 +477,10 @@ export default function ApprovalsInboxView() {
   const [leaveToReject, setLeaveToReject] = useState<any | null>(null);
   const [leaveRejectReason, setLeaveRejectReason] = useState("");
   const [submittingLeaveRejection, setSubmittingLeaveRejection] = useState(false);
+  const [overtimeToCorrect, setOvertimeToCorrect] = useState<any | null>(null);
+  const [correctedOvertimeMinutes, setCorrectedOvertimeMinutes] = useState("");
+  const [overtimeCorrectionNote, setOvertimeCorrectionNote] = useState("");
+  const [submittingOvertimeCorrection, setSubmittingOvertimeCorrection] = useState(false);
   const { role } = useAuth();
   const isReviewer =
     role === "SUPER_ADMIN" ||
@@ -713,25 +764,16 @@ export default function ApprovalsInboxView() {
       "Processing overtime approval...",
       (s) => `Overtime request ${s}!`,
       () => {
-        const raw = approvedOvertimeMinutes[id];
-        // The approval input is shown in hours for people, but the API and
-        // payroll ledger remain minute-based.  Convert only at this boundary.
         const requested = Number(requestedMinutes || 0);
-        const numericApprovedHours =
-          raw !== undefined && raw !== "" ? Number(raw) : requested / 60;
-        const numericApprovedMinutes = Number.isFinite(numericApprovedHours)
-          ? Math.round(numericApprovedHours * 60)
-          : NaN;
+        const numericApprovedMinutes = Number(approvedOvertimeMinutes[id] ?? requested);
         if (
           status === "APPROVED" &&
-          (!Number.isFinite(numericApprovedHours) ||
-            numericApprovedHours < 0 ||
-            !Number.isInteger(numericApprovedMinutes) ||
+          (!Number.isInteger(numericApprovedMinutes) ||
             numericApprovedMinutes < 0 ||
             numericApprovedMinutes > requested)
         ) {
           throw new Error(
-            `Approved time must be between 0 and ${minutesLabel(requested)} (${(requested / 60).toFixed(2)} hours).`,
+            `Approved time must be between 0 min and ${minutesLabel(requested)}.`,
           );
         }
         const approvedMinutes =
@@ -744,6 +786,44 @@ export default function ApprovalsInboxView() {
       },
       status,
     );
+
+  const openOvertimeCorrection = (request: any) => {
+    setOvertimeToCorrect(request);
+    setCorrectedOvertimeMinutes(String(Number(request.approvedMinutes ?? request.requestedMinutes ?? 0)));
+    setOvertimeCorrectionNote("");
+  };
+
+  const submitOvertimeCorrection = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!overtimeToCorrect) return;
+    const requestedMinutes = Number(overtimeToCorrect.requestedMinutes || 0);
+    const minutes = Number(correctedOvertimeMinutes);
+    const note = overtimeCorrectionNote.trim();
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > requestedMinutes) {
+      toast.error(`Corrected time must be between 0 min and ${minutesLabel(requestedMinutes)}.`);
+      return;
+    }
+    if (minutes === Number(overtimeToCorrect.approvedMinutes ?? overtimeToCorrect.requestedMinutes ?? 0)) {
+      toast.error("Enter a different approved time to save a correction.");
+      return;
+    }
+    if (note.length < 3) {
+      toast.error("Enter a reason for this correction.");
+      return;
+    }
+    setSubmittingOvertimeCorrection(true);
+    try {
+      const response = await overtimeApi.correctApproved(overtimeToCorrect.id, { approvedMinutes: minutes, reviewNote: note });
+      if (!response?.success) throw new Error(response?.message || "Could not correct approved overtime");
+      toast.success("Approved overtime corrected. The employee was notified.");
+      setOvertimeToCorrect(null);
+      await loadAllPending();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || "Could not correct approved overtime");
+    } finally {
+      setSubmittingOvertimeCorrection(false);
+    }
+  };
 
   const handleReviewExpense = (id: string, status: "APPROVED" | "REJECTED") =>
     review(
@@ -1363,33 +1443,25 @@ export default function ApprovalsInboxView() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-900">
                     {minutesLabel(ot.requestedMinutes)}
-                    <span className="ml-1 text-slate-500">({(Number(ot.requestedMinutes || 0) / 60).toFixed(2)}h)</span>
                   </td>
                   {String(ot.status || "PENDING").toUpperCase() === "PENDING" ? (
                     <td className="px-4 py-4">
-                      <input
-                        type="number"
-                        min={0}
-                        max={Number(ot.requestedMinutes || 0) / 60}
-                        step={0.25}
-                        value={
-                          approvedOvertimeMinutes[ot.id] ??
-                          String((Number(ot.requestedMinutes || 0) / 60).toFixed(2))
-                        }
-                        onChange={(event) =>
+                      <OvertimeMinuteInput
+                        valueMinutes={Number(approvedOvertimeMinutes[ot.id] ?? ot.requestedMinutes ?? 0)}
+                        maxMinutes={Number(ot.requestedMinutes || 0)}
+                        onChange={(minutes) =>
                           setApprovedOvertimeMinutes((current) => ({
                             ...current,
-                            [ot.id]: event.target.value,
+                            [ot.id]: String(minutes),
                           }))
                         }
-                        className="w-24 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                        aria-label={`Approved overtime hours for ${ot.employee?.firstName || "employee"}`}
+                        label={`Approved overtime for ${ot.employee?.firstName || "employee"}`}
                       />
                     </td>
                   ) : (
                     <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-emerald-700">
                       {String(ot.status || "").toUpperCase() === "APPROVED"
-                        ? `${(Number(ot.approvedMinutes ?? ot.requestedMinutes ?? 0) / 60).toFixed(2)}h`
+                        ? minutesLabel(ot.approvedMinutes ?? ot.requestedMinutes)
                         : "—"}
                     </td>
                   )}
@@ -1413,7 +1485,19 @@ export default function ApprovalsInboxView() {
                     />
                   ) : (
                     <td className="whitespace-nowrap px-4 py-4 text-right">
-                      <StatusBadge status={ot.status} />
+                      <div className="flex items-center justify-end gap-2">
+                        <StatusBadge status={ot.status} />
+                        {String(ot.status || "").toUpperCase() === "APPROVED" && (
+                          <button
+                            type="button"
+                            onClick={() => openOvertimeCorrection(ot)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            aria-label={`Correct approved overtime for ${personName(ot.employee)}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" /> Correct
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -1759,6 +1843,43 @@ export default function ApprovalsInboxView() {
           </div>
         )}
       </div>
+      {overtimeToCorrect && (
+        <Modal
+          title="Correct approved overtime"
+          description="Update the approved time. The employee will be notified and the change will be recorded in the audit log."
+          onClose={() => setOvertimeToCorrect(null)}
+          busy={submittingOvertimeCorrection}
+          onSubmit={submitOvertimeCorrection}
+          footer={(
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={submittingOvertimeCorrection} onClick={() => setOvertimeToCorrect(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button>
+              <button type="submit" disabled={submittingOvertimeCorrection} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{submittingOvertimeCorrection ? "Saving…" : "Save correction"}</button>
+            </div>
+          )}
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+              {personName(overtimeToCorrect.employee)} · {dayOf(overtimeToCorrect.attendance?.date || overtimeToCorrect.createdAt)} · Requested {minutesLabel(overtimeToCorrect.requestedMinutes)}
+            </div>
+            <label className="block text-sm font-semibold text-slate-700">
+              Correct approved time
+              <div className="mt-1.5">
+                <OvertimeMinuteInput
+                  valueMinutes={Number(correctedOvertimeMinutes || 0)}
+                  maxMinutes={Number(overtimeToCorrect.requestedMinutes || 0)}
+                  onChange={(minutes) => setCorrectedOvertimeMinutes(String(minutes))}
+                  label="Corrected approved overtime"
+                />
+              </div>
+              <span className="mt-1 block text-xs font-normal text-slate-500">Maximum: {minutesLabel(overtimeToCorrect.requestedMinutes)}. Values are saved to the nearest minute.</span>
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">
+              Reason for correction
+              <textarea required minLength={3} maxLength={1000} value={overtimeCorrectionNote} onChange={(event) => setOvertimeCorrectionNote(event.target.value)} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" placeholder="Explain why the approved time is being changed" />
+            </label>
+          </div>
+        </Modal>
+      )}
       {leaveToReject && (
         <Modal>
           <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-2xl">

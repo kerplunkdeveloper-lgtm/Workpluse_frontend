@@ -183,6 +183,21 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const dailyRate = details?.rates?.dailyRate || (workingDays > 0 ? Math.round((basicSalary / workingDays) * 100) / 100 : 0);
   const hourlyRate = details?.rates?.hourlyRate || Math.round((dailyRate / 8) * 100) / 100;
   const formatMinutes = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  // Punch times are stored as UTC instants; payroll is always read in IST.
+  const formatPunch = (value?: string | null) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "—"
+      : date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase();
+  };
+  const formatDayLabel = (key: string) => {
+    const date = new Date(`${String(key).slice(0, 10)}T00:00:00Z`);
+    return Number.isNaN(date.getTime()) ? key : date.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", timeZone: "UTC" });
+  };
+  const shortHourRows = dailyPayroll.filter((row: any) => Number(row.shortfallMinutes || 0) > 0);
+  const shortHourTotalMinutes = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.shortfallMinutes || 0), 0);
+  const shortHourTotalAmount = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.hoursShortfallDeduction || 0), 0);
 
   // Grouped earnings
   const earningsItems = details?.earnings || [
@@ -195,6 +210,28 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ...(reimbursements > 0 ? [{ label: "Approved Expense Reimbursements", amount: reimbursements }] : []),
   ];
 
+  // Compact date list for a deduction, grouped by month: "Nov 3, 22, 25 · Dec 2".
+  // `mark` can append a short suffix per day (for example ½ for a half day).
+  const datesLabel = (rows: any[], mark?: (row: any) => string) => {
+    const byMonth = new Map<string, string[]>();
+    rows.forEach((row) => {
+      const key = String(row.date).slice(0, 10);
+      const parsed = new Date(`${key}T00:00:00Z`);
+      if (Number.isNaN(parsed.getTime())) return;
+      const month = parsed.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+      const list = byMonth.get(month) || [];
+      list.push(`${parsed.getUTCDate()}${mark ? mark(row) : ""}`);
+      byMonth.set(month, list);
+    });
+    return [...byMonth.entries()].map(([month, days]) => `${month} ${days.join(", ")}`).join(" · ");
+  };
+  const lopRows = dailyPayroll.filter((row: any) => Number(row.lopDeduction || 0) > 0);
+  const shortRows = dailyPayroll.filter((row: any) => Number(row.hoursShortfallDeduction || 0) > 0);
+  const lateRows = dailyPayroll.filter((row: any) => Number(row.lateDeduction || 0) > 0);
+  const permissionRows = dailyPayroll.filter((row: any) => Number(row.approvedPermissionMinutes || 0) > 0);
+  const breakRows = dailyPayroll.filter((row: any) => Number(row.breakDeduction || 0) > 0);
+  const lunchRows = dailyPayroll.filter((row: any) => Number(row.lunchDeduction || 0) > 0);
+
   // Grouped deductions
   const attendanceDeductionItems = [
     ...(lopDeduction > 0
@@ -202,6 +239,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: `Loss of Pay (Unpaid Leave - ${unpaidLeaveDays} days)`,
           amount: lopDeduction,
           note: `${unpaidLeaveDays} day(s) @ ${formatCurrency(dailyRate)}/day`,
+          dates: datesLabel(lopRows, (row) => (Number(row.lopDays) > 0 && Number(row.lopDays) < 1 ? " (½)" : "")),
         }]
       : []),
     ...(hoursShortfallDeduction > 0
@@ -209,6 +247,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Short Hours Deduction",
           amount: hoursShortfallDeduction,
           note: `${shortHoursDays} day(s) · ${formatMinutes(shortfallMinutes)} below required productive hours`,
+          dates: datesLabel(shortRows),
         }]
       : []),
     ...(lateDeduction > 0
@@ -216,6 +255,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Late Arrival Deduction",
           amount: lateDeduction,
           note: "Late arrivals exceeding policy threshold",
+          dates: datesLabel(lateRows),
         }]
       : []),
     ...(permissionDeduction > 0
@@ -223,6 +263,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Permission / Excess Hours Deduction",
           amount: permissionDeduction,
           note: `Excess hours @ ${formatCurrency(hourlyRate)}/hr`,
+          // The excess is calculated for the whole month, so these are the days permission was taken.
+          dates: permissionRows.length ? `Permission taken: ${datesLabel(permissionRows)}` : "",
         }]
       : []),
     ...(breakDeduction > 0
@@ -230,6 +272,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Extra Break Deduction",
           amount: breakDeduction,
           note: `Break time beyond allowance · ${pauseMethodLabel(breakMethod)}`,
+          dates: datesLabel(breakRows),
         }]
       : []),
     ...(lunchDeduction > 0
@@ -237,6 +280,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Extra Lunch Deduction",
           amount: lunchDeduction,
           note: `Lunch time beyond allowance · ${pauseMethodLabel(lunchMethod)}`,
+          dates: datesLabel(lunchRows),
         }]
       : []),
   ];
@@ -552,10 +596,82 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             </section>
           )}
 
+          {loadingDetails && dailyPayroll.length === 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 print:hidden" role="status" aria-label="Loading daily salary calculation">
+              <span className="skeleton-shimmer block h-3.5 w-48 rounded-md" />
+              <span className="skeleton-shimmer mt-2 block h-3 w-72 max-w-full rounded-md" />
+              <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <span key={index} className="skeleton-shimmer block h-4 w-full rounded-md" />
+                ))}
+              </div>
+            </section>
+          )}
+
           {dailyPayroll.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daily salary calculation</h3><p className="mt-1 text-xs text-slate-500">Per-day salary, late arrival and short-hours impact for this employee.</p></div><span className="text-xs font-semibold text-slate-500">{dailyPayroll.length} days</span></div>
-              <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-950"><strong>Half-day rule:</strong> {halfDaySalaryMode === "PRO_RATA_HOURS" ? "salary is deducted according to the exact hours worked" : "50% of the daily salary is deducted"}{halfDayDeduction > 0 ? ` (${formatCurrency(halfDayDeduction)} total)` : ""}.</div><div className="mt-3 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white"><table className="w-full min-w-[920px] text-left text-[11px]"><thead className="sticky top-0 bg-slate-100 uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Worked / Required</th><th className="px-3 py-2 text-right">Total time</th><th className="px-3 py-2 text-right">Per-day</th><th className="px-3 py-2 text-right">LOP</th><th className="px-3 py-2 text-right">Late</th><th className="px-3 py-2 text-right">Short hours</th><th className="px-3 py-2 text-right">Earned</th></tr></thead><tbody className="divide-y divide-slate-100">{dailyPayroll.map((row: any) => <tr key={row.date}><td className="px-3 py-2 text-slate-600">{row.date}</td><td className={`px-3 py-2 font-semibold ${row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" ? "text-amber-700" : "text-emerald-700"}`}>{row.status}</td><td className="px-3 py-2 text-right font-mono text-slate-600">{formatMinutes(Number(row.workingMinutes || 0))} / {formatMinutes(Number(row.requiredProductiveMinutes || 0))}</td><td className="px-3 py-2 text-right font-mono font-semibold text-indigo-700">{formatMinutes(Number(row.totalAttendanceMinutes ?? (Number(row.workingMinutes || 0) + Number(row.breakMinutes || 0) + Number(row.lunchMinutes || 0))))}</td><td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(row.perDaySalary || 0))}</td><td className="px-3 py-2 text-right font-mono text-rose-600">{Number(row.lopDeduction || 0) ? `-${formatCurrency(Number(row.lopDeduction))}` : formatCurrency(0)}</td><td className="px-3 py-2 text-right font-mono text-amber-600">{Number(row.lateMinutes || 0) ? formatMinutes(Number(row.lateMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono text-violet-600">{Number(row.shortfallMinutes || 0) ? formatMinutes(Number(row.shortfallMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td></tr>)}</tbody></table></div>
+              <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-950"><strong>Half-day rule:</strong> {halfDaySalaryMode === "PRO_RATA_HOURS" ? "salary is deducted according to the exact hours worked" : "50% of the daily salary is deducted; if the employee punched but worked less than the half-day minimum, pay follows the hours actually worked"}{halfDayDeduction > 0 ? ` (${formatCurrency(halfDayDeduction)} total)` : ""}.</div><div className="mt-3 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white"><table className="w-full min-w-[1080px] text-left text-[11px]"><thead className="sticky top-0 z-20 bg-slate-100 uppercase tracking-wider text-slate-400"><tr><th className="sticky left-0 z-20 bg-slate-100 px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Punch in</th><th className="px-3 py-2 text-right">Punch out</th><th className="px-3 py-2 text-right">Worked / Required</th><th className="px-3 py-2 text-right">Total time</th><th className="px-3 py-2 text-right">Per-day</th><th className="px-3 py-2 text-right">LOP</th><th className="px-3 py-2 text-right">Late</th><th className="px-3 py-2 text-right">Short hours</th><th className="px-3 py-2 text-right">Earned</th></tr></thead><tbody className="divide-y divide-slate-100">{dailyPayroll.map((row: any) => <tr key={row.date}><td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-slate-700 whitespace-nowrap shadow-[1px_0_0_#e2e8f0]">{formatDayLabel(row.date)}</td><td className={`px-3 py-2 font-semibold whitespace-nowrap ${row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" || row.status === "SHORT_HOURS" ? "text-amber-700" : ["HOLIDAY", "WEEK_OFF"].includes(row.status) || row.status.startsWith("COMPANY_LEAVE") ? "text-slate-500" : "text-emerald-700"}`}>{String(row.status).replace(/_/g, " ")}</td><td className="px-3 py-2 text-right font-mono text-slate-700 whitespace-nowrap">{formatPunch(row.punchIn)}</td><td className="px-3 py-2 text-right font-mono text-slate-700 whitespace-nowrap">{formatPunch(row.punchOut)}</td><td className="px-3 py-2 text-right font-mono text-slate-600">{formatMinutes(Number(row.workingMinutes || 0))} / {formatMinutes(Number(row.requiredProductiveMinutes || 0))}</td><td className="px-3 py-2 text-right font-mono font-semibold text-indigo-700">{formatMinutes(Number(row.totalAttendanceMinutes ?? (Number(row.workingMinutes || 0) + Number(row.breakMinutes || 0) + Number(row.lunchMinutes || 0))))}</td><td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(row.perDaySalary || 0))}</td><td className="px-3 py-2 text-right font-mono text-rose-600">{Number(row.lopDeduction || 0) ? `-${formatCurrency(Number(row.lopDeduction))}` : formatCurrency(0)}</td><td className="px-3 py-2 text-right font-mono text-amber-600">{Number(row.lateMinutes || 0) ? formatMinutes(Number(row.lateMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono text-violet-600">{Number(row.shortfallMinutes || 0) ? formatMinutes(Number(row.shortfallMinutes)) : "-"}</td><td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td></tr>)}</tbody></table></div>
+            </section>
+          )}
+
+          {shortHourRows.length > 0 && (
+            <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-violet-800">Short hours breakdown</h3>
+                  <p className="mt-1 text-xs text-slate-500">Days where productive hours were below the shift target, with the punch times they came from.</p>
+                </div>
+                <span className="text-xs font-semibold text-violet-700">{shortHourRows.length} day{shortHourRows.length === 1 ? "" : "s"} · {formatMinutes(shortHourTotalMinutes)} · {formatCurrency(shortHourTotalAmount)}</span>
+              </div>
+              {/* Phones: one card per day (a 7-column table is unreadable at this width) */}
+              <ul className="mt-3 max-h-80 divide-y divide-violet-100 overflow-auto rounded-xl border border-violet-100 bg-white sm:hidden">
+                {shortHourRows.map((row: any) => (
+                  <li key={`short-card-${row.date}`} className="space-y-1.5 px-3 py-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800">{formatDayLabel(row.date)}</span>
+                      <span className="font-mono font-semibold text-rose-600">-{formatCurrency(Number(row.hoursShortfallDeduction || 0))}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-500">
+                      <span>In <span className="font-mono text-slate-700">{formatPunch(row.punchIn)}</span></span>
+                      <span>Out <span className="font-mono text-slate-700">{formatPunch(row.punchOut)}</span></span>
+                      <span>Worked <span className="font-mono text-slate-700">{formatMinutes(Number(row.workingMinutes || 0))}</span></span>
+                      <span>Short by <span className="font-mono font-semibold text-violet-700">{formatMinutes(Number(row.shortfallMinutes || 0))}</span></span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 hidden max-h-64 overflow-auto rounded-xl border border-violet-100 bg-white sm:block">
+                <table className="w-full min-w-[760px] text-left text-[11px]">
+                  <thead className="sticky top-0 bg-violet-50 uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-3 py-2">Date</th>
+                      <th className="px-3 py-2 text-right">Punch in</th>
+                      <th className="px-3 py-2 text-right">Punch out</th>
+                      <th className="px-3 py-2 text-right">Worked</th>
+                      <th className="px-3 py-2 text-right">Required</th>
+                      <th className="px-3 py-2 text-right">Short by</th>
+                      <th className="px-3 py-2 text-right">Deduction</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {shortHourRows.map((row: any) => (
+                      <tr key={`short-${row.date}`}>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{formatDayLabel(row.date)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-700 whitespace-nowrap">{formatPunch(row.punchIn)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-700 whitespace-nowrap">{formatPunch(row.punchOut)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-600">{formatMinutes(Number(row.workingMinutes || 0))}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-600">{formatMinutes(Number(row.requiredProductiveMinutes || 0))}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-violet-700">{formatMinutes(Number(row.shortfallMinutes || 0))}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-rose-600">-{formatCurrency(Number(row.hoursShortfallDeduction || 0))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {shortHourRows.some((row: any) => !row.punchOut) && (
+                <p className="mt-2 text-xs text-amber-700">Some days have no punch-out recorded, so the full shift counts as short. Regularize those days in Attendance and regenerate payroll to correct this.</p>
+              )}
             </section>
           )}
 
@@ -634,6 +750,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                           <div className="min-w-0 break-words">
                             <span className="text-rose-700 font-semibold block">{item.label}</span>
                             {item.note && <span className="text-xs text-slate-400 block break-words">{item.note}</span>}
+                            {item.dates && <span className="mt-0.5 block break-words text-xs font-medium text-slate-500">{item.dates.startsWith("Permission") ? item.dates : `Dates: ${item.dates}`}</span>}
                           </div>
                           <span className="shrink-0 whitespace-nowrap text-right font-semibold text-rose-600">-{formatCurrency(item.amount)}</span>
                         </div>
