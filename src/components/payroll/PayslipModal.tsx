@@ -122,7 +122,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
   // Numbers & Rates
   const workingDays = Number(details?.attendance?.workingDays || payslip.workingDays || 26);
-  const basicSalary = Number(details?.totals?.baseSalary || payslip.basicSalary || (payslip as any).baseSalary || 0);
+  const basicSalary = Number(details?.totals?.baseSalary ?? payslip.baseSalary ?? payslip.basicSalary ?? 0);
+  const monthlyBasic = details?.totals?.configuredBaseSalary ?? payslip.configuredBaseSalary;
   const hra = Number(details?.earnings?.find((item: any) => item.label.includes("HRA"))?.amount ?? payslip.hra ?? 0);
   const transport = Number(details?.earnings?.find((item: any) => item.label === "Transport Allowance")?.amount ?? payslip.transport ?? 0);
   const special = Number(details?.earnings?.find((item: any) => item.label === "Special Allowance")?.amount ?? payslip.special ?? 0);
@@ -149,9 +150,9 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ? details.attendance.companyLeaveList
     : (Array.isArray((payslip as any).companyLeaveList) ? (payslip as any).companyLeaveList : derivedCompanyLeaveList);
 
-  const grossSalary = Number(details?.totals?.grossSalary || payslip.grossSalary || (basicSalary + hra + transport + special + otherAllowance + overtimePay));
-  const totalDeductions = Number(details?.totals?.totalDeductions || payslip.totalDeductions || (payslip as any).deductionsTotal || 0);
-  const netSalary = Number(details?.totals?.netSalary || payslip.netSalary || 0);
+  const grossSalary = Number(details?.totals?.grossSalary ?? payslip.grossSalary ?? (basicSalary + hra + transport + special + otherAllowance + overtimePay));
+  const totalDeductions = Number(details?.totals?.totalDeductions ?? payslip.deductionsTotal ?? payslip.totalDeductions ?? 0);
+  const netSalary = Number(details?.totals?.netSalary ?? payslip.netSalary ?? 0);
 
   // Deductions breakdown
   const unpaidLeaveDays = Number(details?.attendance?.unpaidLeaveDays ?? (payslip as any).unpaidLeaveDays ?? 0);
@@ -185,7 +186,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
 
   // Grouped earnings
   const earningsItems = details?.earnings || [
-    { label: "Basic Salary", amount: basicSalary },
+    { label: "Earned Basic (before deductions)", amount: basicSalary },
     ...(hra > 0 ? [{ label: "House Rent Allowance (HRA)", amount: hra }] : []),
     ...(transport > 0 ? [{ label: "Transport Allowance", amount: transport }] : []),
     ...(special > 0 ? [{ label: "Special Allowance", amount: special }] : []),
@@ -578,6 +579,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           )}
 
           {/* 4. Earnings & Deductions Breakdown Tables */}
+          <p className="text-sm font-semibold">Monthly Basic: {monthlyBasic == null ? "—" : formatCurrency(Number(monthlyBasic))}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Column 1: Earnings (Additions) */}

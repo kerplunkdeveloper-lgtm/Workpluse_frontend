@@ -427,6 +427,8 @@ export interface Payslip {
   basicSalary: number;
   /** Backend payroll records use baseSalary; basicSalary remains for older clients. */
   baseSalary?: number;
+  /** Configured monthly basic before joining-date proration. */
+  configuredBaseSalary?: number | null;
   hra: number;
   transport?: number;
   special?: number;
