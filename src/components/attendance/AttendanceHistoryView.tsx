@@ -293,6 +293,7 @@ const STATUS_FILTERS = [
   { value: "PUNCH_OUT", label: "Not punched out" },
   { value: "ON_LEAVE", label: "On leave" },
   { value: "HOLIDAY", label: "Holiday" },
+  { value: "WEEK_OFF", label: "Week off" },
   { value: "PRESENT", label: "Present" },
   { value: "LATE", label: "Late" },
   { value: "WORK_FROM_HOME", label: "WFH" },
