@@ -99,11 +99,6 @@ jobs:
           REMOTE_COMMAND="${REMOTE_COMMAND//__DEPLOY_SHA__/$DEPLOY_SHA}"
           PARAMETERS=$(jq -cn --arg command "$REMOTE_COMMAND" '{commands:[$command],executionTimeout:["2400"]}')
 
-          aws ssm describe-instance-information \
-            --filters "Key=InstanceIds,Values=$INSTANCE_ID" \
-            --query 'InstanceInformationList[0].PingStatus' \
-            --output text | grep -qx Online
-
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
