@@ -111,7 +111,10 @@ export default function PayrollView() {
               employeeId: preview.employee?.id || `preview-${index}`,
               month: selectedMonth,
               year: selectedYear,
-              basicSalary: preview.salaryBreakdown?.baseSalary || 0,
+              // The preview baseSalary is the payable amount after joining-date
+              // proration. Show the configured basic in the summary table.
+              basicSalary: preview.salaryBreakdown?.baseSalary ?? 0,
+              configuredBaseSalary: preview.salaryBreakdown?.configuredBaseSalary ?? null,
               hra: preview.salaryBreakdown?.hra || 0,
               allowances: preview.salaryBreakdown?.allowancesTotal || 0,
               grossSalary: preview.salaryBreakdown?.grossSalary || 0,
@@ -242,7 +245,7 @@ export default function PayrollView() {
     s.employee?.branch?.name || "Unassigned",
     s.month,
     s.year,
-    s.baseSalary ?? s.basicSalary ?? 0,
+    s.configuredBaseSalary ?? "—",
     s.grossSalary ?? 0,
     s.lateDeduction ?? 0,
     s.pauseDeduction ?? s.breakDeduction ?? 0,
@@ -426,7 +429,12 @@ export default function PayrollView() {
       toast.error("Enter valid overtime hours of 0 or more.");
       return;
     }
-    const entered = window.prompt("Final overtime amount", current.toFixed(2));
+    // When the hours change, suggest the amount at the same effective rate
+    // (hourly rate x OT multiplier) instead of leaving the old amount in place.
+    const suggested = currentHours > 0 && overtimeHours !== currentHours
+      ? Math.round((current / currentHours) * overtimeHours * 100) / 100
+      : current;
+    const entered = window.prompt("Final overtime amount", suggested.toFixed(2));
     if (entered === null) return;
     const overtimePay = Number(entered);
     if (!Number.isFinite(overtimePay) || overtimePay < 0) {
@@ -831,7 +839,7 @@ export default function PayrollView() {
                 <th className="py-3.5 px-4">LOP deduction</th>
                 <th className="py-3.5 px-4">Short-hours deduction</th>
                 <th className="py-3.5 px-4">Advance / loan recovery</th>
-                <th className="py-3.5 px-4">Basic</th>
+                <th className="py-3.5 px-4">Monthly Basic</th>
                 <th className="py-3.5 px-4">Gross</th>
                 <th className="py-3.5 px-4">Deductions</th>
                 <th className="py-3.5 px-4">Net Take-Home</th>
@@ -872,7 +880,7 @@ export default function PayrollView() {
                     </td>
                     <td className="py-3.5 px-4 font-mono text-indigo-700">
                       <div className="flex items-center gap-2">
-                        <span>{Number(slip.overtimeHours ?? 0).toFixed(1)} hrs / {formatCurrency(Number(slip.overtimePay ?? 0))}</span>
+                        <span>{Number(slip.overtimeHours ?? 0).toFixed(2)} hrs / {formatCurrency(Number(slip.overtimePay ?? 0))}</span>
                         {canFinalizePayroll && !['APPROVED', 'DISBURSED', 'PAID'].includes(String(slip.status)) && (
                           <span className="group relative inline-flex shrink-0">
                             <button
@@ -914,7 +922,7 @@ export default function PayrollView() {
                       {formatCurrency(Number(slip.loanRecovery ?? 0))}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-slate-700">
-                      {formatCurrency(Number(slip.baseSalary ?? slip.basicSalary ?? 0))}
+                      {slip.configuredBaseSalary == null ? "—" : formatCurrency(Number(slip.configuredBaseSalary))}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-slate-700">
                       {formatCurrency(slip.grossSalary)}
