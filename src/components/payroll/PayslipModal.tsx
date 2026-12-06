@@ -210,6 +210,28 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ...(reimbursements > 0 ? [{ label: "Approved Expense Reimbursements", amount: reimbursements }] : []),
   ];
 
+  // Compact date list for a deduction, grouped by month: "Nov 3, 22, 25 · Dec 2".
+  // `mark` can append a short suffix per day (for example ½ for a half day).
+  const datesLabel = (rows: any[], mark?: (row: any) => string) => {
+    const byMonth = new Map<string, string[]>();
+    rows.forEach((row) => {
+      const key = String(row.date).slice(0, 10);
+      const parsed = new Date(`${key}T00:00:00Z`);
+      if (Number.isNaN(parsed.getTime())) return;
+      const month = parsed.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+      const list = byMonth.get(month) || [];
+      list.push(`${parsed.getUTCDate()}${mark ? mark(row) : ""}`);
+      byMonth.set(month, list);
+    });
+    return [...byMonth.entries()].map(([month, days]) => `${month} ${days.join(", ")}`).join(" · ");
+  };
+  const lopRows = dailyPayroll.filter((row: any) => Number(row.lopDeduction || 0) > 0);
+  const shortRows = dailyPayroll.filter((row: any) => Number(row.hoursShortfallDeduction || 0) > 0);
+  const lateRows = dailyPayroll.filter((row: any) => Number(row.lateDeduction || 0) > 0);
+  const permissionRows = dailyPayroll.filter((row: any) => Number(row.approvedPermissionMinutes || 0) > 0);
+  const breakRows = dailyPayroll.filter((row: any) => Number(row.breakDeduction || 0) > 0);
+  const lunchRows = dailyPayroll.filter((row: any) => Number(row.lunchDeduction || 0) > 0);
+
   // Grouped deductions
   const attendanceDeductionItems = [
     ...(lopDeduction > 0
@@ -217,6 +239,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: `Loss of Pay (Unpaid Leave - ${unpaidLeaveDays} days)`,
           amount: lopDeduction,
           note: `${unpaidLeaveDays} day(s) @ ${formatCurrency(dailyRate)}/day`,
+          dates: datesLabel(lopRows, (row) => (Number(row.lopDays) > 0 && Number(row.lopDays) < 1 ? " (½)" : "")),
         }]
       : []),
     ...(hoursShortfallDeduction > 0
@@ -224,6 +247,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Short Hours Deduction",
           amount: hoursShortfallDeduction,
           note: `${shortHoursDays} day(s) · ${formatMinutes(shortfallMinutes)} below required productive hours`,
+          dates: datesLabel(shortRows),
         }]
       : []),
     ...(lateDeduction > 0
@@ -231,6 +255,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Late Arrival Deduction",
           amount: lateDeduction,
           note: "Late arrivals exceeding policy threshold",
+          dates: datesLabel(lateRows),
         }]
       : []),
     ...(permissionDeduction > 0
@@ -238,6 +263,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Permission / Excess Hours Deduction",
           amount: permissionDeduction,
           note: `Excess hours @ ${formatCurrency(hourlyRate)}/hr`,
+          // The excess is calculated for the whole month, so these are the days permission was taken.
+          dates: permissionRows.length ? `Permission taken: ${datesLabel(permissionRows)}` : "",
         }]
       : []),
     ...(breakDeduction > 0
@@ -245,6 +272,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Extra Break Deduction",
           amount: breakDeduction,
           note: `Break time beyond allowance · ${pauseMethodLabel(breakMethod)}`,
+          dates: datesLabel(breakRows),
         }]
       : []),
     ...(lunchDeduction > 0
@@ -252,6 +280,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           label: "Extra Lunch Deduction",
           amount: lunchDeduction,
           note: `Lunch time beyond allowance · ${pauseMethodLabel(lunchMethod)}`,
+          dates: datesLabel(lunchRows),
         }]
       : []),
   ];
@@ -692,6 +721,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                           <div className="min-w-0 break-words">
                             <span className="text-rose-700 font-semibold block">{item.label}</span>
                             {item.note && <span className="text-xs text-slate-400 block break-words">{item.note}</span>}
+                            {item.dates && <span className="mt-0.5 block break-words text-xs font-medium text-slate-500">{item.dates.startsWith("Permission") ? item.dates : `Dates: ${item.dates}`}</span>}
                           </div>
                           <span className="shrink-0 whitespace-nowrap text-right font-semibold text-rose-600">-{formatCurrency(item.amount)}</span>
                         </div>
