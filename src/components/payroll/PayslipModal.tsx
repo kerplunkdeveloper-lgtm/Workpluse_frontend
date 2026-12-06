@@ -596,6 +596,18 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             </section>
           )}
 
+          {loadingDetails && dailyPayroll.length === 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 print:hidden" role="status" aria-label="Loading daily salary calculation">
+              <span className="skeleton-shimmer block h-3.5 w-48 rounded-md" />
+              <span className="skeleton-shimmer mt-2 block h-3 w-72 max-w-full rounded-md" />
+              <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <span key={index} className="skeleton-shimmer block h-4 w-full rounded-md" />
+                ))}
+              </div>
+            </section>
+          )}
+
           {dailyPayroll.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daily salary calculation</h3><p className="mt-1 text-xs text-slate-500">Per-day salary, late arrival and short-hours impact for this employee.</p></div><span className="text-xs font-semibold text-slate-500">{dailyPayroll.length} days</span></div>

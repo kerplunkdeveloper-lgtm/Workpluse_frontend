@@ -852,11 +852,21 @@ export default function PayrollView() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={15} className="text-center py-10 text-slate-500">
-                    Loading payroll records...
-                  </td>
-                </tr>
+                // Row-shaped placeholders keep the table height steady while records load.
+                Array.from({ length: 6 }).map((_, row) => (
+                  <tr key={`payroll-skeleton-${row}`} aria-hidden="true">
+                    <td className="sticky left-0 z-[1] bg-white py-3.5 px-4">
+                      <span className="skeleton-shimmer block h-4 w-32 rounded-md" />
+                      <span className="skeleton-shimmer mt-1.5 block h-3 w-16 rounded-md" />
+                    </td>
+                    {Array.from({ length: 13 }).map((__, col) => (
+                      <td key={col} className="py-3.5 px-4">
+                        <span className={`skeleton-shimmer block h-4 rounded-md ${col % 3 === 0 ? "w-20" : col % 3 === 1 ? "w-14" : "w-16"}`} />
+                      </td>
+                    ))}
+                    <td className="py-3.5 px-4 text-right"><span className="skeleton-shimmer ml-auto block h-8 w-20 rounded-lg" /></td>
+                  </tr>
+                ))
               ) : displayPayslips.length === 0 ? (
                 <tr>
                   <td colSpan={15} className="text-center py-12 text-slate-500">
