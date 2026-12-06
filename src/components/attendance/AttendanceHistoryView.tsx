@@ -683,7 +683,7 @@ useEffect(() => {
         now={clockNow}
       />
 
-      {!loading && total > 0 && (
+      {total > 0 && (
         <Pagination
           page={page}
           totalPages={totalPages}
@@ -870,10 +870,16 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
   }
 
   const skeletonRows = Array.from({ length: 6 });
-  const th = "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+  // Skeletons are for the very first load only. On a filter change or the
+  // periodic refresh we keep the previous rows on screen (dimmed) so the page
+  // height never collapses — a collapse makes the browser clamp the scroll
+  // position and the view jumps back to the top.
+  const showSkeleton = loading && rows.length === 0;
+  const refreshing = loading && rows.length > 0;
+  const th ="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500";
 
   return (
-    <div className={shell}>
+    <div className={`${shell} transition-opacity ${refreshing ? "opacity-60" : ""}`} aria-busy={loading}>
       {/* Wide screens: table */}
       <div className="hidden max-w-full overflow-x-auto overscroll-x-contain lg:block" aria-label="Scrollable attendance table">
         <table className={`w-max min-w-full table-auto text-sm ${isTeamView ? "min-w-[1900px]" : "min-w-[980px]"}`}>
@@ -907,7 +913,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {loading
+            {showSkeleton
               ? skeletonRows.map((_, i) => (
                   <tr key={i}>
                     <td colSpan={isTeamView ? 12 : 9} className="px-5 py-3.5"><span className="skeleton-shimmer block h-5 rounded-md" /></td>
@@ -989,7 +995,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
 
       {/* Phones: cards */}
       <ul className="divide-y divide-slate-100 lg:hidden">
-        {loading
+        {showSkeleton
           ? skeletonRows.slice(0, 4).map((_, i) => <li key={i} className="p-4"><span className="skeleton-shimmer block h-16 rounded-lg" /></li>)
           : rows.map((row) => {
               const day = dayLabel(row);
