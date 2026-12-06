@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { compOffApi, overtimeApi } from "@/lib/api";
-import { formatDate, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
+import { formatDate, formatDurationMinutes, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
 import { Layers, Clock, Plus, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
@@ -28,10 +28,7 @@ export default function OvertimeAndCompOffView() {
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const overtimeMinutes = (request: any) => Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
-  const overtimeLabel = (minutes: number) => {
-    const total = Math.max(0, Math.round(minutes));
-    return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
-  };
+  const overtimeLabel = (minutes: number) => formatDurationMinutes(minutes);
   const compOffUnavailable = loading || balance <= 0;
   const compOffTooltip = loading
     ? "Checking your comp-off balance..."
