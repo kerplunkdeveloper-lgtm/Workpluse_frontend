@@ -198,6 +198,12 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const shortHourRows = dailyPayroll.filter((row: any) => Number(row.shortfallMinutes || 0) > 0);
   const shortHourTotalMinutes = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.shortfallMinutes || 0), 0);
   const shortHourTotalAmount = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.hoursShortfallDeduction || 0), 0);
+  // Punched in but never punched out: worked time is unknown, so payroll counts the
+  // day as fully short (and late, if applicable). These are almost always forgotten
+  // punch-outs that HR can regularize.
+  const missingPunchRows = dailyPayroll.filter((row: any) => row.punchIn && !row.punchOut);
+  const missingPunchImpact = (row: any) => Number(row.hoursShortfallDeduction || 0) + Number(row.lateDeduction || 0) + Number(row.lopDeduction || 0);
+  const missingPunchTotal = missingPunchRows.reduce((sum: number, row: any) => sum + missingPunchImpact(row), 0);
 
   // Grouped earnings
   const earningsItems = details?.earnings || [
@@ -615,6 +621,33 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             </section>
           )}
 
+          {missingPunchRows.length > 0 && (
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">Missing punch-out</h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    These days have a punch-in but no punch-out, so no working hours were recorded and the full shift was counted as short. If the employee did work these days, regularize them in Attendance and regenerate payroll.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-amber-800">{missingPunchRows.length} day{missingPunchRows.length === 1 ? "" : "s"} · {formatCurrency(missingPunchTotal)} deducted</span>
+              </div>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {missingPunchRows.map((row: any) => (
+                  <li key={`missing-punch-${row.date}`} className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-white px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="block font-semibold text-slate-800">{formatDayLabel(row.date)}</span>
+                      <span className="block text-slate-500">
+                        In <span className="font-mono text-slate-700">{formatPunch(row.punchIn)}</span> · Out <span className="rounded bg-amber-100 px-1 font-semibold text-amber-800">missing</span>
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-rose-600">{missingPunchImpact(row) > 0 ? `-${formatCurrency(missingPunchImpact(row))}` : formatCurrency(0)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {shortHourRows.length > 0 && (
             <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -669,9 +702,6 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                   </tbody>
                 </table>
               </div>
-              {shortHourRows.some((row: any) => !row.punchOut) && (
-                <p className="mt-2 text-xs text-amber-700">Some days have no punch-out recorded, so the full shift counts as short. Regularize those days in Attendance and regenerate payroll to correct this.</p>
-              )}
             </section>
           )}
 
