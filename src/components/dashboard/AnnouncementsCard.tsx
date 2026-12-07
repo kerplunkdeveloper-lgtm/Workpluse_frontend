@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Loader2, Megaphone, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { announcementsApi } from "@/lib/api";
+import { announcementsApi, employeesApi } from "@/lib/api";
 import { todayLocalKey, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
+import CelebrationCardPreview from "@/components/celebrations/CelebrationCardPreview";
+import { buildMoments, type CelebrationPerson, type Moment, type MomentKind } from "@/lib/celebrations";
+import { emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
 
 interface Announcement {
   id: string;
@@ -28,6 +31,14 @@ const errorOf = (err: any, fallback: string) => err?.response?.data?.message || 
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
+/** Which person and occasion a generated "Birthday today: Name" notice is about. */
+const celebrationOf = (title: string): { kind: MomentKind; name: string } | null =>
+  title.startsWith("Birthday today:")
+    ? { kind: "Birthday", name: title.slice("Birthday today:".length).trim() }
+    : title.startsWith("Work anniversary today:")
+      ? { kind: "Work anniversary", name: title.slice("Work anniversary today:".length).trim() }
+      : null;
+
 const celebrationImage = (title: string) =>
   title.startsWith("Birthday today:")
     ? { src: "/celebrations/birthday.svg", alt: "Birthday celebration" }
@@ -45,6 +56,39 @@ export default function AnnouncementsCard() {
   const [failed, setFailed] = useState(false);
   const [composing, setComposing] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [people, setPeople] = useState<CelebrationPerson[]>([]);
+  const [templates, setTemplates] = useState(emptySaved);
+  const orgId = String(user?.organization?.id || user?.organizationId || "org");
+  const companyName = user?.organization?.name || "Your company";
+  const logoUrl = user?.organization?.logoUrl || null;
+  const hasCelebration = items.some((item) => celebrationOf(item.title));
+
+  // Saved templates live in this browser (same key the Celebrations page writes).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTemplates(readSavedTemplates(orgId));
+  }, [orgId]);
+
+  // Photos, roles and departments come from the celebrations feed, only fetched when a celebration is on the board.
+  useEffect(() => {
+    if (!hasCelebration) return;
+    let cancelled = false;
+    employeesApi
+      .celebrations()
+      .then((response) => {
+        if (!cancelled) setPeople(Array.isArray(response?.data) ? response.data : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hasCelebration]);
+
+  const todaysMoments = useMemo(() => buildMoments(people).filter((moment) => moment.daysAway === 0), [people]);
+  const momentFor = (title: string): Moment | undefined => {
+    const target = celebrationOf(title);
+    return target ? todaysMoments.find((moment) => moment.kind === target.kind && moment.name === target.name) : undefined;
+  };
 
   const load = useCallback(async () => {
     try {
@@ -123,12 +167,19 @@ export default function AnnouncementsCard() {
           {visible.map((item) => {
             const mayChange = isAdmin || item.createdByUserId === user?.id;
             const artwork = celebrationImage(item.title);
+            const moment = momentFor(item.title);
             return (
               <li key={item.id} className={`overflow-hidden rounded-2xl ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
                 {artwork && (
-                  <div className="relative aspect-[2.35/1] w-full overflow-hidden bg-indigo-950">
-                    <Image src={artwork.src} alt={artwork.alt} fill sizes="(max-width: 640px) 100vw, 760px" className="object-cover" />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+                  <div className={`relative w-full overflow-hidden bg-indigo-950 ${moment ? "" : "aspect-[2.35/1]"}`}>
+                    {moment ? (
+                      <CelebrationCardPreview moment={moment} template={templates[moment.kind]} companyName={companyName} logoUrl={logoUrl} />
+                    ) : (
+                      <>
+                        <Image src={artwork.src} alt={artwork.alt} fill sizes="(max-width: 640px) 100vw, 760px" className="object-cover" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+                      </>
+                    )}
                     {canPost && mayChange && (
                       <div className="absolute right-3 top-3 flex items-center gap-1">
                         <button type="button" onClick={() => void togglePin(item)} aria-label={item.pinned ? "Unpin" : "Pin to top"} title={item.pinned ? "Unpin" : "Pin to top"} className="rounded-lg bg-white/85 p-1.5 text-slate-500 backdrop-blur transition hover:bg-white hover:text-indigo-600">
