@@ -28,10 +28,12 @@ export default function CelebrationCardPreview({
   const photoUrl = photoFailed ? null : moment.person.photoUrl;
 
   return (
-    <div className="overflow-hidden" style={{ containerType: "inline-size" }}>
+    <div className="overflow-hidden">
       <div
         className="relative mx-auto w-full max-w-[760px]"
         style={{
+          // The card itself is the size container, so every cqw unit scales with the card, not the page width.
+          containerType: "inline-size",
           aspectRatio: portrait ? "630 / 1200" : "1200 / 630",
           backgroundColor: royal ? "#071bc4" : undefined,
           backgroundImage: royal ? undefined : `url(${background})`,

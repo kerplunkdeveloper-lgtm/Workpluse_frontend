@@ -300,8 +300,8 @@ export default function CelebrationsView() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-900/10" style={{ containerType: "inline-size" }}>
-                <div className="relative mx-auto w-full max-w-[760px]" style={{ aspectRatio: template.orientation === "portrait" ? "630 / 1200" : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
+              <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-900/10">
+                <div className="relative mx-auto w-full max-w-[760px]" style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? "630 / 1200" : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{

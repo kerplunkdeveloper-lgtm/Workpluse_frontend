@@ -195,7 +195,9 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     const date = new Date(`${String(key).slice(0, 10)}T00:00:00Z`);
     return Number.isNaN(date.getTime()) ? key : date.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", timeZone: "UTC" });
   };
-  const shortHourRows = dailyPayroll.filter((row: any) => Number(row.shortfallMinutes || 0) > 0);
+  // A missing punch-out day is shown (and charged) once, in its own section above, so it
+  // never repeats here as a "short hours" row even on a payslip generated before that rule.
+  const shortHourRows = dailyPayroll.filter((row: any) => Number(row.shortfallMinutes || 0) > 0 && !(row.punchIn && !row.punchOut));
   const shortHourTotalMinutes = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.shortfallMinutes || 0), 0);
   const shortHourTotalAmount = shortHourRows.reduce((sum: number, row: any) => sum + Number(row.hoursShortfallDeduction || 0), 0);
   // Punched in but never punched out: worked time is unknown, so payroll counts the
