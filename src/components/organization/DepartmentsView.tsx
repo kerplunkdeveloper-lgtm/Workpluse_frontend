@@ -484,7 +484,7 @@ export default function DepartmentsView() {
       >
         {peopleLoading ? (
           <div className="grid gap-3 sm:grid-cols-2" aria-busy="true">
-            {[0, 1, 2, 3].map((item) => <div key={item} className="h-20 animate-pulse rounded-2xl bg-slate-100" />)}
+            {[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-20 rounded-2xl" />)}
           </div>
         ) : departmentPeople.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-5 py-10 text-center">

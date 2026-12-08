@@ -86,7 +86,7 @@ export default function PendingDocumentVerificationCard() {
       </div>
 
       {loading ? (
-        <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading review queue...</div>
+        <div className="mt-5 space-y-2" aria-busy="true" aria-label="Loading document review queue">{[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-14 rounded-xl" />)}</div>
       ) : documents.length === 0 ? (
         <div className="mt-5 rounded-2xl bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">No employee documents are waiting for review.</div>
       ) : (

@@ -220,7 +220,7 @@ export default function BulkSalaryPanel() {
       </div>
 
       {loading ? (
-        <p className="p-6 text-xs text-slate-500">Loading employees…</p>
+        <div className="space-y-2 p-4" aria-busy="true" aria-label="Loading employees">{[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="skeleton-shimmer h-12 rounded-lg" />)}</div>
       ) : (
         <div className="max-h-[560px] overflow-auto">
           <table className="w-full text-left text-[13px] text-slate-700">

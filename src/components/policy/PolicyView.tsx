@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { policyApi } from "@/lib/api";
-import { unwrapItem } from "@/lib/utils";
-import { SlidersHorizontal, Loader2, CheckCircle2, Globe, Building2, Check, Pencil, Trash2, CalendarDays, MapPin, Smartphone, WalletCards, Save } from "lucide-react";
+import { policyApi, shiftsApi } from "@/lib/api";
+import { formatTime, unwrapItem, unwrapList } from "@/lib/utils";
+import { SlidersHorizontal, Loader2, CheckCircle2, Globe, Building2, Check, Pencil, Trash2, CalendarDays, MapPin, Smartphone, WalletCards, Save, Clock } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/ui/PageHeader";
 import WeeklyOffCard from "./WeeklyOffCard";
@@ -49,6 +49,11 @@ const DEFAULTS = {
   breakFixedPerMinute: 0,
   lunchFixedPerMinute: 0,
   maxPauseDeductionPerDay: 0,
+  pauseOverdueAlertEnabled: true,
+  pauseOverdueRepeatMinutes: 5,
+  pauseOverdueMaxReminders: 3,
+  pauseOverdueEscalateMinutes: 15,
+  pauseAutoEndMinutes: 0,
   allowWfh: true,
   requireOtApproval: false,
   geofenceStrict: false,
@@ -69,6 +74,7 @@ const PANEL = "rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_2p
 
 type LateRule = { id: string; lateDays: number; lopDays: number; graceMinutes: number; isActive: boolean; remarks?: string | null };
 type PolicyRecord = Partial<typeof DEFAULTS> & { isDefault?: boolean; weeklyOffDays?: string | number };
+type OvertimeShift = { id: string; name: string; startTime: string; endTime: string; overtimeStartTime?: string | null; flexiblePunching?: boolean };
 
 const errorMessage = (error: unknown, fallback: string) => {
   if (error && typeof error === "object") {
@@ -92,6 +98,9 @@ export default function PolicyView() {
   const [editingLateRuleId, setEditingLateRuleId] = useState<string | null>(null);
   const [lateRulesLoading, setLateRulesLoading] = useState(true);
   const [lateRuleSaving, setLateRuleSaving] = useState(false);
+  const [overtimeShifts, setOvertimeShifts] = useState<OvertimeShift[]>([]);
+  const [overtimeShiftsLoading, setOvertimeShiftsLoading] = useState(true);
+  const [savingOvertimeShiftId, setSavingOvertimeShiftId] = useState<string | null>(null);
 
   const loadLateRules = async () => {
     try {
@@ -107,6 +116,41 @@ export default function PolicyView() {
   // This effect intentionally loads the company rules when the policy screen opens.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadLateRules(); }, []);
+
+  const loadOvertimeShifts = async () => {
+    setOvertimeShiftsLoading(true);
+    try {
+      const res = await shiftsApi.list({ fresh: true });
+      setOvertimeShifts(unwrapList<OvertimeShift>(res));
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Failed to load shift OT settings"));
+    } finally {
+      setOvertimeShiftsLoading(false);
+    }
+  };
+
+  // Shifts are listed here so OT timing is configured with the other company policies.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void loadOvertimeShifts(); }, []);
+
+  const updateOvertimeShiftTime = (id: string, overtimeStartTime: string) => {
+    setOvertimeShifts((current) => current.map((shift) => shift.id === id ? { ...shift, overtimeStartTime } : shift));
+  };
+
+  const saveOvertimeShift = async (shift: OvertimeShift) => {
+    if (!shift.overtimeStartTime || savingOvertimeShiftId) return;
+    setSavingOvertimeShiftId(shift.id);
+    try {
+      const res = await shiftsApi.update(shift.id, { overtimeStartTime: shift.overtimeStartTime });
+      if (res?.success === false) throw new Error(res?.message || "Could not save OT start time");
+      toast.success(`OT start saved for ${shift.name}`);
+      await loadOvertimeShifts();
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not save OT start time"));
+    } finally {
+      setSavingOvertimeShiftId(null);
+    }
+  };
 
   const resetLateRuleForm = () => {
     setLateRuleForm({ lateDays: "", lopDays: "1", graceMinutes: "15", isActive: true, remarks: "" });
@@ -201,6 +245,11 @@ export default function PolicyView() {
             breakFixedPerMinute: Number(policy.breakFixedPerMinute ?? DEFAULTS.breakFixedPerMinute),
             lunchFixedPerMinute: Number(policy.lunchFixedPerMinute ?? DEFAULTS.lunchFixedPerMinute),
             maxPauseDeductionPerDay: Number(policy.maxPauseDeductionPerDay ?? DEFAULTS.maxPauseDeductionPerDay),
+            pauseOverdueAlertEnabled: Boolean(policy.pauseOverdueAlertEnabled ?? DEFAULTS.pauseOverdueAlertEnabled),
+            pauseOverdueRepeatMinutes: Number(policy.pauseOverdueRepeatMinutes ?? DEFAULTS.pauseOverdueRepeatMinutes),
+            pauseOverdueMaxReminders: Number(policy.pauseOverdueMaxReminders ?? DEFAULTS.pauseOverdueMaxReminders),
+            pauseOverdueEscalateMinutes: Number(policy.pauseOverdueEscalateMinutes ?? DEFAULTS.pauseOverdueEscalateMinutes),
+            pauseAutoEndMinutes: Number(policy.pauseAutoEndMinutes ?? DEFAULTS.pauseAutoEndMinutes),
             allowWfh: Boolean(policy.allowWfh),
             requireOtApproval: Boolean(policy.requireOtApproval),
             geofenceStrict: Boolean(policy.geofenceStrict),
@@ -279,15 +328,18 @@ export default function PolicyView() {
 
   if (loading) {
     return (
-      <div className="py-20 flex flex-col items-center text-slate-500">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-2" />
-        Loading policy…
+      <div className="mx-auto w-full max-w-[1240px] space-y-5" aria-busy="true" aria-label="Loading attendance policy">
+        <div className="skeleton-shimmer h-16 rounded-2xl" />
+        <div className="grid gap-4 md:grid-cols-2"><div className="skeleton-shimmer h-64 rounded-3xl" /><div className="skeleton-shimmer h-64 rounded-3xl" /></div>
+        <div className="skeleton-shimmer h-48 rounded-3xl" />
+        <div className="skeleton-shimmer h-64 rounded-3xl" />
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSave} className="mx-auto w-full max-w-[1240px] space-y-5">
+    <div className="mx-auto w-full max-w-[1240px] space-y-5">
+    <form onSubmit={handleSave} className="space-y-5">
       <div>
         <PageHeader
           icon={SlidersHorizontal}
@@ -308,7 +360,7 @@ export default function PolicyView() {
 
       <PolicyOverview form={form} weeklyOff={weeklyOff} />
       <nav className={`${PANEL} flex gap-2 overflow-x-auto p-2`} aria-label="Policy sections">
-        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
+        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
       </nav>
 
       <section id="late-coming-policy" className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(260px,0.34fr)_minmax(0,1fr)] items-start">
@@ -335,7 +387,7 @@ export default function PolicyView() {
         </div>
         <div className={`${PANEL} overflow-x-auto`}>
           <h2 className="text-lg font-semibold text-slate-950">Late-coming LOP Rules</h2>
-          {lateRulesLoading ? <div className="py-12 text-center text-sm text-slate-400">Loading rules...</div> : lateRules.length === 0 ? <div className="py-12 text-center text-sm text-slate-400">No rules yet. Add the first late-coming rule.</div> : <table className="mt-6 w-full min-w-[720px] text-left"><thead><tr className="text-xs font-semibold text-slate-400"><th className="pb-3">S.No</th><th className="pb-3">Late Days</th><th className="pb-3">LOP Days</th><th className="pb-3">Grace Time</th><th className="pb-3">Status</th><th className="pb-3">Remarks</th><th className="pb-3 text-right">Action</th></tr></thead><tbody>{lateRules.map((rule, index) => <tr key={rule.id} className="border-t border-dashed border-slate-200 text-sm text-slate-800"><td className="py-4">{index + 1}</td><td className="py-4 font-semibold">{rule.lateDays} late days</td><td className="py-4">{rule.lopDays} LOP day(s)</td><td className="py-4 text-cyan-600">◷ {rule.graceMinutes} mins</td><td className="py-4"><span className={`rounded-lg px-3 py-2 text-xs font-semibold ${rule.isActive ? "bg-sky-50 text-sky-600" : "bg-slate-100 text-slate-500"}`}>{rule.isActive ? "Active" : "Inactive"}</span></td><td className="py-4 max-w-[180px] truncate text-slate-500">{rule.remarks || "-"}</td><td className="py-4"><div className="flex justify-end gap-2"><button type="button" title="Edit rule" onClick={() => editLateRule(rule)} className="rounded-lg bg-cyan-50 p-2 text-cyan-600 hover:bg-cyan-100"><Pencil className="h-4 w-4" /></button><button type="button" title="Delete rule" onClick={() => void deleteLateRule(rule.id)} className="rounded-lg bg-rose-50 p-2 text-rose-500 hover:bg-rose-100"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table>}
+          {lateRulesLoading ? <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading late-coming rules">{Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton-shimmer h-12 rounded-xl" />)}</div> : lateRules.length === 0 ? <div className="py-12 text-center text-sm text-slate-400">No rules yet. Add the first late-coming rule.</div> : <table className="mt-6 w-full min-w-[720px] text-left"><thead><tr className="text-xs font-semibold text-slate-400"><th className="pb-3">S.No</th><th className="pb-3">Late Days</th><th className="pb-3">LOP Days</th><th className="pb-3">Grace Time</th><th className="pb-3">Status</th><th className="pb-3">Remarks</th><th className="pb-3 text-right">Action</th></tr></thead><tbody>{lateRules.map((rule, index) => <tr key={rule.id} className="border-t border-dashed border-slate-200 text-sm text-slate-800"><td className="py-4">{index + 1}</td><td className="py-4 font-semibold">{rule.lateDays} late days</td><td className="py-4">{rule.lopDays} LOP day(s)</td><td className="py-4 text-cyan-600">◷ {rule.graceMinutes} mins</td><td className="py-4"><span className={`rounded-lg px-3 py-2 text-xs font-semibold ${rule.isActive ? "bg-sky-50 text-sky-600" : "bg-slate-100 text-slate-500"}`}>{rule.isActive ? "Active" : "Inactive"}</span></td><td className="py-4 max-w-[180px] truncate text-slate-500">{rule.remarks || "-"}</td><td className="py-4"><div className="flex justify-end gap-2"><button type="button" title="Edit rule" onClick={() => editLateRule(rule)} className="rounded-lg bg-cyan-50 p-2 text-cyan-600 hover:bg-cyan-100"><Pencil className="h-4 w-4" /></button><button type="button" title="Delete rule" onClick={() => void deleteLateRule(rule.id)} className="rounded-lg bg-rose-50 p-2 text-rose-500 hover:bg-rose-100"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table>}
         </div>
       </section>
 
@@ -579,6 +631,7 @@ export default function PolicyView() {
           />
           Require manager approval before overtime is paid
         </label>
+        <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Planned OT requests always require approval before the employee can start the OT punch session.</p>
       </div>
 
       <section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_14px_32px_-24px_rgba(15,23,42,0.22)]" aria-labelledby="pause-deduction-heading">
@@ -608,6 +661,21 @@ export default function PolicyView() {
         <div className="mt-4 rounded-2xl border border-amber-200 bg-white/80 p-4 text-xs leading-5 text-amber-950"><strong>Payroll rule:</strong> no deduction is created while an attendance session is still open. The final amount appears in payroll preview, payslip deductions and the employee&apos;s daily audit.</div>
       </section>
 
+      <section className="rounded-2xl border border-rose-200 bg-white p-6 shadow-sm" aria-labelledby="pause-alert-heading">
+        <h2 id="pause-alert-heading" className="text-lg font-semibold text-slate-950">Break &amp; lunch overdue alerts</h2>
+        <p className="mt-1 text-xs leading-5 text-slate-600">For employees who forget to end a break or lunch. Uses each shift&apos;s allowance.</p>
+        <label className="mt-4 flex items-center gap-2 text-sm text-slate-800">
+          <input type="checkbox" checked={form.pauseOverdueAlertEnabled} onChange={(e) => setForm((p) => ({ ...p, pauseOverdueAlertEnabled: e.target.checked }))} />
+          Ring and notify when break or lunch time is over
+        </label>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Remind every (minutes)</span><input type="number" min={1} max={120} value={form.pauseOverdueRepeatMinutes} onChange={(e) => setNum("pauseOverdueRepeatMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">Time between repeat reminders.</span></label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Maximum repeat reminders</span><input type="number" min={0} max={12} value={form.pauseOverdueMaxReminders} onChange={(e) => setNum("pauseOverdueMaxReminders", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">Sent after the first &quot;time is over&quot; alert.</span></label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Alert HR after (minutes over)</span><input type="number" min={0} max={480} value={form.pauseOverdueEscalateMinutes} onChange={(e) => setNum("pauseOverdueEscalateMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">0 means HR is not alerted.</span></label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Auto end after (minutes over)</span><input type="number" min={0} max={480} value={form.pauseAutoEndMinutes} onChange={(e) => setNum("pauseAutoEndMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">0 means off. When on, the system ends the pause and work time starts counting again, even if the person has not returned.</span></label>
+        </div>
+      </section>
+
       {false && <section className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_14px_32px_-24px_rgba(15,23,42,0.22)]" aria-labelledby="shoot-policy-heading">
         <div className="flex items-start gap-3">
           <div className="rounded-2xl bg-violet-600 p-2.5 text-white"><CheckCircle2 className="h-5 w-5" /></div>
@@ -626,6 +694,38 @@ export default function PolicyView() {
       </section>}
 
     </form>
+    <section id="overtime-policy" className={`${PANEL} mx-auto w-full max-w-[1240px]`}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="rounded-2xl bg-violet-600 p-2.5 text-white shadow-sm"><Clock className="h-5 w-5" /></div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-950">Overtime eligibility by shift</h2>
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Set when overtime becomes eligible for each existing shift. The buffer after shift end is excluded. An employee must finish the regular shift, submit a request, receive approval, and complete a separate OT punch session before OT is included in payroll.</p>
+          </div>
+        </div>
+        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">Times shown in IST</span>
+      </div>
+      {overtimeShiftsLoading ? <div className="mt-5 space-y-3" aria-busy="true" aria-label="Loading overtime shifts">{Array.from({ length: 3 }, (_, index) => <div key={index} className="skeleton-shimmer h-20 rounded-2xl" />)}</div> : overtimeShifts.length === 0 ? <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No shifts configured yet. Add a shift first, then set its OT eligibility time here.</div> : <div className="mt-5 space-y-3">{overtimeShifts.map((shift) => <div key={shift.id} className="grid grid-cols-1 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_240px_auto]">
+        <div>
+          <p className="font-semibold text-slate-900">{shift.name}</p>
+          <p className="mt-1 text-xs text-slate-500">{shift.flexiblePunching ? "Flexible shift · no fixed-clock OT start" : `Regular shift · ${formatTime(shift.startTime)}–${formatTime(shift.endTime)}`}</p>
+        </div>
+        <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+          <span>OT eligible from</span>
+          <input lang="en-US" aria-label={`OT eligible from for ${shift.name}`} type="time" value={shift.overtimeStartTime || ""} disabled={Boolean(shift.flexiblePunching)} onChange={(e) => updateOvertimeShiftTime(shift.id, e.target.value)} className="h-[54px] w-full rounded-[16px] border border-[#d9deed] bg-[#f6f7fc] px-4 text-base font-medium text-[#111b35] shadow-none transition focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:bg-slate-100 disabled:text-slate-400" />
+          <span className="block text-[11px] font-normal leading-4 text-slate-500">{shift.flexiblePunching ? "Fixed OT start is unavailable for flexible shifts." : "Employees can request OT from this time. Approval is still required."}</span>
+        </label>
+        <button type="button" disabled={Boolean(shift.flexiblePunching) || !shift.overtimeStartTime || savingOvertimeShiftId !== null} onClick={() => void saveOvertimeShift(shift)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+          {savingOvertimeShiftId === shift.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {savingOvertimeShiftId === shift.id ? "Saving…" : "Save shift rule"}
+        </button>
+      </div>)}</div>}
+      <div className="mt-4 grid gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-xs leading-5 text-violet-950 sm:grid-cols-[auto_1fr]">
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-violet-700"><Clock className="h-4 w-4" /></span>
+        <p><strong>Example:</strong> for a 09:00 AM–06:00 PM shift, set 07:00 PM. The 06:00–07:00 PM buffer is not overtime. A late regular punch-out without an approved request and separate OT punches remains attendance only.</p>
+      </div>
+    </section>
+    </div>
   );
 }
 

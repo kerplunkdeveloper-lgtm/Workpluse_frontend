@@ -254,11 +254,9 @@ export default function HolidaysView() {
               {canDelete && <th className="py-3.5 px-4 text-right">Action</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100" aria-busy={loading}>
             {loading ? (
-              <tr>
-                <td colSpan={6} className="py-12 text-center text-slate-500">Loading holidays…</td>
-              </tr>
+              Array.from({ length: 5 }, (_, index) => <tr key={`holiday-skeleton-${index}`} aria-hidden="true"><td colSpan={6} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-6">{[0, 1, 2, 3, 4, 5].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>)
             ) : holidays.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-12 text-center text-slate-500">

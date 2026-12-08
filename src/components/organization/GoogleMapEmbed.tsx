@@ -43,11 +43,8 @@ export default function GoogleMapEmbed({ lat, lng, zoom = 16, satellite = false,
   return (
     <div className={`${positioned ? "" : "relative"} isolate overflow-hidden bg-gradient-to-br from-slate-100 to-indigo-50 ${className}`}>
       {!loaded && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-slate-400">
-          <MapPin aria-hidden="true" className="h-7 w-7 animate-pulse" />
-          <span className="px-4 text-center text-[11px] font-medium">
-            {slow ? "The map is slow to load. Check your internet connection." : "Loading Google Map..."}
-          </span>
+        <div className="skeleton-shimmer absolute inset-0" role="status" aria-label={slow ? "Map is taking longer than expected" : "Loading map"}>
+          {slow && <span className="absolute inset-x-3 bottom-3 rounded-xl bg-white/90 px-3 py-2 text-center text-[11px] font-medium text-slate-600">The map is slow to load. Check your internet connection.</span>}
         </div>
       )}
       <iframe

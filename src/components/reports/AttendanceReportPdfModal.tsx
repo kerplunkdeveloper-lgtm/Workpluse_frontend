@@ -423,7 +423,7 @@ export default function AttendanceReportPdfModal({
                             {r.workHours ? `${Number(r.workHours).toFixed(1)} h` : "-"}
                           </td>
                           <td className="py-2 px-2 font-bold text-indigo-700 whitespace-nowrap">
-                            {totalAttendanceMinutes(r) > 0 ? formatHm(totalAttendanceMinutes(r)) : "-"}
+                            {r.checkIn ? (totalAttendanceMinutes(r) > 0 ? formatHm(totalAttendanceMinutes(r)) : "-") : ""}
                           </td>
                           <td className="py-2 px-2 font-mono text-amber-600 font-semibold whitespace-nowrap">
                             {minutesOrDash(r.lateMinutes)}

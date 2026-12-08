@@ -8,7 +8,7 @@ import { INDIA_TIME_ZONE } from "../../lib/utils";
 
 
 
-import { LayoutDashboard, Clock, CalendarDays, Receipt, Users, Building2, CalendarRange, Calendar, SlidersHorizontal, UserPlus, UserRound, BarChart3, Settings, History, ShieldCheck, KeyRound, MapPin, Layers, UserMinus, Laptop, FolderTree, MessageSquare, Landmark, HandCoins, CreditCard, Award, FileText, Sparkles, LifeBuoy } from "lucide-react";
+import { LayoutDashboard, Clock, CalendarDays, Receipt, Users, Building2, CalendarRange, Calendar, SlidersHorizontal, UserPlus, UserRound, BarChart3, Settings, History, ShieldCheck, KeyRound, MapPin, Layers, UserMinus, Laptop, FolderTree, MessageSquare, Landmark, HandCoins, CreditCard, Award, Sparkles, LifeBuoy, ListChecks } from "lucide-react";
 
 
 
@@ -120,6 +120,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Audit log", href: "/audit", icon: History, hint: "Who changed what, and when, across your workspace", keywords: ["history", "activity", "security", "changes", "log"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Permissions", href: "/permissions", icon: KeyRound, hint: "Granular role access controls and privileges", keywords: ["access", "roles", "security"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
       { label: "Support & IT requests", href: "/support", icon: LifeBuoy, hint: "Raise an issue or request equipment and track delivery", keywords: ["help", "ticket", "issue", "bug", "support", "mouse", "laptop", "asset", "IT"], roles: ["EMPLOYEE", "COMPANY_ADMIN", "MANAGER", "HR"] },
+      { label: "Company workflow", href: "/workflow", icon: ListChecks, hint: "Guided path from workspace setup through payroll and governance", keywords: ["setup", "workflow", "getting started", "saas"], roles: ["COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Developer support", href: "/developer/dashboard", icon: LifeBuoy, hint: "Resolve support tickets across customer workspaces", keywords: ["developer", "support", "tickets", "queue"], roles: ["DEVELOPER"] },
     ],
   },

@@ -325,10 +325,7 @@ export default function PayslipTemplateCustomizer() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center p-16 space-y-3">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-        <p className="text-xs font-semibold text-slate-500">Loading Payslip Template Studio...</p>
-      </div>
+      <div className="space-y-5" aria-busy="true" aria-label="Loading payslip template studio"><div className="skeleton-shimmer h-20 rounded-3xl" /><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]"><div className="space-y-4"><div className="skeleton-shimmer h-52 rounded-3xl" /><div className="skeleton-shimmer h-72 rounded-3xl" /></div><div className="skeleton-shimmer h-[460px] rounded-3xl" /></div></div>
     );
   }
 

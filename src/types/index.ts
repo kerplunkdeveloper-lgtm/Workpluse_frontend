@@ -98,6 +98,7 @@ export interface Shift {
   name: string;
   startTime: string;
   endTime: string;
+  overtimeStartTime?: string | null;
   graceMinutes: number;
   breakMinutes?: number;
   lunchMinutes?: number;
@@ -190,6 +191,15 @@ export interface BreakRecord {
 
 export interface Attendance {
   id: string;
+  /** Approved shoots for this employee on this date (history API only). */
+  shoots?: {
+    id: string;
+    shootName: string;
+    location: string;
+    /** Settlement hours; null until a settlement is submitted. */
+    minutes: number | null;
+    settlementStatus: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | null;
+  }[];
   organizationId: string;
   employeeId: string;
   date: string;
@@ -224,7 +234,7 @@ export interface Attendance {
   wfhNote?: string;
   totalBreakMinutes?: number;
   totalLunchMinutes?: number;
-  shift?: Pick<Shift, "id" | "name" | "startTime" | "endTime" | "flexiblePunching"> | null;
+  shift?: Pick<Shift, "id" | "name" | "startTime" | "endTime" | "overtimeStartTime" | "flexiblePunching"> | null;
   events?: { id: string; type: string; timestamp: string }[];
   breaks?: BreakRecord[];
   checkInLatitude?: number;
@@ -578,6 +588,8 @@ export interface CandidateDocument {
 
 export interface NotificationItem {
   id: string;
+  /** The person the notification is about, when it is about one. */
+  actor?: { name: string; avatarUrl: string | null };
   title: string;
   message: string;
   type: string;

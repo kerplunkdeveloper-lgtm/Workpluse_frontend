@@ -16,6 +16,7 @@ import EmployeeCombobox, { type EmployeeOption } from "./EmployeeCombobox";
 import AttendanceDateFilter, { ATTENDANCE_RANGES, type AttendanceRangeValue } from "./AttendanceDateFilter";
 import { breakMinutesOf, formatClock, formatHm, localDateKey, lunchMinutesOf, recordDateKey, statusMeta, totalAttendanceMinutes, workedMinutes } from "./attendanceUtils";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import CorrectionAuditLog from "./CorrectionAuditLog";
 
 const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -49,7 +50,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
-        formatHm(totalAttendanceMinutes(row)),
+        row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "",
         Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "â€”",
         overtime.text,
         workModeDisplay(row).label,
@@ -71,7 +72,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
 };
 
 const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
+  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location", "Shoot Name", "Shoot Hours"];
   const records = sortAttendanceRows(rows)
     .filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus)
     .map((row) => {
@@ -92,12 +93,14 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
-        formatHm(totalAttendanceMinutes(row)),
+        row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "",
         Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : dash,
         overtime.text,
         workModeDisplay(row).label,
         row.checkInLocation || dash,
         row.checkOutLocation || dash,
+        shootNames(row) || dash,
+        shootHours(row) || dash,
       ].map(csvCell).join(",");
     });
   const csv = [headers.map(csvCell).join(","), ...records].join("\r\n");
@@ -128,6 +131,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
     { header: "Late", key: "late", width: 12 }, { header: "Overtime", key: "overtime", width: 12 },
     { header: "Work Mode", key: "mode", width: 16 }, { header: "Punch In Location", key: "inLocation", width: 28 },
     { header: "Punch Out Location", key: "outLocation", width: 28 },
+    { header: "Shoot Name", key: "shootName", width: 28 }, { header: "Shoot Hours", key: "shootHours", width: 14 },
   ];
   filtered.forEach((row) => {
     const employee = row.employee;
@@ -139,9 +143,10 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
       punchIn: row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
       punchOut: row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
       worked: formatHm(workedMinutes(row)), break: formatHm(breakMinutesOf(row)), lunch: formatHm(lunchMinutesOf(row)),
-      total: formatHm(totalAttendanceMinutes(row)), late: Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "-",
+      total: row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "", late: Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "-",
       overtime: overtimeDisplay(row).text, mode: workModeDisplay(row).label,
       inLocation: row.checkInLocation || "-", outLocation: row.checkOutLocation || "-",
+      shootName: shootNames(row) || "-", shootHours: shootHours(row) || "-",
     });
   });
   const header = sheet.getRow(1);
@@ -149,7 +154,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4338CA" } };
   header.alignment = { vertical: "middle", wrapText: true };
   header.height = 24;
-  sheet.autoFilter = { from: "A1", to: `Q${Math.max(1, filtered.length + 1)}` };
+  sheet.autoFilter = { from: "A1", to: `S${Math.max(1, filtered.length + 1)}` };
   sheet.eachRow((row, rowNumber) => { if (rowNumber > 1) row.alignment = { vertical: "top", wrapText: true }; });
   const suffix = from && to && from !== to ? `${from}-to-${to}` : from || localDateKey(new Date());
   const buffer = await workbook.xlsx.writeBuffer();
@@ -167,7 +172,7 @@ const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, f
     const employee = row.employee;
     const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-";
     const time = (value?: string) => value ? new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-";
-    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(statusMeta(displayStatus(row)).label)}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(formatHm(totalAttendanceMinutes(row)))}</td><td>${esc(workModeDisplay(row).label)}</td></tr>`;
+    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(statusMeta(displayStatus(row)).label)}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "")}</td><td>${esc(workModeDisplay(row).label)}</td><td>${esc(shootEntries(row).map((shoot) => `${shoot.shootName} (${shoot.hours})`).join("; ") || "-")}</td></tr>`;
   }).join("");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -176,7 +181,7 @@ const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, f
   const doc = frame.contentDocument;
   if (!doc || !frame.contentWindow) { frame.remove(); throw new Error("Could not prepare the PDF report."); }
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:10px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>Worked</th><th>Break</th><th>Lunch</th><th>Total time</th><th>Work mode</th></tr></thead><tbody>${body || '<tr><td colspan="11" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:10px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>Worked</th><th>Break</th><th>Lunch</th><th>Total time</th><th>Work mode</th><th>Shoot (hours)</th></tr></thead><tbody>${body || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
   doc.close();
   const win = frame.contentWindow;
   win.addEventListener("afterprint", () => window.setTimeout(() => frame.remove(), 1000));
@@ -197,7 +202,42 @@ const workModeDisplay = (row: Attendance) => {
   };
 };
 
-const isMissedPunchOut = (row: Attendance) => Boolean(row.checkIn && !row.checkOut);
+/** Completed shoots only: a settlement was submitted, or the day was punched
+ * out in Shoot mode. Settlement hours win over punch time. */
+const shootEntries = (row: Attendance) => {
+  const punchedOut = Boolean(row.checkIn && row.checkOut) && workModeDisplay(row).label === "Shoot";
+  return (row.shoots || [])
+    .filter((shoot) => shoot.minutes != null || punchedOut)
+    .map((shoot) => {
+      if (shoot.minutes != null) {
+        return { ...shoot, hours: formatHm(shoot.minutes), source: shoot.settlementStatus === "APPROVED" ? "Settlement approved" : "Settlement pending" };
+      }
+      // One day's punch time cannot be split between several shoots.
+      return row.shoots?.length === 1
+        ? { ...shoot, hours: formatHm(workedMinutes(row)), source: "Settlement not submitted" }
+        : { ...shoot, hours: "—", source: "Settlement not submitted" };
+    });
+};
+
+const shootNames = (row: Attendance) => shootEntries(row).map((shoot) => shoot.shootName).join("; ");
+const shootHours = (row: Attendance) => shootEntries(row).map((shoot) => shoot.hours).join("; ");
+
+function ShootCell({ row }: { row: Attendance }) {
+  const entries = shootEntries(row);
+  if (!entries.length) return <span className="text-xs text-slate-400">—</span>;
+  return (
+    <div className="space-y-1.5">
+      {entries.map((shoot) => (
+        <div key={shoot.id}>
+          <p className="max-w-[14rem] truncate text-xs font-semibold text-slate-900" title={`${shoot.shootName} @ ${shoot.location}`}>{shoot.shootName}</p>
+          <p className="text-[11px] text-slate-500"><span className="font-semibold tabular-nums text-indigo-700">{shoot.hours}</span> · {shoot.source}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const isMissedPunchOut =(row: Attendance) => Boolean(row.checkIn && !row.checkOut);
 
 const displayStatus = (row: Attendance) =>
   isMissedPunchOut(row) ? "PUNCH_OUT" : row.status;
@@ -566,7 +606,7 @@ useEffect(() => {
         <div>
           <h2 id="attendance-log-title" className="text-lg font-semibold tracking-tight text-slate-950">{isTeamView ? "Team attendance log" : "Your attendance log"}</h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            {loading ? "Loading records…" : `${total.toLocaleString("en-IN")} record${total === 1 ? "" : "s"}${from ? ` · ${prettyRange(from, to)}` : ""}`}
+            {loading ? <span className="skeleton-shimmer inline-block h-3.5 w-28 rounded-md align-middle" aria-label="Loading records" /> : `${total.toLocaleString("en-IN")} record${total === 1 ? "" : "s"}${from ? ` · ${prettyRange(from, to)}` : ""}`}
           </p>
         </div>
         {isTeamView && (
@@ -709,7 +749,7 @@ useEffect(() => {
             <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{correctionRequests.length} request{correctionRequests.length === 1 ? "" : "s"}</span>
           </div>
           {correctionsLoading ? (
-            <div className="px-5 py-8 text-center text-xs text-slate-500">Loading correction requests…</div>
+            <div className="space-y-2 p-5" aria-busy="true" aria-label="Loading correction requests">{[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-12 rounded-xl" />)}</div>
           ) : correctionRequests.length === 0 ? (
             <div className="px-5 py-8 text-center text-xs text-slate-500">No correction requests submitted yet.</div>
           ) : (
@@ -743,6 +783,7 @@ useEffect(() => {
           )}
         </section>
       )}
+      <CorrectionAuditLog reloadKey={reloadKey} />
       <RegularizationModal isOpen={Boolean(regularize)} attendance={regularize} onClose={() => setRegularize(null)} onSuccess={reload} />
       <AdminMarkDialog open={markOpen} initial={markInitial} onClose={() => setMarkOpen(false)} onSaved={reload} />
     </section>
@@ -892,6 +933,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
             <col className="w-[105px]" />
             <col className="w-[95px]" />
             <col className="w-[95px]" />
+            <col className="w-[220px]" />
             {isTeamView && <col className="w-[270px]" />}
             {isTeamView && <col className="w-[220px]" />}
             <col className="w-[110px]" />
@@ -907,6 +949,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
               <th className={`${th} hidden xl:table-cell`}>Break</th>
               <th className={`${th} hidden xl:table-cell`}>Lunch</th>
               <th className={`${th} hidden xl:table-cell`}>Total hours taken</th>
+              <th className={th}>Shoot</th>
               {isTeamView && <th className={`${th} hidden md:table-cell`}>Punch location</th>}
               {isTeamView && <th className={`${th} hidden lg:table-cell`}>Correction reason</th>}
               <th className={th}>Status</th>
@@ -917,7 +960,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
             {showSkeleton
               ? skeletonRows.map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={isTeamView ? 12 : 9} className="px-5 py-3.5"><span className="skeleton-shimmer block h-5 rounded-md" /></td>
+                    <td colSpan={isTeamView ? 13 : 10} className="px-5 py-3.5"><span className="skeleton-shimmer block h-5 rounded-md" /></td>
                   </tr>
                 ))
               : rows.map((row) => {
@@ -959,7 +1002,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</td>
                       <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-slate-500 xl:table-cell">{pauseSummary(row, "BREAK", breakMinutesOf(row), now)}</td>
                       <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-slate-500 xl:table-cell">{pauseSummary(row, "LUNCH", lunchMinutesOf(row), now)}</td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-indigo-700 xl:table-cell">{totalMins ? formatHm(totalMins) : "—"}</td>
+                      <td className="hidden whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-indigo-700 xl:table-cell">{row.checkIn ? (totalMins ? formatHm(totalMins) : "—") : ""}</td>
+                      <td className="px-4 py-3"><ShootCell row={row} /></td>
                       {isTeamView && (
                         <td className="hidden min-w-[15rem] px-4 py-3 md:table-cell">
                           <PunchLocations row={row} />
@@ -1028,8 +1072,14 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                   <dl className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-indigo-50/60 px-3 py-2.5 text-xs">
                     <div><dt className="text-slate-500">Break</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "BREAK", breakMinutesOf(row), now)}</dd></div>
                     <div><dt className="text-slate-500">Lunch</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "LUNCH", lunchMinutesOf(row), now)}</dd></div>
-                    <div><dt className="text-slate-500">Total time</dt><dd className="mt-0.5 font-semibold tabular-nums text-indigo-700">{totalMins ? formatHm(totalMins) : "—"}</dd></div>
+                    <div><dt className="text-slate-500">Total time</dt><dd className="mt-0.5 font-semibold tabular-nums text-indigo-700">{row.checkIn ? (totalMins ? formatHm(totalMins) : "—") : ""}</dd></div>
                   </dl>
+                  {shootEntries(row).length > 0 && (
+                    <div className="mt-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Shoot</p>
+                      <ShootCell row={row} />
+                    </div>
+                  )}
                   {isTeamView && (
                     <div className="mt-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
                       <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Punch location</p>

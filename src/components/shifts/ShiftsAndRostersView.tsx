@@ -9,6 +9,7 @@ import { CalendarRange, Clock, Plus, Loader2, Pencil, Search, Users, X, Trash2, 
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
+import AssignPeopleList from "./AssignPeopleList";
 
 export default function ShiftsAndRostersView() {
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -276,10 +277,7 @@ export default function ShiftsAndRostersView() {
       {/* Shifts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {loading ? (
-          <div className="col-span-full py-16 text-center text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto text-indigo-500 mb-2" />
-            Loading shift rosters...
-          </div>
+          Array.from({ length: 6 }, (_, index) => <div key={`shift-skeleton-${index}`} aria-hidden="true" className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"><div className="skeleton-shimmer h-12 w-12 rounded-2xl" /><div className="mt-5 skeleton-shimmer h-5 w-2/5 rounded-md" /><div className="mt-3 skeleton-shimmer h-4 w-4/5 rounded-md" /><div className="mt-6 skeleton-shimmer h-20 rounded-2xl" /></div>)
         ) : shifts.length === 0 ? (
           <div className="col-span-full py-16 text-center text-slate-500">
             No shift rosters configured yet.
@@ -452,33 +450,18 @@ export default function ShiftsAndRostersView() {
 
       {assignShift && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl p-5 space-y-3">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto bg-white rounded-2xl p-5 space-y-3">
             <h3 className="text-sm font-semibold">Assign to {assignShift.name}</h3>
             <p className="text-xs text-slate-500">Select the employees who should use this shift. Any-time punching is configured only in the shift settings.</p>
-            <div className="max-h-64 overflow-y-auto space-y-1">
-              {employees.map((e) => (
-                <label key={e.id} className="flex items-center gap-2 text-[13px] py-1">
-                  <input
-                    type="checkbox"
-                    checked={selectedEmpIds.includes(e.id)}
-                    onChange={(ev) =>
-                      setSelectedEmpIds((prev) =>
-                        ev.target.checked ? [...prev, e.id] : prev.filter((id) => id !== e.id)
-                      )
-                    }
-                  />
-                  {e.firstName} {e.lastName} ({e.employeeCode})
-                </label>
-              ))}
-            </div>
+            <AssignPeopleList key={assignShift.id} employees={employees} shiftId={assignShift.id} selected={selectedEmpIds} onChange={setSelectedEmpIds} />
             <div className="flex justify-end gap-2">
               <button onClick={() => setAssignShift(null)} className="px-3 py-2 text-xs">
                 Cancel
               </button>
               <button
                 onClick={handleAssign}
-                disabled={assigning}
-                className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                disabled={assigning || selectedEmpIds.length === 0}
+                className="px-3 py-2 rounded-xl bg-indigo-600 disabled:opacity-50 text-white text-xs font-semibold"
               >
                 {assigning ? "Saving…" : `Assign ${selectedEmpIds.length}`}
               </button>
@@ -500,7 +483,7 @@ export default function ShiftsAndRostersView() {
             </div>
 
             {assignedPeopleLoading ? (
-              <div className="flex min-h-56 items-center justify-center text-sm text-slate-500"><Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" /> Loading assigned people...</div>
+              <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Loading assigned people">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-20 rounded-2xl" />)}</div>
             ) : (
               <AssignedPeopleContent people={assignedPeople} search={assignedPeopleSearch} onSearch={setAssignedPeopleSearch} onRemove={removeAssignedPerson} />
             )}

@@ -7,7 +7,6 @@ import {
   CreditCard,
   IndianRupee,
   CalendarPlus,
-  Loader2,
   Pause,
   Play,
   Repeat,
@@ -270,7 +269,7 @@ export default function PlatformClientsView() {
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Cash collected</p>
             <h2 id="revenue-title" className="mt-1 font-serif text-xl font-semibold tracking-tight text-slate-950">Last 30 days</h2>
           </div>
-          <p className="text-sm font-bold tabular-nums text-slate-900">{revenue ? rupees(revenue.totalInr) : "Loading…"}</p>
+          <p className="text-sm font-bold tabular-nums text-slate-900">{revenue ? rupees(revenue.totalInr) : <span className="skeleton-shimmer inline-block h-4 w-24 rounded-md" aria-label="Loading revenue" />}</p>
         </div>
         <div className="mt-5 flex h-36 items-end gap-1 border-b border-slate-100 pb-1" aria-label="Daily collected revenue chart">
           {(revenue?.points || Array.from({ length: 30 }, (_, i) => ({ date: String(i), amountInr: 0 }))).map((point, index, points) => {
@@ -567,9 +566,7 @@ function ClientPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
           {failed ? (
             <p className="text-sm text-rose-700">These details could not be loaded.</p>
           ) : !client ? (
-            <div className="flex justify-center py-10 text-slate-400">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
+            <div className="space-y-4" aria-busy="true" aria-label="Loading workspace details"><div className="skeleton-shimmer h-24 rounded-2xl" /><div className="skeleton-shimmer h-36 rounded-2xl" /><div className="skeleton-shimmer h-24 rounded-2xl" /></div>
           ) : (
             <>
               {client.suspended && (

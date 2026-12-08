@@ -18,6 +18,8 @@ import { watchTheme } from "@/lib/theme";
 import PunchConfirmDialog, { PunchConfirmAction } from "@/components/attendance/PunchConfirmDialog";
 import { SubscriptionBanner } from "@/components/billing/WorkspaceBilling";
 import CommandPalette from "./CommandPalette";
+import NotificationRow from "./NotificationRow";
+import PauseOverdueAlarm from "@/components/attendance/PauseOverdueAlarm";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import ShortcutsHelpModal from "./ShortcutsHelpModal";
@@ -899,7 +901,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.96 }}
                     transition={{ duration: 0.15 }}
-                    className="fixed left-1/2 top-16 z-50 flex w-[min(calc(100vw-1.5rem),24rem)] max-h-[min(72dvh,34rem)] -translate-x-1/2 flex-col rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[22rem] sm:translate-x-0"
+                    className="fixed left-1/2 top-16 z-50 flex w-[min(calc(100vw-1rem),26rem)] max-h-[min(80dvh,40rem)] -translate-x-1/2 flex-col rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[26rem] sm:translate-x-0"
                   >
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-2">
                       <div className="flex items-center gap-2">
@@ -974,7 +976,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                       </div>
                     )}
 
-                    <div className="max-h-64 space-y-2 overflow-y-auto text-xs">
+                    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain text-xs">
                       {filteredNotifications.length === 0 ? (
                         <div className="py-8 text-center text-slate-400">
                           <Bell className="w-8 h-8 mx-auto mb-2 opacity-40 text-indigo-500" />
@@ -982,7 +984,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                           <p className="text-xs">No notifications to show right now.</p>
                         </div>
                       ) : (
-                        filteredNotifications.slice(0, 8).map((n) => (
+                        filteredNotifications.map((n) => (
                           <NotificationRow
                             key={n.id}
                             notification={n}
@@ -1342,7 +1344,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Main Application Canvas */}
         <main className="wp-main-canvas relative min-h-0 min-w-0 flex-1 h-full overflow-y-auto overscroll-contain p-3 sm:p-6 lg:p-8 bg-slate-50 pb-[max(5rem,calc(env(safe-area-inset-bottom)+2rem))] sm:pb-8">
           <motion.div
-            key={navLocation}
+            // Keyed by path only: a filter change updates the query string and
+            // must not remount the page, which would throw the scroll to the top.
+            key={pathname}
             initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
@@ -1354,6 +1358,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </motion.div>
         </main>
       </div>
+
+      <PauseOverdueAlarm />
 
       {/* Global Command Palette */}
       <CommandPalette
@@ -1482,86 +1488,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
     </div>
     </MotionConfig>
-  );
-}
-
-function NotificationRow({
-  notification,
-  onOpen,
-  onDelete,
-}: {
-  notification: NotificationItem;
-  onOpen: (notification: NotificationItem) => void;
-  onDelete: (notification: NotificationItem) => void;
-}) {
-  const [offset, setOffset] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const startX = useRef<number | null>(null);
-  const currentX = useRef<number | null>(null);
-
-  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    setDragging(true);
-    startX.current = event.touches[0]?.clientX ?? null;
-    currentX.current = startX.current;
-  };
-  const onTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
-    if (startX.current === null) return;
-    currentX.current = event.touches[0]?.clientX ?? currentX.current;
-    const distance = (currentX.current ?? startX.current) - startX.current;
-    if (Number.isFinite(distance) && distance < 0) setOffset(Math.max(-92, distance));
-  };
-  const onTouchEnd = () => {
-    if (startX.current === null) return;
-    const distance = (currentX.current ?? startX.current) - startX.current;
-    startX.current = null;
-    currentX.current = null;
-    setDragging(false);
-
-    // A left swipe is the delete gesture. Delete immediately instead of
-    // leaving a second tap target visible behind the notification.
-    if (distance <= -48) {
-      onDelete(notification);
-      return;
-    }
-    setOffset(0);
-  };
-  const onTouchCancel = () => {
-    startX.current = null;
-    currentX.current = null;
-    setOffset(0);
-    setDragging(false);
-  };
-
-  return (
-    <div
-      className="relative overflow-hidden rounded-xl"
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onTouchCancel={onTouchCancel}
-    >
-      <button
-        type="button"
-        onClick={() => onOpen(notification)}
-        style={{ transform: `translateX(${offset}px)`, touchAction: "pan-y" }}
-        className={`relative z-10 block w-full text-left p-3 rounded-xl border hover:border-indigo-200 ${dragging ? "" : "transition-transform duration-200 ease-out"} ${
-          notification.isRead
-            ? "bg-slate-50/70 border-slate-100 text-slate-600"
-            : "bg-indigo-50/50 border-indigo-100 text-slate-900 font-medium"
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <span className="font-bold text-slate-900">{notification.title}</span>
-          {!notification.isRead && <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1" />}
-        </div>
-        <p className="text-slate-600 text-xs leading-relaxed">{notification.message}</p>
-        <p
-          className="mt-1.5 text-[11px] text-slate-400"
-          title={notification.createdAt ? new Date(notification.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: INDIA_TIME_ZONE, timeZoneName: "short" }) : undefined}
-        >
-          {timeAgo(notification.createdAt)}
-        </p>
-      </button>
-    </div>
   );
 }

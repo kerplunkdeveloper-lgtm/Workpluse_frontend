@@ -30,8 +30,8 @@ export const KPI_META: Record<
   }
 > = {
   PRESENT: {
-    label: "Present Today",
-    hint: "On site & punched in",
+    label: "Present in Office Today",
+    hint: "On-site punches, including late arrivals",
     color: "text-emerald-700",
     ring: "ring-emerald-500 border-emerald-400 bg-emerald-50/30",
     bar: "bg-emerald-500",

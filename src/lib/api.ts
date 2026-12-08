@@ -547,6 +547,14 @@ export const shootSettlementsApi = {
   reviewOvertime: async (id: string, payload: any) => (await api.patch(`/attendance/shoot-settlements/${id}/overtime-review`, payload)).data,
 };
 export const correctionsApi = {
+  getAuditLog: async (page = 1, limit = 10) => {
+    const res = await api.get("/attendance/corrections/audit-log", { params: { page, limit } });
+    return res.data;
+  },
+  deleteAuditLog: async (id: string) => {
+    const res = await api.delete(`/attendance/corrections/audit-log/${id}`);
+    return res.data;
+  },
   request: async (payload: { attendanceId?: string; date?: string; requestedCheckIn?: string; requestedCheckOut?: string; reason: string }) => {
     const res = await api.post("/attendance/corrections/request", payload);
     return res.data;
@@ -1799,6 +1807,7 @@ export const policyApi = {
 };
 
 export const reportsApi = {
+  pauseOverrun: async (month: number, year: number) => (await api.get("/reports/pause-overrun", { params: { month, year } })).data,
   getDaily: async (date?: string) => {
     const res = await api.get("/reports/daily", { params: { date } });
     return res.data;

@@ -40,6 +40,7 @@ export function rosterStatusFor(attendance: AttendanceLike | undefined, hasAppro
 export interface DashboardCounts {
   total: number;
   present: number;
+  officePresent: number;
   wfh: number;
   onLeave: number;
   late: number;
@@ -53,7 +54,7 @@ const num = (value: unknown): number | null =>
 /**
  * Headline numbers. The server summary is the source of truth (active staff only, the
  * tenant's own "today"); the roster is only a fallback while it has not loaded. Half-day
- * staff did attend, so they count as present.
+ * and short-hours staff did attend, so they count as present.
  */
 export function dashboardCounts(
   summary: Record<string, unknown> | null | undefined,
@@ -64,14 +65,20 @@ export function dashboardCounts(
   const hasSummary = Boolean(summary) && typeof summary === "object";
 
   const total = num(summary?.totalEmployees) ?? (employeeTotal || roster.length);
-  const present = hasSummary ? (num(summary?.present) ?? 0) + (num(summary?.halfDay) ?? 0) : fromRoster("PRESENT");
+  const shortHours = hasSummary ? (num(summary?.shortHours) ?? 0) : 0;
+  const present = hasSummary
+    ? (num(summary?.present) ?? 0) + (num(summary?.halfDay) ?? 0) + shortHours
+    : fromRoster("PRESENT");
   const wfh = hasSummary ? (num(summary?.wfh) ?? 0) : fromRoster("REMOTE");
   const onLeave = hasSummary ? (num(summary?.onLeave) ?? 0) : fromRoster("ON_LEAVE");
   const late = hasSummary ? (num(summary?.late) ?? 0) : fromRoster("LATE");
+  // Office attendance includes on-time, late, half-day, and short-hours punches.
+  // Remote punches remain a separate workforce category.
+  const officePresent = present + late;
 
   // The server knows about holidays (nobody is "absent" on one); fall back to arithmetic.
   const notStarted = num(summary?.absent) ?? Math.max(0, total - present - wfh - onLeave - late);
   const turnoutPercent = total > 0 ? Math.min(100, Math.round(((present + late + wfh) / total) * 100)) : 0;
 
-  return { total, present, wfh, onLeave, late, notStarted, turnoutPercent };
+  return { total, present, officePresent, wfh, onLeave, late, notStarted, turnoutPercent };
 }

@@ -180,9 +180,9 @@ export default function PermissionRequestsPanel({ canReview, eligible = true, el
 
   if (loading) {
     return (
-      <div className="py-16 flex flex-col items-center text-slate-500">
-        <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mb-2" />
-        Loading permissions…
+      <div className="space-y-6" aria-busy="true" aria-label="Loading permission requests">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5"><div className="skeleton-shimmer h-72 rounded-3xl lg:col-span-2" /><div className="skeleton-shimmer h-72 rounded-3xl lg:col-span-3" /></div>
+        <div className="space-y-3">{Array.from({ length: 3 }, (_, index) => <div key={index} className="skeleton-shimmer h-16 rounded-2xl" />)}</div>
       </div>
     );
   }

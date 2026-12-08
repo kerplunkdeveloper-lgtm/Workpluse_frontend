@@ -34,6 +34,8 @@ export const workedMinutes = (record: Partial<Attendance>) =>
 export const breakMinutesOf = (record: Partial<Attendance>) => Number(record.breakMinutes ?? record.totalBreakMinutes ?? 0) || 0;
 export const lunchMinutesOf = (record: Partial<Attendance>) => Number(record.lunchMinutes ?? record.totalLunchMinutes ?? 0) || 0;
 export const totalAttendanceMinutes = (record: Partial<Attendance>) => {
+  // A day's total time starts only once the employee has punched in.
+  if (!record.checkIn) return 0;
   const storedTotal = Number(record.totalAttendanceMinutes);
   if (Number.isFinite(storedTotal) && storedTotal > 0) return Math.round(storedTotal);
   const pauses = breakMinutesOf(record) + lunchMinutesOf(record);

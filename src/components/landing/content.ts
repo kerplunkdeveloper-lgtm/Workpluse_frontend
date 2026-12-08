@@ -80,14 +80,14 @@ export const FOOTER_COLUMNS = [
   {
     title: "Product",
     links: [
-      { href: "#features", label: "Features" },
-      { href: "#workflow", label: "How it works" },
-      { href: "#solutions", label: "Solutions" },
+      { href: "/#features", label: "Features" },
+      { href: "/#workflow", label: "How it works" },
+      { href: "/#solutions", label: "Solutions" },
       { href: "/hrms-software", label: "HRMS software" },
       { href: "/employee-attendance-software", label: "Attendance software" },
       { href: "/payroll-software", label: "Payroll software" },
       { href: "/pricing", label: "Pricing" },
-      { href: "#security", label: "Security" },
+      { href: "/#security", label: "Security" },
     ],
   },
   {
@@ -95,7 +95,7 @@ export const FOOTER_COLUMNS = [
     links: [
       { href: "/register", label: "Start free trial" },
       { href: "/login", label: "Sign in" },
-      { href: "#faq", label: "FAQ" },
+      { href: "/#faq", label: "FAQ" },
     ],
   },
   {

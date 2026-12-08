@@ -316,10 +316,7 @@ export default function AssetManagementView() {
       {/* Assets Inventory Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {isLoading ? (
-          <div className="p-16 text-center">
-            <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mx-auto mb-3" />
-            <p className="text-sm text-slate-500">Loading asset inventory...</p>
-          </div>
+          <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading asset inventory">{Array.from({ length: 6 }, (_, index) => <div key={index} className="skeleton-shimmer h-14 rounded-xl" />)}</div>
         ) : assets.length === 0 ? (
           <div className="p-16 text-center">
             <Box className="w-12 h-12 text-slate-300 mx-auto mb-3" />

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { compOffApi, overtimeApi } from "@/lib/api";
+import { attendanceApi, compOffApi, overtimeApi } from "@/lib/api";
 import { formatDate, formatDurationMinutes, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
 import { Layers, Clock, Plus, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,23 +24,39 @@ export default function OvertimeAndCompOffView() {
   const [overtimeStartTime, setOvertimeStartTime] = useState("");
   const [overtimeEndTime, setOvertimeEndTime] = useState("");
   const [overtimeReason, setOvertimeReason] = useState("");
+  const [eligibleOtStartTime, setEligibleOtStartTime] = useState("");
+  const [assignedShiftName, setAssignedShiftName] = useState("");
+  const [regularShiftComplete, setRegularShiftComplete] = useState(false);
   const [days, setDays] = useState(1);
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const overtimeMinutes = (request: any) => Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
+  // Only a closed approved OT punch session is payable. A pending request or
+  // an approval without an OT punch must not be presented as accrued pay.
+  const overtimeMinutes = (request: any) => request.status === "APPROVED" && request.otCheckIn && request.otCheckOut
+    ? Number(request.approvedMinutes ?? 0)
+    : 0;
+  const completedOvertimeMinutes = myOvertimes.reduce((total, request) => total + overtimeMinutes(request), 0);
   const overtimeLabel = (minutes: number) => formatDurationMinutes(minutes);
   const compOffUnavailable = loading || balance <= 0;
   const compOffTooltip = loading
     ? "Checking your comp-off balance..."
     : "Redeem becomes available after you earn an approved comp-off credit.";
 
+  const addClockMinutes = (time: string, amount: number) => {
+    const [hours, minutes] = String(time || "").split(":").map(Number);
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return "";
+    const total = (hours * 60 + minutes + amount) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const [balRes, histRes, otRes] = await Promise.allSettled([
+      const [balRes, histRes, otRes, statusRes] = await Promise.allSettled([
         compOffApi.getBalance(),
         compOffApi.getHistory(),
         overtimeApi.getMy(),
+        attendanceApi.getTodayStatus(),
       ]);
 
       if (balRes.status === "fulfilled" && balRes.value) {
@@ -56,6 +72,14 @@ export default function OvertimeAndCompOffView() {
           plannedStartTime: request.plannedStartTime ? formatTime(request.plannedStartTime) : request.plannedStartTime,
           plannedEndTime: request.plannedEndTime ? formatTime(request.plannedEndTime) : request.plannedEndTime,
         })));
+      }
+      if (statusRes.status === "fulfilled") {
+        const status = unwrapItem<any>(statusRes.value) || statusRes.value;
+        const shift = status?.employee?.shift || status?.attendance?.shift;
+        const start = shift?.flexiblePunching ? "" : (shift?.overtimeStartTime || (shift?.endTime ? addClockMinutes(shift.endTime, 60) : ""));
+        setEligibleOtStartTime(start);
+        setAssignedShiftName(shift?.name || "");
+        setRegularShiftComplete(Boolean(status?.hasCheckedOut || status?.attendance?.checkOut));
       }
     } catch (err) {
       console.error("Failed to load comp-off and overtime:", err);
@@ -117,6 +141,14 @@ export default function OvertimeAndCompOffView() {
       toast.error("Please select the overtime date");
       return;
     }
+    if (!eligibleOtStartTime) {
+      toast.error("Your shift OT start time is not configured. Please contact HR or your admin.");
+      return;
+    }
+    if (overtimeStartTime !== eligibleOtStartTime) {
+      toast.error(`OT can only be requested from ${formatTime(eligibleOtStartTime)} for your assigned shift.`);
+      return;
+    }
     if (!overtimeStartTime || !overtimeEndTime) {
       toast.error("Select both overtime start and end time");
       return;
@@ -175,8 +207,18 @@ export default function OvertimeAndCompOffView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {eligibleOtStartTime && !regularShiftComplete && <span className="text-xs text-slate-500">Punch out of your regular shift to request OT.</span>}
           <button
-            onClick={() => setOvertimeModalOpen(true)}
+            onClick={() => {
+              const start = eligibleOtStartTime;
+              setOvertimeDate(todayLocalKey());
+              setOvertimeStartTime(start);
+              setOvertimeEndTime(start ? addClockMinutes(start, 60) : "");
+              setOvertimeReason("");
+              setOvertimeModalOpen(true);
+            }}
+            disabled={!eligibleOtStartTime || !regularShiftComplete}
+            title={!regularShiftComplete ? "Complete your regular shift punch-out before requesting OT" : undefined}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500"
           >
             <Plus className="h-4 w-4" />
@@ -220,9 +262,9 @@ export default function OvertimeAndCompOffView() {
             Overtime Accrued
           </p>
           <p className="text-3xl font-bold text-indigo-600">
-            {(myOvertimes.reduce((acc, request) => acc + overtimeMinutes(request), 0) / 60).toFixed(1)} Hours
+            {(completedOvertimeMinutes / 60).toFixed(1)} Hours
           </p>
-          <p className="text-xs text-slate-400 mt-1">Approved and requested overtime</p>
+          <p className="text-xs text-slate-400 mt-1">Completed, approved OT sessions ready for payroll</p>
         </div>
 
         <div className="rounded-2xl p-5 border border-slate-200 bg-white shadow-sm">
@@ -251,13 +293,9 @@ export default function OvertimeAndCompOffView() {
                 <th className="py-3.5 px-4">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100" aria-busy={loading}>
               {loading ? (
-                <tr>
-                  <td colSpan={5} className="text-center py-10 text-slate-500">
-                    Loading ledger records...
-                  </td>
-                </tr>
+                Array.from({ length: 4 }, (_, index) => <tr key={`ledger-skeleton-${index}`} aria-hidden="true"><td colSpan={5} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-5">{[0, 1, 2, 3, 4].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>)
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="text-center py-12 text-slate-500">
@@ -305,13 +343,28 @@ export default function OvertimeAndCompOffView() {
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
           <h3 className="font-semibold text-sm text-slate-900">Overtime approval requests</h3>
-          <p className="mt-1 text-xs text-slate-500">Only approved minutes are included in payroll and your payslip.</p>
+          <p className="mt-1 text-xs text-slate-500">Approval authorizes the session. Payroll uses the completed OT punch duration, capped by approved minutes.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] text-slate-700">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold"><tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">Planned start</th><th className="py-3.5 px-4">Planned end</th><th className="py-3.5 px-4">Requested</th><th className="py-3.5 px-4">Approved</th><th className="py-3.5 px-4">Reason</th><th className="py-3.5 px-4">Status</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">Loading requests...</td></tr> : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT before starting it.</td></tr> : myOvertimes.map((request) => <tr key={request.id} className="hover:bg-slate-50"><td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.attendance?.date || request.createdAt)}</td><td className="px-4 py-3.5">{request.plannedStartTime || (request.otCheckIn ? formatTime(request.otCheckIn) : "—")}</td><td className="px-4 py-3.5">{request.plannedEndTime || (request.otCheckOut ? formatTime(request.otCheckOut) : "—")}</td><td className="px-4 py-3.5">{overtimeLabel(Number(request.requestedMinutes || 0))}</td><td className="px-4 py-3.5 font-semibold text-emerald-700">{request.status === "APPROVED" ? overtimeLabel(overtimeMinutes(request)) : "—"}</td><td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.reason || "Planned overtime"}</td><td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{request.status}</span></td></tr>)}
+            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold"><tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">OT eligible from</th><th className="py-3.5 px-4">Actual OT punches</th><th className="py-3.5 px-4">Requested</th><th className="py-3.5 px-4">Payroll OT</th><th className="py-3.5 px-4">Reason</th><th className="py-3.5 px-4">Status</th></tr></thead>
+            <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+              {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT before starting it.</td></tr> : myOvertimes.map((request) => {
+                const sessionComplete = request.status === "APPROVED" && Boolean(request.otCheckIn && request.otCheckOut);
+                const sessionLabel = request.otCheckIn
+                  ? `${formatTime(request.otCheckIn)}${request.otCheckOut ? ` – ${formatTime(request.otCheckOut)}` : " · In progress"}`
+                  : "Not started";
+                const statusLabel = request.status === "APPROVED" ? (sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
+                return <tr key={request.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.attendance?.date || request.createdAt)}</td>
+                  <td className="px-4 py-3.5 font-semibold text-indigo-700">{request.plannedStartTime || (request.otCheckIn ? formatTime(request.otCheckIn) : "—")}</td>
+                  <td className="px-4 py-3.5 text-xs">{sessionLabel}</td>
+                  <td className="px-4 py-3.5">{overtimeLabel(Number(request.requestedMinutes || 0))}</td>
+                  <td className={`px-4 py-3.5 font-semibold ${sessionComplete ? "text-emerald-700" : "text-slate-400"}`}>{sessionComplete ? overtimeLabel(overtimeMinutes(request)) : "Not payable yet"}</td>
+                  <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.reason || "Planned overtime"}</td>
+                  <td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{statusLabel}</span></td>
+                </tr>;
+              })}
             </tbody>
           </table>
         </div>
@@ -403,20 +456,15 @@ export default function OvertimeAndCompOffView() {
                   onChange={(val) => setOvertimeDate(val)}
                   placeholder="DD/MM/YYYY"
                   min={todayLocalKey()}
+                  max={todayLocalKey()}
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">OT start time *</label>
-                  <input
-                    type="time"
-                    value={overtimeStartTime}
-                    onChange={(e) => setOvertimeStartTime(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                    required
-                  />
+                  <label className="block text-[13px] font-medium text-slate-700 mb-1">OT eligible from</label>
+                  <div className="w-full rounded-xl border border-violet-200 bg-violet-50 p-2.5 text-xs font-semibold text-violet-900">{overtimeStartTime ? formatTime(overtimeStartTime) : "Shift time unavailable"}</div>
                 </div>
                 <div>
                   <label className="block text-[13px] font-medium text-slate-700 mb-1">OT end time *</label>
@@ -428,7 +476,7 @@ export default function OvertimeAndCompOffView() {
                     required
                   />
                 </div>
-                <span className="text-xs text-slate-500 sm:col-span-2">These are planned OT times. After approval, start and end OT from the punch screen; only the approved session is paid.</span>
+                <span className="text-xs text-slate-500 sm:col-span-2">{assignedShiftName ? `${assignedShiftName} shift · ` : ""}The time between shift end and {formatTime(overtimeStartTime || "19:00")} is not OT. Manager approval is required before OT can start. Start/end OT from the punch screen after approval.</span>
               </div>
 
               <div>

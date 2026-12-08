@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { offboardingApi } from "@/lib/api";
 
-import { Printer, X, FileText, ShieldCheck, Award, ScrollText, Loader2, CheckCircle2 } from "lucide-react";
+import { Printer, X, FileText, ShieldCheck, Award, ScrollText, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface ExitDocumentsModalProps {
@@ -176,10 +176,7 @@ export default function ExitDocumentsModal({
         {/* Document Preview Canvas */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-950/40 flex justify-center print:p-0 print:bg-white">
           {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mb-3" />
-              <p className="text-sm">Preparing official document...</p>
-            </div>
+            <div className="w-full max-w-3xl space-y-5 rounded-2xl bg-white p-8 shadow-xl sm:p-12" aria-busy="true" aria-label="Loading official document"><div className="flex items-start justify-between border-b pb-5"><div className="w-2/3 space-y-3"><div className="skeleton-shimmer h-7 w-2/3 rounded-md" /><div className="skeleton-shimmer h-4 w-full rounded-md" /><div className="skeleton-shimmer h-4 w-3/4 rounded-md" /></div><div className="skeleton-shimmer h-16 w-28 rounded-xl" /></div><div className="space-y-3 py-4">{[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="skeleton-shimmer h-10 rounded-lg" />)}</div><div className="skeleton-shimmer ml-auto h-12 w-40 rounded-xl" /></div>
           ) : (
             <div
               id="print-document-container"

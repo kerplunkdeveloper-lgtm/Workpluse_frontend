@@ -6,7 +6,7 @@ import { LeaveRequest, LeaveBalance, LeaveType } from "@/types";
 import { leavesApi, employeesApi, branchesApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatDate, unwrapList } from "@/lib/utils";
-import { CalendarDays, Plus, AlertCircle, Loader2, Calendar, ChevronLeft, ChevronRight, CheckCircle2, Clock3, XCircle, Users, WalletCards, RefreshCw, Filter, Building2, MapPin } from "lucide-react";
+import { CalendarDays, Plus, AlertCircle, Loader2, Calendar, ChevronLeft, ChevronRight, CheckCircle2, Clock3, XCircle, Users, WalletCards, RefreshCw, Filter, Building2, MapPin, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { logClientError } from "@/lib/clientLogger";
 import { motion } from "framer-motion";
@@ -162,7 +162,7 @@ export default function LeavesView() {
   const [newTypeIsPaid, setNewTypeIsPaid] = useState(true);
   const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
   const [creatingType, setCreatingType] = useState(false);
-  const [carryingForward, setCarryingForward] = useState(false);
+  const [carryingForward, setCarryingForward] = useState<"carry" | "fresh" | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
@@ -559,12 +559,20 @@ export default function LeavesView() {
     });
   }, [teamLeaveBalances, balanceEmployeeSearch, balanceBranchFilter]);
 
-  const selectedBalanceSummary = useMemo(() => (selectedEmployeeBalance?.balances || []).reduce((summary: { remaining: number; used: number; pending: number; total: number }, balance: any) => ({
-    remaining: summary.remaining + Number(balance.remainingDays || 0),
-    used: summary.used + Number(balance.usedDays || 0),
-    pending: summary.pending + Number(balance.pendingDays || 0),
-    total: summary.total + Number(balance.allocatedDays || balance.totalDays || 0),
-  }), { remaining: 0, used: 0, pending: 0, total: 0 }), [selectedEmployeeBalance]);
+  // Paid leave only: unpaid leave is not a balance the employee has earned. Paid types
+  // other than overtime leave share one monthly-released pool, so it is counted once.
+  const selectedBalanceSummary = useMemo(() => {
+    const paid = (selectedEmployeeBalance?.balances || []).filter((balance: any) => balance.leaveType?.isPaid);
+    const total = (rows: any[], pick: (row: any) => unknown) => rows.reduce((sum: number, row: any) => sum + Number(pick(row) || 0), 0);
+    const pooled = paid.filter((balance: any) => balance.leaveType?.code !== "OTL");
+    const released = Number(pooled[0]?.monthlyPaidLeave?.remainingDays ?? Number.POSITIVE_INFINITY);
+    return {
+      remaining: Math.min(total(pooled, (row) => row.remainingDays), released) + total(paid.filter((balance: any) => balance.leaveType?.code === "OTL"), (row) => row.remainingDays),
+      used: total(paid, (row) => row.usedDays),
+      pending: total(paid, (row) => row.pendingDays),
+      total: total(paid, (row) => row.allocatedDays || row.totalDays),
+    };
+  }, [selectedEmployeeBalance]);
 
   const paidLeaveRemainingFor = (request: LeaveRequest) => {
     const employeeId = request.employeeId || request.employee?.id;
@@ -713,15 +721,25 @@ export default function LeavesView() {
         </button>
       </div>
 
-      {typeof eligibility?.eligible === "boolean" && !eligibility.eligible && !isAdminRole && <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-bold">Paid leave is not available yet</p><p className="mt-1 text-xs leading-5 text-amber-800">Paid leave and monthly permissions unlock after your {eligibility.probationMonths ?? 0}-month company eligibility period. {eligibility.remainingDays ?? 0} day(s) remain. Unpaid leave remains available for exceptional cases.</p>{!canApplyLeave && <p className="mt-2 text-xs font-bold text-amber-900">Your company has not configured an unpaid leave type yet. Please contact HR.</p>}</div></div>}
+      {typeof eligibility?.eligible === "boolean" && !eligibility.eligible && !isAdminRole && <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-bold">Paid leave is not available yet</p><p className="mt-1 text-xs leading-5 text-amber-800">Paid leave and monthly permissions unlock after your {eligibility.probationMonths ?? 0}-month company eligibility period{eligibility.eligibleFrom ? `, from ${new Date(eligibility.eligibleFrom).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : ""}. {eligibility.remainingDays ?? 0} day(s) remain. Unpaid leave remains available for exceptional cases.</p>{!canApplyLeave && <p className="mt-2 text-xs font-bold text-amber-900">Your company has not configured an unpaid leave type yet. Please contact HR.</p>}</div></div>}
       {typeof eligibility?.eligible === "boolean" && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"><div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Monthly permission</p><p className="mt-1 text-2xl font-bold text-indigo-950">{eligibility.monthlyPermissionHours ?? 0} hrs</p><p className="mt-1 text-xs text-indigo-700">Company allowance</p></div><div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Eligibility status</p><p className="mt-1 text-sm font-bold text-slate-900">{eligibility.eligible ? "Active" : "Waiting period"}</p><p className="mt-1 text-xs text-slate-500">{eligibility.eligible ? "Leave and permission access is open" : `Unlocks in ${eligibility.remainingDays ?? 0} days`}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Policy window</p><p className="mt-1 text-sm font-bold text-slate-900">{eligibility.probationMonths ?? 0} months</p><p className="mt-1 text-xs text-slate-500">Configured by your company</p></div><div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Paid leave carry-forward</p><p className="mt-1 text-2xl font-bold text-emerald-950">{paidLeaveSummary?.remainingDays ?? 0} days</p><p className="mt-1 text-xs text-emerald-700">{paidLeaveSummary?.monthlyAllowance ?? 1} day(s) earned monthly{paidLeaveSummary?.carryForward === false ? "; no carry-forward" : "; unused days carry forward"}</p></div></div>}
 
       {/* Leave Quota Balance Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {visibleBalances.length === 0 ? (
-          <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
-            {loading ? "Loading leave balances..." : canApplyLeave ? "No leave balance is available to display yet." : "No unpaid leave type is configured. Please contact HR."}
-          </div>
+          loading ? (
+            Array.from({ length: 4 }, (_, index) => (
+              <div key={`balance-skeleton-${index}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs" aria-hidden="true">
+                <div className="skeleton-shimmer h-3 w-2/5 rounded-md" />
+                <div className="mt-4 skeleton-shimmer h-8 w-1/3 rounded-md" />
+                <div className="mt-3 skeleton-shimmer h-3 w-3/5 rounded-md" />
+              </div>
+            ))
+          ) : (
+            <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
+              {canApplyLeave ? "No leave balance is available to display yet." : "No unpaid leave type is configured. Please contact HR."}
+            </div>
+          )
         ) : (
           visibleBalances.map((b) => (
             <div key={b.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
@@ -778,23 +796,56 @@ export default function LeavesView() {
           {editingTypeId && <button type="button" onClick={() => { setEditingTypeId(null); setNewTypeName(""); setNewTypeCode(""); setNewTypeDays("12"); setNewTypeIsPaid(true); }} className="px-3 py-2 rounded-xl border font-semibold">Cancel</button>}
           <button
             type="button"
-            disabled={carryingForward}
+            disabled={carryingForward !== null}
             onClick={async () => {
               const y = new Date().getFullYear();
-              setCarryingForward(true);
+              setCarryingForward("carry");
               try {
                 const res = await leavesApi.carryForward({ fromYear: y - 1, toYear: y, maxDays: 15 });
-                if (res?.success) toast.success(`Carried ${res.data?.balancesUpdated || 0} balances`);
+                if (res?.success) {
+                  toast.success(`Carried ${res.data?.balancesUpdated || 0} balances`);
+                  setBalanceRefresh((value) => value + 1);
+                  void loadData();
+                }
                 else toast.error(res?.message || "Could not carry forward balances");
               } catch (err: any) {
                 toast.error(err?.response?.data?.message || err?.message || "Could not carry forward balances");
               } finally {
-                setCarryingForward(false);
+                setCarryingForward(null);
               }
             }}
-            className="px-3 py-2 rounded-xl border font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+            className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold disabled:cursor-not-allowed disabled:opacity-60 transition-all duration-200 ease-out enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:active:translate-y-0 enabled:active:scale-95 motion-reduce:transition-none motion-reduce:enabled:hover:translate-y-0 enabled:hover:border-indigo-400 enabled:hover:bg-indigo-50 enabled:hover:text-indigo-700"
           >
-            {carryingForward ? "Carrying..." : "Carry forward last year"}
+            <ArrowRight aria-hidden="true" className={`h-3.5 w-3.5 transition-transform duration-200 group-enabled:group-hover:translate-x-1 motion-reduce:transition-none ${carryingForward === "carry" ? "hidden" : ""}`} />
+            {carryingForward === "carry" && <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
+            {carryingForward === "carry" ? "Carrying..." : "Carry forward last year"}
+          </button>
+          <button
+            type="button"
+            disabled={carryingForward !== null}
+            title="Create new-year paid leave balances without transferring unused days from last year"
+            onClick={async () => {
+              const y = new Date().getFullYear();
+              if (!window.confirm(`Start fresh ${y} balances? Days carried over from ${y - 1} will be removed for every employee. Used days stay as they are.`)) return;
+              setCarryingForward("fresh");
+              try {
+                const res = await leavesApi.carryForward({ fromYear: y - 1, toYear: y, maxDays: 0 });
+                if (res?.success) {
+                  toast.success(`Started fresh balances for ${res.data?.balancesUpdated || 0} employee leave types`);
+                  setBalanceRefresh((value) => value + 1);
+                  void loadData();
+                }
+                else toast.error(res?.message || "Could not create fresh leave balances");
+              } catch (err: any) {
+                toast.error(err?.response?.data?.message || err?.message || "Could not create fresh leave balances");
+              } finally {
+                setCarryingForward(null);
+              }
+            }}
+            className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold disabled:cursor-not-allowed disabled:opacity-60 transition-all duration-200 ease-out enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:active:translate-y-0 enabled:active:scale-95 motion-reduce:transition-none motion-reduce:enabled:hover:translate-y-0 enabled:hover:border-amber-400 enabled:hover:bg-amber-50 enabled:hover:text-amber-800"
+          >
+            <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${carryingForward === "fresh" ? "animate-spin" : "transition-transform duration-500 group-enabled:group-hover:rotate-180 motion-reduce:transition-none"}`} />
+            {carryingForward === "fresh" ? "Starting..." : "Start fresh year (no carryover)"}
           </button>
           {leaveTypes.map((t) => (
             <span key={t.id} className="inline-flex items-center gap-1 rounded-lg bg-slate-50 p-1">
@@ -880,7 +931,7 @@ export default function LeavesView() {
                 </div>
                 <div className="max-h-[216px] divide-y divide-white/10 overflow-y-auto">
                   {loadingTeamBalances ? (
-                    <div className="flex items-center justify-center gap-2 px-3 py-8 text-xs text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Loading employees...</div>
+                    <div className="space-y-2 p-3" aria-busy="true" aria-label="Loading employee leave balances">{[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-white/10" />)}</div>
                   ) : filteredTeamLeaveBalances.length === 0 ? (
                     <p className="px-3 py-4 text-xs text-slate-300">No employees match this search or branch.</p>
                   ) : filteredTeamLeaveBalances.map((row: any) => {
@@ -910,7 +961,7 @@ export default function LeavesView() {
           {!selectedBalanceEmployeeId ? (
             <div className="mt-5 rounded-2xl border border-dashed border-white/15 bg-white/5 px-4 py-5 text-center text-xs text-slate-300">Choose an employee to view their current leave balance and pending reservations.</div>
           ) : loadingEmployeeBalance ? (
-            <div className="mt-5 flex items-center gap-2 rounded-2xl bg-white/5 px-4 py-5 text-xs text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Loading balance...</div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading selected employee leave balance">{[0, 1, 2, 3].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-white/10" />)}</div>
           ) : (
             <div className="mt-5 space-y-3"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Available</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.remaining}<span className="ml-1 text-xs font-medium text-slate-400">days</span></p><p className="mt-1 text-[11px] text-slate-400">Across leave types</p></div>
@@ -945,7 +996,7 @@ export default function LeavesView() {
               <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.06]">
                 <div className="grid gap-1 border-b border-white/10 px-2 py-2 text-[9px] font-bold uppercase tracking-wider text-indigo-200 sm:gap-2 sm:px-3" style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${leaveTypes.length}, minmax(52px, 1fr))` }}><span>Employee / code</span>{leaveTypes.map((type) => <span key={type.id} className="truncate text-center" title={type.name}>{type.code || type.name}</span>)}</div>
                 <div className="max-h-[420px] divide-y divide-white/10 overflow-y-auto">
-                  {loadingTeamBalances ? <div className="flex items-center justify-center gap-2 px-3 py-8 text-xs text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Loading employees...</div> : filteredTeamLeaveBalances.length === 0 ? <p className="px-3 py-4 text-xs text-slate-300">No employees match this search or branch.</p> : filteredTeamLeaveBalances.map((row: any) => {
+                  {loadingTeamBalances ? <div className="space-y-2 p-3" aria-busy="true" aria-label="Loading employees">{[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-white/10" />)}</div> : filteredTeamLeaveBalances.length === 0 ? <p className="px-3 py-4 text-xs text-slate-300">No employees match this search or branch.</p> : filteredTeamLeaveBalances.map((row: any) => {
                     const employee = row.employee || row;
                     const selected = selectedBalanceEmployeeId === employee.id;
                     return <button key={employee.id} type="button" onClick={() => setSelectedBalanceEmployeeId(employee.id)} className={`grid w-full items-center gap-1 px-2 py-3 text-left transition sm:gap-2 sm:px-3 ${selected ? "bg-indigo-400/20" : "hover:bg-white/10"}`} style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${leaveTypes.length}, minmax(52px, 1fr))` }}><span className="min-w-0"><span className="block truncate text-xs font-bold text-white">{employee.firstName} {employee.lastName || ""}</span><span className="mt-0.5 block truncate text-[10px] text-slate-300">{employee.employeeCode || "No employee code"}</span></span>{leaveTypes.map((type) => <span key={type.id} className="text-center text-sm font-bold tabular-nums text-emerald-200">{balanceRemainingForType(row, type)} d</span>)}</button>;
@@ -955,7 +1006,7 @@ export default function LeavesView() {
             </div>
 
             <div className="min-w-0">
-              {!selectedBalanceEmployeeId ? <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/5 px-4 text-center text-xs text-slate-300">Click an employee to view the result.</div> : loadingEmployeeBalance ? <div className="flex min-h-[320px] items-center justify-center gap-2 rounded-2xl bg-white/5 text-xs text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Loading balance...</div> : <div className="space-y-3">
+              {!selectedBalanceEmployeeId ? <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/5 px-4 text-center text-xs text-slate-300">Click an employee to view the result.</div> : loadingEmployeeBalance ? <div className="grid min-h-[320px] content-start gap-3 p-3 sm:grid-cols-2" aria-busy="true" aria-label="Loading balance">{[0, 1, 2, 3].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-white/10" />)}</div> : <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Selected employee</p><p className="truncate text-base font-bold">{selectedEmployeeBalance?.employee?.firstName} {selectedEmployeeBalance?.employee?.lastName || ""}</p></div><button type="button" onClick={() => setBalanceRefresh((value) => value + 1)} className="rounded-xl p-2 text-indigo-200 hover:bg-white/10" aria-label="Refresh selected employee balance"><RefreshCw className="h-4 w-4" /></button></div>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Available</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.remaining}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-indigo-400/20 bg-indigo-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Used</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.used}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Pending</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.pending}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Total allocation</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.total}<span className="ml-1 text-xs text-slate-400">days</span></p></div></div>
                 <div className="grid gap-3 sm:grid-cols-2">{(selectedEmployeeBalance?.balances || []).map((balance: any) => <div key={balance.id} className="rounded-2xl border border-white/10 bg-white/[0.08] p-4"><div className="flex items-start justify-between gap-2"><p className="truncate text-sm font-bold">{balance.leaveType?.name || "Leave"}</p><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${balance.leaveType?.isPaid ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200"}`}>{balance.leaveType?.isPaid ? "PAID" : "UNPAID"}</span></div><p className="mt-4 text-2xl font-bold">{balance.remainingDays}<span className="ml-1 text-xs text-slate-400">days</span></p><p className="mt-1 text-[11px] text-slate-400">{balance.usedDays} used · {balance.pendingDays || 0} pending · {balance.allocatedDays} total</p></div>)}</div>
@@ -1203,13 +1254,22 @@ export default function LeavesView() {
                   <th className="py-3.5 px-4">Review Note</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-10 text-slate-500">
-                      Loading leave applications...
-                    </td>
-                  </tr>
+              <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+                {loading && myRequests.length === 0 ? (
+                  Array.from({ length: 4 }, (_, index) => (
+                    <tr key={`leave-request-skeleton-${index}`} aria-hidden="true">
+                      <td colSpan={6} className="px-4 py-4">
+                        <div className="grid grid-cols-2 gap-4 md:grid-cols-6">
+                          <span className="skeleton-shimmer h-4 rounded-md" />
+                          <span className="skeleton-shimmer h-4 rounded-md" />
+                          <span className="skeleton-shimmer h-4 rounded-md" />
+                          <span className="skeleton-shimmer h-4 rounded-md" />
+                          <span className="skeleton-shimmer h-6 w-20 rounded-full" />
+                          <span className="skeleton-shimmer h-4 rounded-md" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
                 ) : myRequests.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-12 text-slate-500">

@@ -165,7 +165,7 @@ function IndividualSalaryView() {
           Active employees
         </div>
         {loading ? (
-          <p className="p-6 text-xs text-slate-500">Loading…</p>
+          <div className="space-y-2 p-3" aria-busy="true" aria-label="Loading active employees">{[0, 1, 2, 3, 4].map((item) => <div key={item} className="skeleton-shimmer h-14 rounded-xl" />)}</div>
         ) : (
           <>
             <div className="space-y-2 border-b border-slate-100 p-3">

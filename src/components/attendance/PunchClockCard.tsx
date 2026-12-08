@@ -296,7 +296,7 @@ const HERO =
 export interface TodayPanelProps {
   firstName: string;
   attendance?: Partial<Attendance>;
-  shift: { name?: string; startTime?: string; endTime?: string; flexiblePunching?: boolean } | null;
+  shift: { name?: string; startTime?: string; endTime?: string; overtimeStartTime?: string | null; flexiblePunching?: boolean } | null;
   hasCheckedIn: boolean;
   hasCheckedOut: boolean;
   punchingClosed?: boolean;
@@ -326,10 +326,10 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
   const [tick, setTick] = useState(() => fixedNow ?? Date.now());
   const working = hasCheckedIn && !hasCheckedOut;
   useEffect(() => {
-    if (fixedNow !== undefined || (!working && !activeOvertimeSession)) return;
-    const id = window.setInterval(() => setTick(Date.now()), 1000);
+    if (fixedNow !== undefined || (!working && !activeOvertimeSession && !approvedOvertimeRequest)) return;
+    const id = window.setInterval(() => setTick(Date.now()), activeOvertimeSession || working ? 1000 : 15000);
     return () => window.clearInterval(id);
-  }, [fixedNow, working, activeOvertimeSession]);
+  }, [fixedNow, working, activeOvertimeSession, approvedOvertimeRequest]);
   const now = fixedNow ?? tick;
   const afternoonLeaveActive = halfDayLeaveActive && !hasCheckedIn;
 
@@ -348,6 +348,30 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
   const overtimeElapsedMinutes = activeOvertimeSession?.otCheckIn
     ? Math.max(0, (now - new Date(activeOvertimeSession.otCheckIn).getTime()) / 60000)
     : 0;
+  const plannedOtStart = approvedOvertimeRequest?.plannedStartTime || "";
+  const parseClockMinutes = (value?: string | null) => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || "").trim());
+    if (!match) return null;
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+  };
+  const indiaClock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: INDIA_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(now));
+  const [indiaHour, indiaMinute] = indiaClock.split(":").map(Number);
+  const currentIndiaMinutes = indiaHour * 60 + indiaMinute;
+  const plannedOtMinutes = parseClockMinutes(plannedOtStart);
+  const overtimeStartAvailable = plannedOtMinutes !== null && currentIndiaMinutes >= plannedOtMinutes;
+  const eligibleOtStart = shift?.overtimeStartTime || (shift?.endTime ? (() => {
+    const endMinutes = parseClockMinutes(shift.endTime);
+    if (endMinutes === null) return "";
+    const eligibleMinutes = (endMinutes + 60) % 1440;
+    return `${String(Math.floor(eligibleMinutes / 60)).padStart(2, "0")}:${String(eligibleMinutes % 60).padStart(2, "0")}`;
+  })() : "");
 
   const state = activeOvertimeSession
     ? { label: "Overtime running", dot: "bg-indigo-400 animate-pulse" }
@@ -481,12 +505,11 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 <button
                   type="button"
                   onClick={onStartOvertime}
-                  disabled={busy || overtimeBusy}
-                  className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 disabled:opacity-50"
+                  disabled={busy || overtimeBusy || !overtimeStartAvailable}
+                  className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-950/70 disabled:text-indigo-100/60 disabled:shadow-none"
                 >
                   {overtimeBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Timer className="h-4 w-4" />}
-                  Start overtime
-                  {approvedOvertimeRequest.plannedStartTime ? ` (${approvedOvertimeRequest.plannedStartTime})` : ""}
+                  {overtimeStartAvailable ? "Start overtime" : `OT starts at ${formatTime(plannedOtStart)} IST`}
                 </button>
               )}
             </div>
@@ -499,6 +522,20 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
             {punchingClosed && !hasCheckedIn && !hasApprovedShoot && !hasFlexiblePunching && (
               <p className="mt-3 max-w-md text-xs text-amber-300" role="status">
                 {punchingClosedReason || "Punch-in is unavailable after the shift end time."}
+              </p>
+            )}
+            {hasCheckedOut && !approvedOvertimeRequest && !activeOvertimeSession && (
+              <div className="mt-4 max-w-xl rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs leading-5 text-slate-300">
+                {eligibleOtStart && !shift?.flexiblePunching ? (
+                  <><span className="font-semibold text-white">OT eligible from {formatTime(eligibleOtStart)} IST.</span> Without an approved OT request and a separate OT punch session, a late regular punch-out is attendance time only; no OT is added to payroll.</>
+                ) : (
+                  <><span className="font-semibold text-white">No approved OT request.</span> Regular attendance is saved as usual; overtime is added to payroll only from an approved, completed OT punch session.</>
+                )}
+              </div>
+            )}
+            {hasCheckedOut && approvedOvertimeRequest && !activeOvertimeSession && !overtimeStartAvailable && (
+              <p className="mt-3 max-w-xl text-xs leading-5 text-indigo-200" role="status" aria-live="polite">
+                Approved OT is ready. The separate OT punch opens at {formatTime(plannedOtStart)} IST; the regular shift punch-out stays unchanged.
               </p>
             )}
           </div>
