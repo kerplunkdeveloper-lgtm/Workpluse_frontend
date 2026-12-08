@@ -137,9 +137,9 @@ export default function CompanyLeavePanel({ canManage }: { canManage: boolean })
 
   if (loading) {
     return (
-      <div className="py-16 flex flex-col items-center text-slate-500">
-        <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mb-2" />
-        Loading company leave…
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5" aria-busy="true" aria-label="Loading company leave">
+        <div className="skeleton-shimmer h-[420px] rounded-3xl lg:col-span-2" />
+        <div className="space-y-3 lg:col-span-3">{Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton-shimmer h-24 rounded-2xl" />)}</div>
       </div>
     );
   }

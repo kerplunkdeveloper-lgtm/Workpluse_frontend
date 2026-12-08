@@ -63,7 +63,7 @@ interface AttendanceContextType {
   endLunch: () => Promise<boolean>;
   wfhCheckIn: (note?: string) => Promise<boolean>;
   triggerSync: () => Promise<void>;
-  refreshStatus: () => Promise<void>;
+  refreshStatus: (background?: boolean) => Promise<void>;
 }
 
 const AttendanceContext = createContext<AttendanceContextType | undefined>(undefined);

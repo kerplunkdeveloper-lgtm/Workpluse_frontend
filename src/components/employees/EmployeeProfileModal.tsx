@@ -450,9 +450,7 @@ export default function EmployeeProfileModal({
                 </div>
               )}
               {profileLoading && (
-                <p className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading full profile...
-                </p>
+                <div aria-busy="true" aria-label="Loading full employee profile" className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-36 rounded-2xl" />)}</div>
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <ProfileCard icon={<User className="w-4 h-4 text-indigo-600" />} title="Personal Details">
@@ -497,10 +495,7 @@ export default function EmployeeProfileModal({
             /* ASSETS TAB */
             <div className="space-y-6">
               {assetsLoading ? (
-                <div className="py-16 text-center text-slate-500">
-                  <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto mb-2" />
-                  <p className="text-xs">Loading assigned assets...</p>
-                </div>
+                <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Loading assigned assets">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-28 rounded-2xl" />)}</div>
               ) : !empAssets?.assignedAssets || empAssets.assignedAssets.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <Box className="w-12 h-12 text-slate-400 mx-auto mb-3" />

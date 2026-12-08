@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, ExternalLink, MapPin, Pencil, Satellite, Map as MapIcon, X, Plus, Minus, Loader2 } from "lucide-react";
+import { AlertCircle, ExternalLink, MapPin, Pencil, Satellite, Map as MapIcon, X, Plus, Minus } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import { formatMapRadius, googleMapsErrorMessage, isValidCoordinate, loadGoogleMaps } from "@/lib/googleMaps";
 
@@ -28,7 +28,7 @@ export default function BranchMapViewer({ name, address, lat, lng, radiusMeters,
   useEffect(() => { if (mapRef.current) mapRef.current.setMapTypeId(satellite ? "satellite" : "roadmap"); }, [satellite]);
   return <Modal z={60} onClose={onClose}><div role="dialog" aria-modal="true" aria-label={`${name} on the map`} className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(88vh,720px)] sm:max-w-4xl sm:rounded-3xl sm:border sm:border-slate-200">
     <div className="relative isolate min-h-0 flex-1 bg-slate-100"><div ref={containerRef} className="absolute inset-0 h-full w-full" />
-      {!ready && !error && <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90"><Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />Loading Google Map...</div>}
+      {!ready && !error && <div aria-busy="true" aria-label="Loading map" className="skeleton-shimmer absolute inset-0 z-10" />}
       {error && <div role="alert" className="absolute inset-x-4 top-4 z-20 rounded-2xl border border-rose-200 bg-white p-4 text-sm text-rose-700 shadow-lg"><AlertCircle className="mr-2 inline h-5 w-5" />{error}</div>}
       <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[70%] rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-lg ring-1 ring-black/5"><p className="truncate text-sm font-semibold text-slate-900">{name}</p><p className="mt-0.5 text-[11px] font-semibold text-indigo-600">Employees can punch in within {formatMapRadius(radiusMeters)}</p></div>
       <button type="button" onClick={onClose} aria-label="Close map" className={`${roundButton} absolute right-3 top-3 z-10`}><X className="h-4 w-4" /></button><div className="absolute right-3 top-16 z-10 flex flex-col gap-2"><button type="button" onClick={() => setSatellite((value) => !value)} aria-label={satellite ? "Switch to the street map" : "Switch to satellite view"} className={roundButton}>{satellite ? <MapIcon className="h-4 w-4" /> : <Satellite className="h-4 w-4" />}</button><div className="flex flex-col overflow-hidden rounded-full bg-white shadow-lg"><button type="button" onClick={() => mapRef.current?.setZoom((mapRef.current.getZoom() || 15) + 1)} aria-label="Zoom in" className="flex h-10 w-10 items-center justify-center"><Plus className="h-4 w-4" /></button><div className="h-px bg-slate-100" /><button type="button" onClick={() => mapRef.current?.setZoom((mapRef.current.getZoom() || 15) - 1)} aria-label="Zoom out" className="flex h-10 w-10 items-center justify-center"><Minus className="h-4 w-4" /></button></div></div>

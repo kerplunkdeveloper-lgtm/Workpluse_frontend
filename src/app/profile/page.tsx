@@ -164,10 +164,7 @@ export default function ProfilePage() {
     return (
       <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR", "EMPLOYEE"]}>
         <AppLayout>
-          <div className="py-20 flex flex-col items-center justify-center text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-2" />
-            <p className="text-sm">Loading employee profile...</p>
-          </div>
+          <div className="space-y-5 p-4" aria-busy="true" aria-label="Loading employee profile"><div className="skeleton-shimmer h-24 rounded-3xl" /><div className="grid gap-4 md:grid-cols-2"><div className="skeleton-shimmer h-56 rounded-2xl" /><div className="skeleton-shimmer h-56 rounded-2xl" /></div><div className="skeleton-shimmer h-40 rounded-2xl" /></div>
         </AppLayout>
       </ProtectedRoute>
     );
@@ -338,10 +335,7 @@ export default function ProfilePage() {
             </div>
 
             {exitLoading ? (
-              <div className="py-12 text-center text-slate-500">
-                <Loader2 className="w-6 h-6 animate-spin text-rose-500 mx-auto mb-2" />
-                <p className="text-xs">Loading separation records...</p>
-              </div>
+              <div className="space-y-3" aria-busy="true" aria-label="Loading separation records">{[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-20 rounded-2xl" />)}</div>
             ) : activeExit ? (
               <div className="space-y-6">
                 {/* Active Exit Status Banner */}
@@ -717,10 +711,7 @@ export default function ProfilePage() {
               </div>
 
               {assetsLoading ? (
-                <div className="py-16 text-center text-slate-500">
-                  <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto mb-2" />
-                  <p className="text-xs">Loading your assigned equipment...</p>
-                </div>
+                <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading your assigned equipment">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-32 rounded-2xl" />)}</div>
               ) : !myAssets?.assignedAssets || myAssets.assignedAssets.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <Box className="w-12 h-12 text-slate-400 mx-auto mb-3" />

@@ -79,7 +79,7 @@ export default function EmployeeDocumentRequirementsSetting() {
           Save requirements
         </button>
       </div>
-      {loading ? <div className="py-6 text-xs text-slate-500">Loading document options…</div> : (
+      {loading ? <div className="space-y-2 py-2" aria-busy="true" aria-label="Loading document options">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-shimmer h-12 rounded-xl" />)}</div> : (
         <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {DOCUMENTS.map(([type, label]) => {
             const mandatory = selected.includes(type);

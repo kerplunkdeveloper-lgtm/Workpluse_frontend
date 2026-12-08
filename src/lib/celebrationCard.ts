@@ -17,7 +17,7 @@ export const CARD_STYLES = [
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
 
 export const defaultBackground = (kind: "Birthday" | "Work anniversary") =>
-  kind === "Birthday" ? "/celebrations/birthday.svg" : "/celebrations/anniversary.svg";
+  kind === "Birthday" ? "/celebrations/birthday-v2.webp" : "/celebrations/anniversary-v2.webp";
 
 export const overlayCss = (styleId: CardStyleId) => {
   const style = CARD_STYLES.find((item) => item.id === styleId) ?? CARD_STYLES[0];

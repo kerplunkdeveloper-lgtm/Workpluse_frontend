@@ -96,6 +96,7 @@ import {
 } from "./dashboardUtils";
 import { LiveClock } from "./LiveClock";
 import PendingDocumentVerificationCard from "./PendingDocumentVerificationCard";
+import SetupChecklist from "@/components/onboarding/SetupChecklist";
 
 const ABSENT_META = {
   label: "Not Punched",
@@ -572,6 +573,7 @@ export default function DashboardOverview() {
   );
   const totalEmployees = counts.total;
   const presentCount = counts.present;
+  const officePresentCount = counts.officePresent;
   const wfhCount = counts.wfh;
   const leaveCount = counts.onLeave;
   const lateCount = counts.late;
@@ -729,7 +731,10 @@ export default function DashboardOverview() {
     const q = searchQuery.trim().toLowerCase();
     const source = branchFilter === "ALL" ? roster : branchRoster || [];
     return source.filter((person) => {
-      if (person.status !== activeBreakdownTab) return false;
+      const matchesTab = activeBreakdownTab === "PRESENT"
+        ? person.status === "PRESENT" || person.status === "LATE"
+        : person.status === activeBreakdownTab;
+      if (!matchesTab) return false;
       if (!q) return true;
       return (
         person.name.toLowerCase().includes(q) ||
@@ -798,8 +803,8 @@ export default function DashboardOverview() {
     ? [
         {
           key: "PRESENT" as const,
-          count: presentCount,
-          percent: presentPercentage,
+          count: officePresentCount,
+          percent: pct(officePresentCount),
         },
         { key: "REMOTE" as const, count: wfhCount, percent: wfhPercentage },
         {
@@ -1102,6 +1107,19 @@ export default function DashboardOverview() {
             Enter Unlock Code
           </button>
         </div>
+      )}
+
+      {isAdmin && (
+        <SetupChecklist
+          organizationId={user?.organization?.id}
+          hasCompanyProfile={Boolean(
+            String(user?.organization?.name || "").trim() &&
+            (String(user?.organization?.email || "").trim() ||
+              String(user?.organization?.phone || "").trim()),
+          )}
+          isPlanLocked={isPlanLocked}
+          onUnlock={() => setShowUnlockModal(true)}
+        />
       )}
 
       <section className="wp-dashboard-hero relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-6 sm:p-9 shadow-2xl border border-slate-800">
@@ -2129,7 +2147,7 @@ export default function DashboardOverview() {
               <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
                 <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500"><span>Employee</span><span>Missing / rejected</span><span>Progress</span></div>
                 <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain">
-                  {missingDocumentLoading ? <div className="px-3 py-8 text-center text-xs text-slate-500">Loading branch compliance…</div> : missingDocumentData.employees.length === 0 ? <div className="px-3 py-8 text-center text-xs font-semibold text-emerald-700">No incomplete profiles in this branch.</div> : missingDocumentData.employees.map((row: any) => <div key={row.employee.id} className="grid grid-cols-1 items-center gap-1 px-3 py-2.5 text-xs transition hover:bg-amber-50 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-3"><span className="min-w-0"><span className="block truncate font-bold text-slate-900">{fullEmployeeName(row.employee)}</span><span className="block truncate text-[10px] text-slate-500">{row.employee.employeeCode || "No employee code"} · {row.employee.branch?.name || "No branch"}</span></span><span className="min-w-0 truncate font-semibold text-amber-800" title={row.missing.map((item: any) => item.label).join(", ")}>{row.missing.map((item: any) => item.label).join(", ")}</span><span className="whitespace-nowrap font-bold text-slate-700">{row.uploadedMandatory}/{row.totalMandatory}</span></div>)}
+                  {missingDocumentLoading ? <div className="space-y-2 p-3" aria-busy="true" aria-label="Loading branch compliance">{[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-12 rounded-xl" />)}</div> : missingDocumentData.employees.length === 0 ? <div className="px-3 py-8 text-center text-xs font-semibold text-emerald-700">No incomplete profiles in this branch.</div> : missingDocumentData.employees.map((row: any) => <div key={row.employee.id} className="grid grid-cols-1 items-center gap-1 px-3 py-2.5 text-xs transition hover:bg-amber-50 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-3"><span className="min-w-0"><span className="block truncate font-bold text-slate-900">{fullEmployeeName(row.employee)}</span><span className="block truncate text-[10px] text-slate-500">{row.employee.employeeCode || "No employee code"} · {row.employee.branch?.name || "No branch"}</span></span><span className="min-w-0 truncate font-semibold text-amber-800" title={row.missing.map((item: any) => item.label).join(", ")}>{row.missing.map((item: any) => item.label).join(", ")}</span><span className="whitespace-nowrap font-bold text-slate-700">{row.uploadedMandatory}/{row.totalMandatory}</span></div>)}
                 </div>
               </div>)}
               </>

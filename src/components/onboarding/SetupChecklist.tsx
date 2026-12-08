@@ -19,8 +19,11 @@ import { unwrapList } from "@/lib/utils";
 
 interface SetupChecklistProps {
   organizationId?: string;
+  hasCompanyProfile: boolean;
   isPlanLocked: boolean;
   onUnlock: () => void;
+  /** Keeps the checklist on screen (Settings): no hide button, shown even when complete. */
+  persistent?: boolean;
 }
 
 interface SetupStep {
@@ -40,6 +43,7 @@ interface SetupCounts {
   shifts: number;
   employees: number;
   holidays: number;
+  overtimeReady: boolean;
 }
 
 const storageKey = (organizationId?: string) => `wp-setup-dismissed:${organizationId || "workspace"}`;
@@ -57,7 +61,7 @@ const readDismissed = (organizationId?: string) => {
  * live data (not stored flags), so it stays correct if records are deleted
  * or created from another screen, and it disappears once setup is complete.
  */
-export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock }: SetupChecklistProps) {
+export default function SetupChecklist({ organizationId, hasCompanyProfile, isPlanLocked, onUnlock, persistent = false }: SetupChecklistProps) {
   const [counts, setCounts] = useState<SetupCounts | null>(null);
   const [failed, setFailed] = useState(false);
   const [dismissed, setDismissed] = useState(true);
@@ -83,31 +87,44 @@ export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock 
       setFailed(true);
       return;
     }
+    const shiftRows = shifts.status === "fulfilled"
+      ? unwrapList<{ flexiblePunching?: boolean; overtimeStartTime?: string | null }>(shifts.value)
+      : [];
     setCounts({
       branches: size(branches),
       departments: size(departments),
       shifts: size(shifts),
       employees: size(employees),
       holidays: size(holidays),
+      overtimeReady: shiftRows.length > 0 && shiftRows.every((shift) => shift.flexiblePunching || Boolean(shift.overtimeStartTime)),
     });
   }, []);
 
   useEffect(() => {
-    if (dismissed) return;
+    if (dismissed && !persistent) return;
     queueMicrotask(() => void load());
-  }, [dismissed, load]);
+  }, [dismissed, persistent, load]);
 
   const steps: SetupStep[] = useMemo(() => {
     const c = counts;
     return [
       {
+        id: "company",
+        title: "Complete company profile",
+        detail: "Confirm your company name and contact details before inviting your team.",
+        done: hasCompanyProfile,
+        icon: Building2,
+        href: "/settings",
+        actionLabel: "Review company",
+      },
+      {
         id: "plan",
-        title: "Activate your plan",
-        detail: "Enter the unlock code from your activation email to enable payroll and geofencing.",
+        title: "Activate workspace access",
+        detail: "Unlock the workspace plan to use the features included in your subscription.",
         done: !isPlanLocked,
         icon: KeyRound,
         onAction: onUnlock,
-        actionLabel: "Enter code",
+        actionLabel: "Unlock workspace",
       },
       {
         id: "branch",
@@ -130,17 +147,26 @@ export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock 
       {
         id: "shift",
         title: "Define a work shift",
-        detail: "Start time, end time and grace period decide who is late or absent.",
+        detail: "Set work hours, grace, breaks, and working days for your team.",
         done: (c?.shifts ?? 0) > 0,
         icon: Clock3,
         href: "/shifts",
         actionLabel: "Create shift",
       },
       {
+        id: "overtime",
+        title: "Review overtime eligibility",
+        detail: "Set each fixed shift's OT start. Planned OT requires approval and a separate punch session.",
+        done: c?.overtimeReady ?? false,
+        icon: Clock3,
+        href: "/policy#overtime-policy",
+        actionLabel: "Set OT policy",
+      },
+      {
         id: "team",
         title: "Bring in your team",
-        detail: "Invite people one by one, or import a spreadsheet. Each person gets a welcome email.",
-        done: (c?.employees ?? 0) > 1,
+        detail: "Invite employees or import your employee list, then assign shifts and branches.",
+        done: (c?.employees ?? 0) > 0,
         icon: Users,
         href: "/employees",
         actionLabel: "Add people",
@@ -155,7 +181,7 @@ export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock 
         actionLabel: "Add holidays",
       },
     ];
-  }, [counts, isPlanLocked, onUnlock]);
+  }, [counts, hasCompanyProfile, isPlanLocked, onUnlock]);
 
   const completed = steps.filter((s) => s.done).length;
   const allDone = counts !== null && completed === steps.length;
@@ -169,7 +195,7 @@ export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock 
     setDismissed(true);
   };
 
-  if (dismissed || allDone) return null;
+  if (!persistent && (dismissed || allDone)) return null;
 
   if (failed) {
     return (
@@ -204,20 +230,20 @@ export default function SetupChecklist({ organizationId, isPlanLocked, onUnlock 
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="setup-checklist-title" className="font-serif text-xl font-semibold tracking-tight text-slate-950">
-            Finish setting up your workspace
+            Get your workspace ready
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            {completed} of {steps.length} steps done. Most teams finish in about ten minutes.
+            {completed} of {steps.length} setup steps complete. Your progress updates from workspace data.
           </p>
         </div>
-        <button
+        {!persistent && <button
           type="button"
           onClick={dismiss}
           aria-label="Hide setup checklist"
           className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
         >
           <X className="h-4 w-4" />
-        </button>
+        </button>}
       </div>
 
       <div

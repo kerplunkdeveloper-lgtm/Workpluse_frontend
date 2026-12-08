@@ -198,9 +198,7 @@ export default function CelebrationsView() {
         </div>
 
         {status === "loading" && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-16 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading your team&apos;s moments...
-          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading team celebrations">{Array.from({ length: 6 }, (_, index) => <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="skeleton-shimmer h-5 w-1/2 rounded-md" /><div className="mt-4 skeleton-shimmer h-4 w-3/4 rounded-md" /><div className="mt-5 skeleton-shimmer h-36 rounded-xl" /></div>)}</div>
         )}
 
         {status === "error" && (

@@ -49,3 +49,32 @@ export function playNotificationSound() {
     try { start(); } catch { /* Some browsers reject Web Audio after a locked-down gesture. */ }
   }
 }
+
+/** Louder repeating beeps for an overdue break or lunch. */
+export function playAlarmSound() {
+  const context = getAudioContext();
+  if (!context) return;
+
+  const start = () => {
+    const now = context.currentTime;
+    for (let i = 0; i < 6; i += 1) {
+      const at = now + i * 0.3;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+      gain.connect(context.destination);
+      const oscillator = context.createOscillator();
+      oscillator.type = "square";
+      oscillator.frequency.setValueAtTime(i % 2 ? 740 : 988, at);
+      oscillator.connect(gain);
+      oscillator.start(at);
+      oscillator.stop(at + 0.24);
+    }
+  };
+
+  if (context.state === "suspended") void context.resume().then(start).catch(() => {});
+  else {
+    try { start(); } catch { /* Audio stays blocked until the person interacts with the page. */ }
+  }
+}

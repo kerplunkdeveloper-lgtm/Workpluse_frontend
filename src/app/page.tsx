@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Hero, ProofBar, Features, Workflow, Offline, Security, FAQ, CtaBand, SiteFooter } from "@/components/landing/LandingSections";
 import { PricingClient } from "@/components/landing/PricingClient";
 import { SiteHeader } from "@/components/landing/SiteHeader";
+import { WorkflowVideoSection } from "@/components/landing/WorkflowVideoSection";
 import { FAQ as FAQ_ITEMS } from "@/components/landing/content";
 import type { SubscriptionPlanOption } from "@/types";
 import { absoluteUrl, SEO_INDEXING_ENABLED, SEO_SITE_URL } from "@/lib/seo";
@@ -55,6 +56,7 @@ export default async function LandingPage() {
         <ProofBar />
         <Features />
         <Workflow />
+        <WorkflowVideoSection />
         <Offline />
         <PricingClient initialPlans={plans} initialUnavailable={unavailable} />
         <Security />

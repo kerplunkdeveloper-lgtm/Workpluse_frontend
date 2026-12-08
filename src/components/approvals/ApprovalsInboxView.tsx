@@ -1239,10 +1239,7 @@ export default function ApprovalsInboxView() {
             </div>
           )}
         {loading ? (
-          <div className="py-16 text-center text-slate-500">
-            <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-indigo-500" />
-            Loading approval items...
-          </div>
+          <div className="space-y-3" aria-busy="true" aria-label="Loading approval items">{Array.from({ length: 5 }, (_, index) => <div key={index} className="skeleton-shimmer h-20 rounded-2xl" />)}</div>
         ) : activeTab === "CORRECTIONS" ? (
           <div className="space-y-4">
             {/* Status filter and search: every employee's requests, not only the pending ones */}
@@ -1297,9 +1294,7 @@ export default function ApprovalsInboxView() {
             </div>
 
             {corrLoading ? (
-              <div className="py-12 text-center text-slate-500">
-                <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-500" />
-              </div>
+              <div className="space-y-3" aria-busy="true" aria-label="Loading correction requests">{Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton-shimmer h-16 rounded-xl" />)}</div>
             ) : visibleCorrections.length === 0 ? (
               emptyNote(
                 corrSearch.trim()
@@ -1429,6 +1424,7 @@ export default function ApprovalsInboxView() {
               heads={[
                 "Employee",
                 "Date",
+                "Planned OT window (IST)",
                 "Overtime requested",
                 "Approve hours",
                 "Reason",
@@ -1440,6 +1436,11 @@ export default function ApprovalsInboxView() {
                   <PersonCell emp={ot.employee} />
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-700">
                     {dayOf(ot.attendance?.date || ot.createdAt)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-indigo-700">
+                    {ot.plannedStartTime && ot.plannedEndTime
+                      ? `${formatTime(ot.plannedStartTime)} – ${formatTime(ot.plannedEndTime)}`
+                      : "—"}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-900">
                     {minutesLabel(ot.requestedMinutes)}

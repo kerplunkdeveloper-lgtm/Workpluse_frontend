@@ -473,10 +473,7 @@ export default function EmployeeDocumentsView({
 
       {/* Documents Grid */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-          <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-3" />
-          <p className="text-sm font-medium">Loading employee documents...</p>
-        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading employee documents">{Array.from({ length: 6 }, (_, index) => <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="skeleton-shimmer h-5 w-2/5 rounded-md" /><div className="mt-4 skeleton-shimmer h-4 w-3/4 rounded-md" /><div className="mt-5 skeleton-shimmer h-20 rounded-xl" /></div>)}</div>
       ) : filteredChecklist.length === 0 ? (
         <div className="py-16 text-center text-slate-500 bg-white rounded-3xl border border-slate-200 shadow-xs">
           <FileText className="w-10 h-10 mx-auto mb-2 text-slate-400" />
@@ -885,10 +882,7 @@ export default function EmployeeDocumentsView({
             {/* Document Content View */}
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-100 min-h-[400px]">
               {previewLoading ? (
-                <div className="flex flex-col items-center gap-3 text-sm text-slate-500">
-                  <Loader2 className="h-7 w-7 animate-spin text-indigo-600" />
-                  Loading document…
-                </div>
+                <div aria-busy="true" aria-label="Loading document preview" className="skeleton-shimmer h-[min(70vh,650px)] w-full rounded-xl" />
               ) : previewUrl && (previewDoc.mimeType === "application/pdf" || (previewDoc.fileUrl || "").split(/[?#]/)[0].toLowerCase().endsWith(".pdf")) ? (
                 <iframe
                   src={previewUrl}

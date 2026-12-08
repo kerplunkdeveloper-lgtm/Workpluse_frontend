@@ -210,13 +210,9 @@ export default function ExpenseClaimsView() {
                 {isAdminOrManager && <th className="py-3.5 px-4 text-right">Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100" aria-busy={loading}>
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-10 text-slate-500">
-                    Loading claims...
-                  </td>
-                </tr>
+                Array.from({ length: 5 }, (_, index) => <tr key={`expense-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>)
               ) : claims.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-slate-500">

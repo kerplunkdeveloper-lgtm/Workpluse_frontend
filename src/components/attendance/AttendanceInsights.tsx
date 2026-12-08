@@ -196,11 +196,11 @@ export function TeamTodayView({ summary }: { summary: TeamSummary | null }) {
         <div>
           <h2 id="team-today-title" className="text-sm font-semibold text-slate-900">Team today</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {summary ? `${summary.currentlyClockedIn} of ${total} people are punched in right now` : "Loading the team…"}
+            {summary ? `${summary.currentlyClockedIn} of ${total} people are punched in right now` : <span className="skeleton-shimmer inline-block h-3 w-48 rounded-md align-middle" aria-label="Loading team attendance" />}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-3xl font-semibold tabular-nums tracking-tight text-slate-950">{summary ? `${summary.attendanceRate}%` : "—"}</p>
+          <p className="text-3xl font-semibold tabular-nums tracking-tight text-slate-950">{summary ? `${summary.attendanceRate}%` : <span className="skeleton-shimmer inline-block h-8 w-16 rounded-md align-middle" aria-label="Loading attendance rate" />}</p>
           <p className="text-xs text-slate-500">attendance rate</p>
         </div>
       </div>

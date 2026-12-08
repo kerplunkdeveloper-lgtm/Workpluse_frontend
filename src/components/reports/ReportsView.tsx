@@ -6,6 +6,7 @@ import { formatDate, formatTime, formatDurationMinutes, todayLocalKey } from "@/
 import { BarChart3, Download, Calendar, CheckCircle2, Clock, Home, XCircle, CalendarDays, Printer, Search, RefreshCw, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import AttendanceReportPdfModal from "./AttendanceReportPdfModal";
+import PauseOverrunReport from "./PauseOverrunReport";
 import DatePicker from "@/components/ui/DatePicker";
 import MonthYearPicker, { MONTHS } from "@/components/ui/MonthYearPicker";
 import { formatHm, totalAttendanceMinutes } from "@/components/attendance/attendanceUtils";
@@ -92,7 +93,7 @@ export default function ReportsView() {
       a.checkOut ? formatTime(a.checkOut) : "-",
       a.breakMinutes || "0",
       a.lunchMinutes || "0",
-      formatHm(totalAttendanceMinutes(a)),
+      a.checkIn ? formatHm(totalAttendanceMinutes(a)) : "",
       a.lateMinutes || "0",
     ]);
 
@@ -463,8 +464,9 @@ export default function ReportsView() {
               <tbody className="divide-y divide-slate-100">
                 {loadingDaily ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-10 text-slate-500">
-                      Loading daily attendance register...
+                    <td colSpan={10} className="px-4 py-4">
+                      <span className="sr-only">Loading daily attendance register</span>
+                      <div className="space-y-3" aria-hidden="true">{[0, 1, 2, 3, 4].map((item) => <span key={item} className="skeleton-shimmer block h-5 w-full rounded-md" />)}</div>
                     </td>
                   </tr>
                 ) : dailyRecords.length === 0 ? (
@@ -505,7 +507,7 @@ export default function ReportsView() {
                           {a.lunchMinutes > 0 ? formatDurationMinutes(a.lunchMinutes) : "-"}
                         </td>
                         <td className="py-3.5 px-4 font-bold text-indigo-700">
-                          {totalAttendanceMinutes(a) > 0 ? formatHm(totalAttendanceMinutes(a)) : "-"}
+                          {a.checkIn ? (totalAttendanceMinutes(a) > 0 ? formatHm(totalAttendanceMinutes(a)) : "-") : ""}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-amber-600">
                           {a.lateMinutes && a.lateMinutes > 0 ? formatDurationMinutes(a.lateMinutes) : "-"}
@@ -552,8 +554,9 @@ export default function ReportsView() {
               <tbody className="divide-y divide-slate-100">
                 {loadingMonthly ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-10 text-slate-500">
-                      Loading monthly muster roll...
+                    <td colSpan={10} className="px-4 py-4">
+                      <span className="sr-only">Loading monthly muster roll</span>
+                      <div className="space-y-3" aria-hidden="true">{[0, 1, 2, 3, 4].map((item) => <span key={item} className="skeleton-shimmer block h-5 w-full rounded-md" />)}</div>
                     </td>
                   </tr>
                 ) : monthlyRecords.length === 0 ? (
@@ -616,6 +619,8 @@ export default function ReportsView() {
         selectedYear={selectedYear}
         companyLogoUrl={dailyReport?.organizationLogoUrl || monthlyReport?.organizationLogoUrl || null}
       />
+
+      <PauseOverrunReport />
     </div>
   );
 }

@@ -124,10 +124,7 @@ export default function CandidateDocumentsModal({ candidateId, candidateName, on
           </button>
         </div>
       ) : docs === null ? (
-        <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading documents...
-        </div>
+        <div className="space-y-3" aria-busy="true" aria-label="Loading candidate documents">{[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-20 rounded-2xl" />)}</div>
       ) : docs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center">
           <p className="text-sm font-semibold text-slate-700">Nothing uploaded yet</p>

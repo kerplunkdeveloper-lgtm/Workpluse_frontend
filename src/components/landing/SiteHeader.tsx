@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Brand from "@/components/ui/Brand";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { NAV_LINKS } from "./content";
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -34,6 +36,11 @@ export function SiteHeader() {
   }, [open]);
 
   const raised = scrolled || open;
+  const navHref = (href: string) => {
+    if (href === "#pricing") return pathname === "/" ? href : "/pricing";
+    if (href.startsWith("#")) return pathname === "/" ? href : `/${href}`;
+    return href;
+  };
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-4">
@@ -58,7 +65,7 @@ export function SiteHeader() {
             {NAV_LINKS.map((l) => (
               <a
                 key={`${l.href}-${l.label}`}
-                href={l.href}
+                href={navHref(l.href)}
                 className="lp-nav-underline relative rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-900/[0.04] hover:text-slate-950"
               >
                 {l.label}
@@ -116,7 +123,7 @@ export function SiteHeader() {
               {NAV_LINKS.map((l) => (
                 <a
                   key={`${l.href}-${l.label}`}
-                  href={l.href}
+                  href={navHref(l.href)}
                   tabIndex={open ? 0 : -1}
                   onClick={() => setOpen(false)}
                   className="block rounded-lg px-3 py-2 text-[15px] font-medium text-slate-700 hover:bg-slate-900/[0.04] hover:text-slate-950"
