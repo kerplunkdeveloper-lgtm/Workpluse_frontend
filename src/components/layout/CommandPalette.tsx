@@ -148,7 +148,7 @@ export default function CommandPalette({
       { id: "nav-dashboard", label: "Dashboard", category: "Workspace", hint: "Executive summary, KPIs, and live attendance metrics", href: "/dashboard", icon: LayoutDashboard, keywords: ["home", "kpi", "overview"] },
       { id: "nav-workflow", label: "Company workflow", category: "Workspace", hint: "Guided stages from company setup through payroll and governance", href: "/workflow", icon: ListChecks, keywords: ["setup", "getting started", "saas"] },
       { id: "nav-attendance", label: "Attendance & Punches", category: "Workspace", hint: "Punch clock, geolocation logs, timesheets", href: "/attendance", icon: Clock, keywords: ["clock", "punch", "timesheet", "history"] },
-      { id: "nav-leaves", label: "Leaves & Time Off", category: "Workspace", hint: "Apply leave, request shoots, view balances, and upcoming holidays", href: "/leaves", icon: CalendarDays, keywords: ["vacation", "sick", "casual", "time off"] },
+      { id: "nav-leaves", label: "Leaves & Time Off", category: "Workspace", hint: "Apply leave, complete travel claims, request shoots, and view balances", href: "/leaves", icon: CalendarDays, keywords: ["vacation", "sick", "casual", "time off", "travel allowance"] },
       { id: "nav-chat", label: "Team Messages & Chat", category: "Workspace", hint: "Internal workplace messaging and announcements", href: "/chat", icon: MessageSquare, keywords: ["inbox", "message", "conversation"] },
 
       // Team & Payroll

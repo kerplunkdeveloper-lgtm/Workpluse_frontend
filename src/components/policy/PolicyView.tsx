@@ -9,6 +9,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import WeeklyOffCard from "./WeeklyOffCard";
 import { cyclePeriod, formatCycleDate, MONTH_NAMES } from "@/lib/payrollCycle";
 import Select from "@/components/ui/Select";
+import TravelAllowanceSettings from "./TravelAllowanceSettings";
 
 const CYCLE_PRESETS = [
   { label: "Calendar month (1st to last day)", startDay: 1, endDay: 31 },
@@ -56,6 +57,7 @@ const DEFAULTS = {
   pauseAutoEndMinutes: 0,
   allowWfh: true,
   requireOtApproval: false,
+  otCashPayoutEnabled: true,
   geofenceStrict: false,
   deviceVerificationEnabled: true,
   deviceConflictAlertEnabled: true,
@@ -252,6 +254,7 @@ export default function PolicyView() {
             pauseAutoEndMinutes: Number(policy.pauseAutoEndMinutes ?? DEFAULTS.pauseAutoEndMinutes),
             allowWfh: Boolean(policy.allowWfh),
             requireOtApproval: Boolean(policy.requireOtApproval),
+            otCashPayoutEnabled: Boolean(policy.otCashPayoutEnabled ?? DEFAULTS.otCashPayoutEnabled),
             geofenceStrict: Boolean(policy.geofenceStrict),
             deviceVerificationEnabled: Boolean(policy.deviceVerificationEnabled ?? DEFAULTS.deviceVerificationEnabled),
             deviceConflictAlertEnabled: Boolean(policy.deviceConflictAlertEnabled ?? DEFAULTS.deviceConflictAlertEnabled),
@@ -360,7 +363,7 @@ export default function PolicyView() {
 
       <PolicyOverview form={form} weeklyOff={weeklyOff} />
       <nav className={`${PANEL} flex gap-2 overflow-x-auto p-2`} aria-label="Policy sections">
-        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
+        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime'], ['travel-allowance-policy', 'Travel allowance']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
       </nav>
 
       <section id="late-coming-policy" className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(260px,0.34fr)_minmax(0,1fr)] items-start">
@@ -631,6 +634,10 @@ export default function PolicyView() {
           />
           Require manager approval before overtime is paid
         </label>
+        <label className="flex items-start gap-2 text-sm text-slate-800 sm:col-span-2">
+          <input type="checkbox" checked={form.otCashPayoutEnabled} onChange={(e) => setForm((p) => ({ ...p, otCashPayoutEnabled: e.target.checked }))} className="mt-0.5" />
+          <span><span className="font-semibold">Pay unused overtime in payroll</span><span className="mt-1 block text-xs text-slate-400">When enabled, approved OT the employee did not convert to permission, leave or comp-off is paid in payroll. When disabled, that OT is not paid and closes when the month ends. Shoot OT settlements are not affected.</span></span>
+        </label>
         <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Planned OT requests always require approval before the employee can start the OT punch session.</p>
       </div>
 
@@ -725,6 +732,7 @@ export default function PolicyView() {
         <p><strong>Example:</strong> for a 09:00 AM–06:00 PM shift, set 07:00 PM. The 06:00–07:00 PM buffer is not overtime. A late regular punch-out without an approved request and separate OT punches remains attendance only.</p>
       </div>
     </section>
+    <TravelAllowanceSettings />
     </div>
   );
 }

@@ -108,6 +108,40 @@ const balanceRemainingForType = (row: any, type: LeaveType) => {
   return Number(row?.remainingByLeaveType?.[code] ?? row?.[`${code}RemainingDays`] ?? 0);
 };
 
+/** Inline editor that adds or removes granted days for one employee's leave type. */
+function GrantDaysControl({ employeeId, leaveTypeId, year, onDone }: { employeeId: string; leaveTypeId: string; year?: number; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    const value = Number(days);
+    if (!Number.isFinite(value) || value === 0) { toast.error("Enter days to add (e.g. 2) or remove (e.g. -1)"); return; }
+    setSaving(true);
+    try {
+      const result = await leavesApi.adjustGrant(employeeId, { leaveTypeId, days: value, year });
+      if (result?.success === false) throw new Error(result.message);
+      toast.success(result?.message || "Leave grant updated");
+      setDays(""); setOpen(false); onDone();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Could not update leave");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} className="mt-3 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-indigo-100 hover:bg-white/20">Edit days</button>;
+  }
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <input type="number" step="0.5" value={days} onChange={(event) => setDays(event.target.value)} placeholder="+2 or -1" aria-label="Days to add or remove" style={{ colorScheme: "dark", backgroundColor: "#0f1526", color: "#fff" }} className="w-24 rounded-lg border border-white/20 px-2 py-2 text-xs text-white outline-none placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-400/30" />
+      <button type="button" disabled={saving} onClick={() => void submit()} className="rounded-lg bg-indigo-500 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Saving..." : "Save"}</button>
+      <button type="button" onClick={() => { setOpen(false); setDays(""); }} className="text-[11px] font-medium text-slate-300 hover:text-white">Cancel</button>
+    </div>
+  );
+}
+
 export default function LeavesView() {
   const { user, role } = useAuth();
   const searchParams = useSearchParams();
@@ -186,6 +220,7 @@ export default function LeavesView() {
 
   const canApprove = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN" || role === "DEPARTMENT_MANAGER" || role === "TEAM_LEADER" || role === "MANAGER" || role === "HR";
   const isAdminRole = role === "COMPANY_ADMIN" || role === "SUPER_ADMIN";
+  const canGrantLeave = isAdminRole || role === "HR";
   const paidLeaveEligibilityOpen = eligibility?.eligible !== false;
   const unpaidLeaveTypes = leaveTypes.filter((type) => type.isPaid === false);
   const selectableLeaveTypes = paidLeaveEligibilityOpen ? leaveTypes : unpaidLeaveTypes;
@@ -1009,7 +1044,7 @@ export default function LeavesView() {
               {!selectedBalanceEmployeeId ? <div className="flex min-h-[320px] items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/5 px-4 text-center text-xs text-slate-300">Click an employee to view the result.</div> : loadingEmployeeBalance ? <div className="grid min-h-[320px] content-start gap-3 p-3 sm:grid-cols-2" aria-busy="true" aria-label="Loading balance">{[0, 1, 2, 3].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-white/10" />)}</div> : <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Selected employee</p><p className="truncate text-base font-bold">{selectedEmployeeBalance?.employee?.firstName} {selectedEmployeeBalance?.employee?.lastName || ""}</p></div><button type="button" onClick={() => setBalanceRefresh((value) => value + 1)} className="rounded-xl p-2 text-indigo-200 hover:bg-white/10" aria-label="Refresh selected employee balance"><RefreshCw className="h-4 w-4" /></button></div>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Available</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.remaining}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-indigo-400/20 bg-indigo-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Used</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.used}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Pending</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.pending}<span className="ml-1 text-xs text-slate-400">days</span></p></div><div className="rounded-2xl border border-white/10 bg-white/[0.08] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Total allocation</p><p className="mt-2 text-2xl font-bold">{selectedBalanceSummary.total}<span className="ml-1 text-xs text-slate-400">days</span></p></div></div>
-                <div className="grid gap-3 sm:grid-cols-2">{(selectedEmployeeBalance?.balances || []).map((balance: any) => <div key={balance.id} className="rounded-2xl border border-white/10 bg-white/[0.08] p-4"><div className="flex items-start justify-between gap-2"><p className="truncate text-sm font-bold">{balance.leaveType?.name || "Leave"}</p><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${balance.leaveType?.isPaid ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200"}`}>{balance.leaveType?.isPaid ? "PAID" : "UNPAID"}</span></div><p className="mt-4 text-2xl font-bold">{balance.remainingDays}<span className="ml-1 text-xs text-slate-400">days</span></p><p className="mt-1 text-[11px] text-slate-400">{balance.usedDays} used · {balance.pendingDays || 0} pending · {balance.allocatedDays} total</p></div>)}</div>
+                <div className="grid gap-3 sm:grid-cols-2">{(selectedEmployeeBalance?.balances || []).map((balance: any) => <div key={balance.id} className="rounded-2xl border border-white/10 bg-white/[0.08] p-4"><div className="flex items-start justify-between gap-2"><p className="truncate text-sm font-bold">{balance.leaveType?.name || "Leave"}</p><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${balance.leaveType?.isPaid ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200"}`}>{balance.leaveType?.isPaid ? "PAID" : "UNPAID"}</span></div><p className="mt-4 text-2xl font-bold">{balance.remainingDays}<span className="ml-1 text-xs text-slate-400">days</span></p><p className="mt-1 text-[11px] text-slate-400">{balance.usedDays} used · {balance.pendingDays || 0} pending · {balance.allocatedDays} total{Number(balance.grantedDays) > 0 ? ` · +${balance.grantedDays} granted` : ""}</p>{canGrantLeave && balance.leaveType?.isPaid && balance.leaveType?.code !== "OTL" && <GrantDaysControl employeeId={selectedBalanceEmployeeId} leaveTypeId={balance.leaveType.id} year={selectedEmployeeBalance?.year} onDone={() => setBalanceRefresh((value) => value + 1)} />}</div>)}</div>
               </div>}
             </div>
           </div>
@@ -1017,7 +1052,7 @@ export default function LeavesView() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 border-b border-slate-200 pb-1">
+      <div role="tablist" aria-label="Leave sections" className="flex min-w-0 flex-nowrap items-center gap-x-1 overflow-x-auto border-b border-slate-200 pb-1 [scrollbar-width:thin]">
         <button
           onClick={() => setActiveTab("MY_LEAVES")}
           className={`whitespace-nowrap pb-3 px-3 text-sm font-semibold border-b-2 transition sm:px-4 ${
@@ -1072,7 +1107,7 @@ export default function LeavesView() {
         )}
         <button
           onClick={() => setActiveTab("SHOOT_SETTLEMENT")}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition ${
+          className={`whitespace-nowrap pb-3 px-3 text-sm font-semibold border-b-2 transition sm:px-4 ${
             activeTab === "SHOOT_SETTLEMENT"
               ? "border-violet-600 text-violet-600"
               : "border-transparent text-slate-500 hover:text-slate-800"

@@ -21,7 +21,7 @@ export function WorkflowVideoSection() {
           <h2 id="workflow-video-title" className="mt-3 max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.035em] text-slate-950 sm:text-4xl">See how HR work moves from scattered tasks to one clear flow</h2>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">An animated product tour: company setup, employee records, attendance, overtime approvals, payroll, and the audit trail that connects them.</p>
           <div className="lp-glass-surface mt-8 rounded-[1.6rem] p-2 shadow-[0_25px_80px_-36px_rgba(30,27,75,.4)] sm:rounded-[2rem] sm:p-3">
-            <video className="aspect-video w-full rounded-[1.2rem] bg-slate-950 shadow-inner sm:rounded-[1.5rem]" controls playsInline preload="metadata" poster="/videos/clocked-saas-workflow-poster.png" aria-label="Animated Clocked HRMS workflow explainer">
+            <video className="aspect-video w-full rounded-[1.2rem] bg-slate-950 text-white shadow-inner sm:rounded-[1.5rem]" controls playsInline preload="metadata" poster="/videos/clocked-saas-workflow-poster.png" aria-label="Animated Clocked HRMS workflow explainer">
               <source src="/videos/clocked-saas-workflow.webm" type="video/webm" />
               Your browser does not support embedded video. <a className="underline" href="/videos/clocked-saas-workflow.webm">Download the video</a>.
             </video>

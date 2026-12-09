@@ -130,6 +130,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const otherAllowance = Number(details?.earnings?.find((item: any) => item.label === "Other Allowance")?.amount ?? payslip.otherAllowance ?? 0);
   const overtimeHours = Number(details?.attendance?.overtimeHours ?? (payslip as any).overtimeHours ?? 0);
   const overtimePay = Number(details?.attendance?.overtimePay ?? payslip.overtimePay ?? 0);
+  const travelAllowance = Number((payslip as any).travelAllowance ?? details?.earnings?.find((item: any) => item.category === "TRAVEL_ALLOWANCE")?.amount ?? 0);
   const reimbursements = Number(details?.totals?.reimbursements ?? (payslip as any).reimbursements ?? 0);
   const shootSettlements = Array.isArray(details?.shootSettlements) ? details.shootSettlements : [];
   const dailyPayroll = Array.isArray(details?.dailyPayroll) ? details.dailyPayroll : [];
@@ -150,7 +151,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ? details.attendance.companyLeaveList
     : (Array.isArray((payslip as any).companyLeaveList) ? (payslip as any).companyLeaveList : derivedCompanyLeaveList);
 
-  const grossSalary = Number(details?.totals?.grossSalary ?? payslip.grossSalary ?? (basicSalary + hra + transport + special + otherAllowance + overtimePay));
+  const grossSalary = Number(details?.totals?.grossSalary ?? payslip.grossSalary ?? (basicSalary + hra + transport + special + otherAllowance + overtimePay + travelAllowance));
   const totalDeductions = Number(details?.totals?.totalDeductions ?? payslip.deductionsTotal ?? payslip.totalDeductions ?? 0);
   const netSalary = Number(details?.totals?.netSalary ?? payslip.netSalary ?? 0);
 
@@ -215,6 +216,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ...(special > 0 ? [{ label: "Special Allowance", amount: special }] : []),
     ...(otherAllowance > 0 ? [{ label: "Other Allowance", amount: otherAllowance }] : []),
     ...(overtimePay > 0 ? [{ label: `Overtime Pay (${overtimeHours} hrs)`, amount: overtimePay }] : []),
+    ...(travelAllowance > 0 ? [{ label: "Location-based Travel Allowance", amount: travelAllowance }] : []),
     ...(reimbursements > 0 ? [{ label: "Approved Expense Reimbursements", amount: reimbursements }] : []),
   ];
 
@@ -713,11 +715,12 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
               </div>
               <div className="mt-3 space-y-2">
                 {shootSettlements.map((shoot: any) => (
-                  <div key={shoot.id} className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 text-xs sm:grid-cols-5">
+                  <div key={shoot.id} className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 text-xs sm:grid-cols-6">
                     <div className="col-span-2 sm:col-span-1"><span className="block text-slate-400">Shoot</span><span className="font-semibold text-slate-900">{shoot.shootName || "Shoot"}</span></div>
                     <div><span className="block text-slate-400">Shoot hours</span><span className="font-semibold text-slate-900">{(Number(shoot.approvedShootMinutes || 0) / 60).toFixed(2)}h</span></div>
                     <div><span className="block text-slate-400">Travel time</span><span className="font-semibold text-slate-900">{(Number(shoot.travelMinutes || 0) / 60).toFixed(2)}h</span></div>
-                    <div><span className="block text-slate-400">Claims</span><span className="font-semibold text-slate-900">{formatCurrency(Number(shoot.approvedAllowanceAmount || 0) + Number(shoot.approvedExpenseAmount || 0))}</span></div>
+                    <div><span className="block text-slate-400">Travel allowance</span><span className="font-semibold text-sky-800">{formatCurrency(Number(shoot.travelAllowanceAmount || 0))}</span></div>
+                    <div><span className="block text-slate-400">Other claims</span><span className="font-semibold text-slate-900">{formatCurrency(Math.max(0, Number(shoot.approvedAllowanceAmount || 0) - Number(shoot.travelAllowanceAmount || 0)) + Number(shoot.approvedExpenseAmount || 0))}</span></div>
                   </div>
                 ))}
               </div>
