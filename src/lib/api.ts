@@ -546,6 +546,18 @@ export const shootSettlementsApi = {
   review: async (id: string, payload: any) => (await api.patch(`/attendance/shoot-settlements/${id}/review`, payload)).data,
   reviewOvertime: async (id: string, payload: any) => (await api.patch(`/attendance/shoot-settlements/${id}/overtime-review`, payload)).data,
 };
+
+export const travelAllowancesApi = {
+  locations: async () => (await api.get("/travel-allowances/locations")).data,
+  saveLocations: async (locations: Array<{ branchId: string; travelHours: number | null }>) => (await api.put("/travel-allowances/locations", { locations })).data,
+  removeLocation: async (branchId: string) => (await api.delete(`/travel-allowances/locations/${branchId}`)).data,
+  preview: async (branchId: string, travelDate: string) => (await api.get("/travel-allowances/preview", { params: { branchId, travelDate } })).data,
+  create: async (payload: { branchId: string; travelDate: string; purpose: string }) => (await api.post("/travel-allowances", payload)).data,
+  mine: async () => (await api.get("/travel-allowances/my")).data,
+  list: async (status = "ALL") => (await api.get("/travel-allowances", { params: { status } })).data,
+  complete: async (id: string) => (await api.patch(`/travel-allowances/${id}/complete`)).data,
+  review: async (id: string, payload: { status: "APPROVED" | "REJECTED"; reviewNote?: string }) => (await api.patch(`/travel-allowances/${id}/review`, payload)).data,
+};
 export const correctionsApi = {
   getAuditLog: async (page = 1, limit = 10) => {
     const res = await api.get("/attendance/corrections/audit-log", { params: { page, limit } });
@@ -666,6 +678,10 @@ export const leavesApi = {
   },
   getEmployeeBalances: async (employeeId: string, year?: number) => {
     const res = await api.get(`/leaves/employees/${employeeId}/balances`, { params: { year }, skipGlobalError: true });
+    return res.data;
+  },
+  adjustGrant: async (employeeId: string, payload: { leaveTypeId: string; days: number; year?: number }) => {
+    const res = await api.post(`/leaves/employees/${employeeId}/grant`, payload);
     return res.data;
   },
   getDepartmentConflicts: async (startDate: string, endDate: string, employeeId?: string) => {

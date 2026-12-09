@@ -1684,6 +1684,7 @@ export default function ApprovalsInboxView() {
                   <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">{minutesLabel(settlement.travelMinutes)}{settlement.returnedNextDay ? " · next day" : ""}</td>
                   <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                     {formatCurrency(Number(settlement.approvedAllowanceAmount ?? 0) + Number(settlement.approvedExpenseAmount ?? 0))}
+                    {Number(settlement.travelAllowanceAmount || 0) > 0 && <p className="mt-1 text-[11px] font-semibold text-sky-700">{settlement.travelLocationName} · {Number(settlement.travelHoursSnapshot)}h · travel {formatCurrency(Number(settlement.travelAllowanceAmount))}</p>}
                     {settlement.employeeNote && <p className="mt-1 max-w-40 truncate text-[11px] text-slate-400" title={settlement.employeeNote}>{settlement.employeeNote}</p>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-right">

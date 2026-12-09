@@ -446,6 +446,8 @@ export interface Payslip {
   allowances?: number;
   allowancesTotal?: number;
   overtimePay: number;
+  travelAllowance?: number;
+  travelAllowanceBreakdown?: Array<{ id: string; date: string; location: string; hours: number; amount: number; source?: "LOCATION_REQUEST" | "SHOOT_SETTLEMENT" }>;
   overtimePayOverride?: number;
   overtimeAdjustmentNote?: string | null;
   overtimeAdjustedBy?: string | null;
