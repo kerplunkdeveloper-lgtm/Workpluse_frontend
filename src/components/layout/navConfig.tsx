@@ -31,6 +31,7 @@ export interface NavItem {
   keywords?: string[];
   badge?: string;
   badgeColor?: string;
+  parent?: string;
   roles?: string[];
   feature?: "hasPayroll" | "hasApiAccess" | "hasShiftPlanner" | "hasGeofence";
 }
@@ -105,8 +106,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Branches", href: "/branches", icon: MapPin, hint: "Office locations with GPS geofencing radius", keywords: ["office", "location", "geo"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
       { label: "Holidays", href: "/holidays", icon: Calendar, hint: "View the public holiday and company off calendar", keywords: ["holiday"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },
       { label: "Policy", href: "/policy", icon: SlidersHorizontal, hint: "Attendance rules, leave eligibility, and deduction policy", keywords: ["rules", "settings", "leave eligibility"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
-      { label: "Assets", href: "/assets", icon: Laptop, hint: "Hardware inventory and laptop assignments", keywords: ["laptop", "device", "inventory"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
-    ],
+      { label: "Assets", href: "/assets", icon: Laptop, hint: "Hardware inventory and laptop assignments", keywords: ["laptop", "device", "inventory"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },    ],
   },
   {
     id: "insights",
@@ -115,11 +115,11 @@ export const NAV_SECTIONS: NavSection[] = [
     dot: "bg-sky-400",
     glow: "rgba(14, 165, 233, 0.4)",
     items: [
-      { label: "Reports", href: "/reports", icon: BarChart3, hint: "Daily logs and monthly muster roll PDF exports", keywords: ["analytics", "export"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "MANAGER", "HR"], badge: "PDF", badgeColor: "bg-sky-500/20 text-sky-300 border border-sky-500/30" },
+      { label: "Reports", href: "/reports", icon: BarChart3, hint: "Attendance reports and employee performance KPIs", keywords: ["analytics", "export", "employee kpi", "punctuality", "on time", "attendance rate"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "MANAGER", "HR"], badge: "PDF", badgeColor: "bg-sky-500/20 text-sky-300 border border-sky-500/30" },
       { label: "Settings", href: "/settings", icon: Settings, hint: "Organization profile, subscription tier, and API keys", keywords: ["plan", "billing", "company"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN"] },
       { label: "Audit log", href: "/audit", icon: History, hint: "Who changed what, and when, across your workspace", keywords: ["history", "activity", "security", "changes", "log"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Permissions", href: "/permissions", icon: KeyRound, hint: "Granular role access controls and privileges", keywords: ["access", "roles", "security"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
-      { label: "Support & IT requests", href: "/support", icon: LifeBuoy, hint: "Raise an issue or request equipment and track delivery", keywords: ["help", "ticket", "issue", "bug", "support", "mouse", "laptop", "asset", "IT"], roles: ["EMPLOYEE", "COMPANY_ADMIN", "MANAGER", "HR"] },
+      { label: "Support & IT requests", href: "/support", icon: LifeBuoy, hint: "Raise an issue or request equipment and track delivery", keywords: ["help", "ticket", "issue", "bug", "support", "mouse", "laptop", "asset", "IT", "request", "purchase", "equipment", "buy", "fund", "budget"], roles: ["EMPLOYEE", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"] },
       { label: "Company workflow", href: "/workflow", icon: ListChecks, hint: "Guided path from workspace setup through payroll and governance", keywords: ["setup", "workflow", "getting started", "saas"], roles: ["COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Developer support", href: "/developer/dashboard", icon: LifeBuoy, hint: "Resolve support tickets across customer workspaces", keywords: ["developer", "support", "tickets", "queue"], roles: ["DEVELOPER"] },
     ],

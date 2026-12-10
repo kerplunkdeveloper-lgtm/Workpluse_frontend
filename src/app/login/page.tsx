@@ -209,7 +209,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <button type="submit" disabled={submitting} className={authPrimaryButton}>
+        <button type="submit" disabled={submitting} data-busy={submitting} className={`${authPrimaryButton} wp-login-btn`}>
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (

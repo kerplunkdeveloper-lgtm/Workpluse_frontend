@@ -161,7 +161,7 @@ const workflowDate = (row: any, category: ApprovalCategory) => {
         : category === "PERMISSIONS"
           ? row.date
           : category === "OVERTIME"
-            ? row.attendance?.date || row.date || row.createdAt
+            ? row.plannedDate || row.attendance?.date || row.date || row.createdAt
             : category === "EXPENSES"
               ? row.date || row.expenseDate || row.createdAt
               : category === "COMPOFF"
@@ -1435,7 +1435,7 @@ export default function ApprovalsInboxView() {
                 <tr key={ot.id} className={rowClass}>
                   <PersonCell emp={ot.employee} />
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-700">
-                    {dayOf(ot.attendance?.date || ot.createdAt)}
+                    {dayOf(ot.plannedDate || ot.attendance?.date || ot.createdAt)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-indigo-700">
                     {ot.plannedStartTime && ot.plannedEndTime

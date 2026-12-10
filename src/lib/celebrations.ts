@@ -107,8 +107,8 @@ export function momentWhen(moment: Moment) {
 export function defaultMessage(moment: Moment, companyName: string) {
   const first = moment.person.firstName || moment.name.split(" ")[0] || "there";
   if (moment.kind === "Birthday") {
-    return `Wishing you a very happy birthday, ${first}! Thank you for everything you bring to ${companyName}. Have a wonderful day!`;
+    return `Happy birthday, ${first}! Thanks for everything you bring to ${companyName}.`;
   }
   const years = moment.years || 1;
-  return `Congratulations on ${years} ${years === 1 ? "year" : "years"} with ${companyName}, ${first}! Thank you for your dedication. Here's to everything ahead.`;
+  return `Congratulations on ${years} ${years === 1 ? "year" : "years"} with ${companyName}, ${first}. Thanks for all you do.`;
 }

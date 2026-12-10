@@ -71,6 +71,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
   const [pendingPunch, setPendingPunch] = useState<PunchConfirmAction | null>(null);
   const [openSections, setOpenSections] = useState<string[]>(["my-work", "pay", "people", "workplace", "insights"]);
+  const [openNavParents, setOpenNavParents] = useState<string[]>(["Assets"]);
   const [seatCount, setSeatCount] = useState<number | null>(null);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastTitle, setBroadcastTitle] = useState("");
@@ -203,6 +204,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
     if (activeId && !next.includes(activeId)) next = [...next, activeId];
     setOpenSections(next);
+  }, [navLocation]);
+
+  useEffect(() => {
+    const activeChild = NAV_SECTIONS.flatMap((section) => section.items).find(
+      (item) => item.parent && isNavActive(navLocation, item.href)
+    );
+    if (activeChild?.parent) {
+      setOpenNavParents((current) => current.includes(activeChild.parent!) ? current : [...current, activeChild.parent!]);
+    }
   }, [navLocation]);
 
   // Register this browser for server push so notifications still arrive when
@@ -339,7 +349,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => { if (role === "MANAGER" || role === "HR" || role === "EMPLOYEE") orgApi.get().then((res) => { setHrAccess(res?.data?.hrAccess || null); setRoleAccess(res?.data?.roleAccess || null); }).catch(() => { setHrAccess(null); setRoleAccess(null); }); else { setHrAccess(null); setRoleAccess(null); } }, [role]);
-  const hrAreaForHref = (href: string) => { if (href.startsWith("/dashboard") || href.startsWith("/profile")) return "DASHBOARD"; if (href.startsWith("/attendance") || href.startsWith("/leaves") || href.startsWith("/approvals")) return "ATTENDANCE"; if (href.startsWith("/employees")) return "EMPLOYEES"; if (href.startsWith("/onboarding") || href.startsWith("/offboarding")) return "ONBOARDING"; if (href.startsWith("/audit")) return "AUDIT"; if (href.startsWith("/payroll") || href.startsWith("/statutory") || href.startsWith("/loans") || href.startsWith("/expenses") || href.startsWith("/overtime")) return "PAYROLL"; if (href.startsWith("/reports")) return "REPORTS"; if (href.startsWith("/branches") || href.startsWith("/departments")) return "BRANCHES"; if (href.startsWith("/policy") || href.startsWith("/holidays") || href.startsWith("/shifts")) return "POLICIES"; if (href.startsWith("/assets")) return "EMPLOYEES"; return null; };
+  const hrAreaForHref = (href: string) => { if (href.startsWith("/dashboard") || href.startsWith("/profile")) return "DASHBOARD"; if (href.startsWith("/attendance") || href.startsWith("/leaves") || href.startsWith("/approvals")) return "ATTENDANCE"; if (href.startsWith("/employees")) return "EMPLOYEES"; if (href.startsWith("/offboarding")) return "OFFBOARDING"; if (href.startsWith("/onboarding")) return "ONBOARDING"; if (href.startsWith("/audit")) return "AUDIT"; if (href.startsWith("/payroll") || href.startsWith("/statutory") || href.startsWith("/loans") || href.startsWith("/expenses") || href.startsWith("/overtime")) return "PAYROLL"; if (href.startsWith("/reports") || href.startsWith("/workforce-kpi")) return "REPORTS"; if (href.startsWith("/branches") || href.startsWith("/departments")) return "BRANCHES"; if (href.startsWith("/policy") || href.startsWith("/holidays") || href.startsWith("/shifts")) return "POLICIES"; if (href.startsWith("/assets")) return "EMPLOYEES"; return null; };
   const canSeeHrArea = (href: string) => { const area = hrAreaForHref(href); if (!area) return true; if (role === "EMPLOYEE" && (href.startsWith("/holidays") || ["DASHBOARD", "ATTENDANCE", "PAYROLL"].includes(area))) return true; if ((role === "MANAGER" || role === "HR") && roleAccess?.[role]) return roleAccess[role][area] !== false; if (role === "MANAGER" || role === "HR") return hrAccess ? hrAccess[area] !== false : true; if (role === "EMPLOYEE" && roleAccess?.EMPLOYEE) return roleAccess.EMPLOYEE[area] !== false; return true; };
   const visibleSections = (isPlatformOwner ? PLATFORM_SECTIONS : role === "DEVELOPER" ? DEVELOPER_SECTIONS : NAV_SECTIONS).map((section) => ({
     ...section,
@@ -598,11 +608,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 {isOpen && (
                   <div className={`${sidebarCollapsed ? "space-y-1.5" : "space-y-0.5 pl-1"}`}>
                     {section.items.map((item) => {
+                      if (item.parent && !openNavParents.includes(item.parent)) return null;
                       const isActive = isNavActive(navLocation, item.href);
                       const Icon = item.icon;
+                      const isNested = Boolean(item.parent);
+                      const hasChildren = section.items.some((child) => child.parent === item.label);
 
                       return (
-                        <div key={item.href} className="relative group">
+                        <div key={item.href} className={`relative group ${isNested && !sidebarCollapsed ? "ml-6 pl-2" : ""}`}>
+                          {isNested && !sidebarCollapsed && (
+                            <>
+                              <span aria-hidden="true" className="pointer-events-none absolute -left-2 top-0 h-1/2 border-l border-white/15" />
+                              <span aria-hidden="true" className="pointer-events-none absolute -left-2 top-1/2 h-px w-2 bg-white/15" />
+                            </>
+                          )}
                           <Link
                             href={item.href}
                             aria-current={isActive ? "page" : undefined}
@@ -640,6 +659,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             )}
                           </Link>
 
+                          {hasChildren && !sidebarCollapsed && (
+                            <button
+                              type="button"
+                              aria-label={`${openNavParents.includes(item.label) ? "Collapse" : "Expand"} ${item.label} menu`}
+                              aria-expanded={openNavParents.includes(item.label)}
+                              onClick={() => setOpenNavParents((current) => current.includes(item.label) ? current.filter((parent) => parent !== item.label) : [...current, item.label])}
+                              className="absolute right-1.5 top-1.5 z-10 rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            >
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${openNavParents.includes(item.label) ? "rotate-180" : ""}`} />
+                            </button>
+                          )}
+
                           {/* Floating Tooltip when Sidebar is Collapsed */}
                           {sidebarCollapsed && (
                             <div className="wp-tooltip-flyout">
@@ -651,11 +682,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-slate-400 max-w-[180px] truncate mt-0.5">
+                          <p className="text-xs text-slate-400 max-w-[180px] truncate mt-0.5">
                                 {item.hint}
                               </p>
                               <span className="text-xs text-indigo-400 block mt-1 uppercase tracking-wider font-semibold">
-                                {section.title}
+                                {item.parent ? `${item.parent} · ${section.title}` : section.title}
                               </span>
                             </div>
                           )}
@@ -1285,34 +1316,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                       </button>
                       {isOpen &&
                         section.items.map((item) => {
+                          if (item.parent && !openNavParents.includes(item.parent)) return null;
                           const isActive = isNavActive(navLocation, item.href);
                           const Icon = item.icon;
+                          const hasChildren = section.items.some((child) => child.parent === item.label);
                           return (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              onClick={() => setMobileMenuOpen(false)}
-                              aria-current={isActive ? "page" : undefined}
-                              className={`wp-nav-link flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold ${
-                                isActive
-                                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                                  : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
-                              }`}
-                            >
-                              <span
-                                className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                                  isActive ? "bg-white/20 text-white" : "bg-white/[0.05] text-slate-400"
+                            <div key={item.href} className="relative">
+                              <Link
+                                href={item.href}
+                                onClick={() => setMobileMenuOpen(false)}
+                                aria-current={isActive ? "page" : undefined}
+                                className={`wp-nav-link flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold ${item.parent ? "ml-6 w-[calc(100%-1.5rem)]" : ""} ${
+                                  isActive
+                                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                                    : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
                                 }`}
                               >
-                                <Icon className="w-4 h-4" />
-                              </span>
-                              <span className="truncate flex-1">{item.label}</span>
-                              {item.badge && (
-                                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-white/10 text-white">
-                                  {item.badge}
+                                <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${isActive ? "bg-white/20 text-white" : "bg-white/[0.05] text-slate-400"}`}>
+                                  <Icon className="w-4 h-4" />
                                 </span>
-                              )}
-                            </Link>
+                                <span className="truncate flex-1">{item.label}</span>
+                                {item.badge && <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-white/10 text-white">{item.badge}</span>}
+                              </Link>
+                              {hasChildren && <button type="button" aria-label={`${openNavParents.includes(item.label) ? "Collapse" : "Expand"} ${item.label} menu`} aria-expanded={openNavParents.includes(item.label)} onClick={() => setOpenNavParents((current) => current.includes(item.label) ? current.filter((parent) => parent !== item.label) : [...current, item.label])} className="absolute right-1.5 top-1.5 rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"><ChevronDown className={`h-3.5 w-3.5 transition-transform ${openNavParents.includes(item.label) ? "rotate-180" : ""}`} /></button>}
+                            </div>
                           );
                         })}
                     </div>

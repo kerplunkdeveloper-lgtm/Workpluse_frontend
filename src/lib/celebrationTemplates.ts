@@ -1,5 +1,6 @@
+import { resolveImageForCanvas } from "@/components/ui/AuthenticatedImage";
 import { CARD_STYLES, defaultBackground, renderCardPng, type CardOrientation, type CardStyleId } from "./celebrationCard";
-import { defaultMessage, personInitials, type Moment, type MomentKind } from "./celebrations";
+import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKind } from "./celebrations";
 
  
  
@@ -12,10 +13,12 @@ export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "W
 
 function cleanTemplate(value: unknown): Template {
   const raw = (value ?? {}) as Partial<Template>;
+  const orientation = raw.orientation === "portrait" ? "portrait" : "landscape";
   return {
-    styleId: CARD_STYLES.some((s) => s.id === raw.styleId) ? (raw.styleId as CardStyleId) : "default",
+    // Royal portrait is a portrait-only style: it is kept for portrait cards and dropped for landscape ones.
+    styleId: CARD_STYLES.some((s) => s.id === raw.styleId && (s.id !== "royalPortrait" || orientation === "portrait")) ? (raw.styleId as CardStyleId) : "default",
     background: typeof raw.background === "string" ? raw.background : null,
-    orientation: raw.orientation === "portrait" ? "portrait" : "landscape",
+    orientation,
     variant: raw.variant === "celebration" ? "celebration" : "announcement",
   };
 }
@@ -64,8 +67,17 @@ export async function downloadMomentCard(
   photoUrl: string | null = moment.person.photoUrl ?? null,
 ): Promise<{ skippedRemote: boolean }> {
   const template = saved[moment.kind];
-  const { blob, skippedRemote } = await renderCardPng({
+  // Private photos/logos need the session token, which a canvas image load can't send.
+  const [canvasPhoto, canvasLogo] = await Promise.all([
+    resolveImageForCanvas(photoUrl),
+    resolveImageForCanvas(logoUrl),
+  ]);
+  // A logo/photo that exists but could not be fetched must be reported, not silently
+  // replaced by initials.
+  const failedToFetch = Boolean((photoUrl && !canvasPhoto) || (logoUrl && !canvasLogo));
+  const { blob, skippedRemote: skippedByBrowser } = await renderCardPng({
     background: template.background || defaultBackground(moment.kind),
+    customBackground: Boolean(template.background),
     styleId: template.styleId,
     orientation: template.orientation,
     variant: template.variant,
@@ -74,8 +86,9 @@ export async function downloadMomentCard(
     subtitle: momentSubtitle(moment),
     message: template.variant === "announcement" ? "" : message ?? defaultMessage(moment, companyName),
     companyName,
-    logoUrl,
-    photoUrl,
+    dateLabel: momentWhen(moment),
+    logoUrl: canvasLogo,
+    photoUrl: canvasPhoto,
     initials: personInitials(moment.name),
   });
 
@@ -84,5 +97,5 @@ export async function downloadMomentCard(
   link.download = `${moment.name.replace(/\s+/g, "-").toLowerCase()}-${moment.kind === "Birthday" ? "birthday" : "anniversary"}.png`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  return { skippedRemote };
+  return { skippedRemote: skippedByBrowser || failedToFetch };
 }

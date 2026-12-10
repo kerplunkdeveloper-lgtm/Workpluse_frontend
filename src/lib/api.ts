@@ -543,7 +543,7 @@ export const shootSettlementsApi = {
   create: async (payload: any) => (await api.post("/attendance/shoot-settlements", payload)).data,
   getMine: async () => (await api.get("/attendance/shoot-settlements/my")).data,
   getAll: async (status?: string) => (await api.get("/attendance/shoot-settlements", { params: status ? { status } : undefined })).data,
-  review: async (id: string, payload: any) => (await api.patch(`/attendance/shoot-settlements/${id}/review`, payload)).data,
+  review: async (id: string, payload: { status: "APPROVED" | "REJECTED"; reviewNote?: string; travelAllowanceAmount?: number; approvedAllowanceAmount?: number; approvedExpenseAmount?: number; approvedShootMinutes?: number }) => (await api.patch(`/attendance/shoot-settlements/${id}/review`, payload)).data,
   reviewOvertime: async (id: string, payload: any) => (await api.patch(`/attendance/shoot-settlements/${id}/overtime-review`, payload)).data,
 };
 
@@ -1068,6 +1068,16 @@ export const orgApi = {
     const res = await api.put("/organization/exit-document-templates", payload);
     return res.data;
   },
+  uploadExitDocumentAsset: async (kind: "signature" | "stamp" | "background", file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await api.post(`/organization/exit-document-assets/${kind}`, form);
+    return res.data;
+  },
+  removeExitDocumentAsset: async (kind: "signature" | "stamp" | "background") => {
+    const res = await api.delete(`/organization/exit-document-assets/${kind}`);
+    return res.data;
+  },
   getOfferLetterTemplate: async () => {
     const res = await api.get("/organization/offer-letter-template");
     return res.data;
@@ -1097,6 +1107,23 @@ export const loansApi = {
     const res = await api.put(`/loans/${id}/review`, payload);
     return res.data;
   },
+};
+
+export const companyRequestsApi = {
+  meta: async () => (await api.get("/company-requests/meta")).data,
+  list: async (scope?: "mine") => (await api.get("/company-requests", { params: scope ? { scope } : undefined })).data,
+  get: async (id: string) => (await api.get(`/company-requests/${id}`)).data,
+  create: async (payload: FormData) =>
+    (await api.post("/company-requests", payload, { headers: { "Content-Type": "multipart/form-data" } })).data,
+  decide: async (id: string, payload: { decision: "APPROVE" | "REJECT" | "REVIEW"; note?: string }) =>
+    (await api.post(`/company-requests/${id}/decision`, payload)).data,
+  plan: async (id: string, payload: { finalCost: number | string; deliveryDate: string; vendor?: string }) =>
+    (await api.put(`/company-requests/${id}/plan`, payload)).data,
+  advance: async (id: string, payload: { to: "ORDERED" | "DELIVERED"; note?: string }) =>
+    (await api.post(`/company-requests/${id}/status`, payload)).data,
+  cancel: async (id: string, payload?: { note?: string }) => (await api.post(`/company-requests/${id}/cancel`, payload || {})).data,
+  summary: async () => (await api.get("/company-requests/summary")).data,
+  setBudget: async (monthlyBudget: number | string) => (await api.put("/company-requests/settings/budget", { monthlyBudget })).data,
 };
 
 export const announcementsApi = {
@@ -1963,8 +1990,8 @@ export const offboardingApi = {
     const res = await api.post(`/offboarding/${id}/calculate-settlement`, payload || {});
     return res.data;
   },
-  disburseAndTerminate: async (id: string, payload: any) => {
-    const res = await api.post(`/offboarding/${id}/disburse-and-terminate`, payload);
+  completeExit: async (id: string, payload: any) => {
+    const res = await api.post(`/offboarding/${id}/complete-exit`, payload);
     return res.data;
   },
   getDocument: async (id: string, docType: string) => {
@@ -1974,6 +2001,16 @@ export const offboardingApi = {
 };
 
 export const assetsApi = {
+  getCategories: async () => (await api.get("/assets/categories")).data,
+  submitSelf: async (data: Record<string, unknown>) => (await api.post("/assets/self", data)).data,
+  getMySubmissions: async () => (await api.get("/assets/my-submissions")).data,
+  resubmit: async (id: string, data: Record<string, unknown>) => (await api.post(`/assets/my-submissions/${id}/resubmit`, data)).data,
+  createCategory: async (data: Record<string, unknown>) => (await api.post("/assets/categories", data)).data,
+  updateCategory: async (id: string, data: Record<string, unknown>) => (await api.put(`/assets/categories/${id}`, data)).data,
+  getApprovals: async () => (await api.get("/assets/approvals")).data,
+  decideApproval: async (id: string, data: { action: string; comment?: string }) => (await api.post(`/assets/approvals/${id}/decision`, data)).data,
+  getSettings: async () => (await api.get("/assets/settings")).data,
+  saveSettings: async (data: Record<string, unknown>) => (await api.put("/assets/settings", data)).data,
   getAll: async (params?: {
     category?: string;
     status?: string;

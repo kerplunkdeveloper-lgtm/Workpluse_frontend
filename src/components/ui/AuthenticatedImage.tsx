@@ -46,6 +46,21 @@ function loadPrivateImage(src: string) {
   return request;
 }
 
+/**
+ * Returns a URL that a canvas can draw without tainting it. Private API images are
+ * fetched with the session token into a same-origin blob URL; anything else is returned
+ * unchanged. Resolves to null when a private image cannot be fetched.
+ */
+export async function resolveImageForCanvas(src?: string | null): Promise<string | null> {
+  if (!src) return null;
+  if (!isAuthenticatedApiImage(src)) return src;
+  try {
+    return await loadPrivateImage(src);
+  } catch {
+    return null;
+  }
+}
+
 /** Renders legacy public URLs directly and fetches private API media with the session token. */
 export default function AuthenticatedImage({
   src,

@@ -19,9 +19,10 @@ export default function OfferLetterTemplateModal({ onClose }: { onClose: () => v
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [mappingDraft, setMappingDraft] = useState("{}");
+  const [mappingError, setMappingError] = useState("");
 
   useEffect(() => {
-    orgApi.getOfferLetterTemplate().then((res) => { setTemplate(res?.data); setMappingDraft(JSON.stringify(res?.data?.pdfFields || {}, null, 2)); }).catch((error) => toast.error(error?.response?.data?.message || "Could not load offer template")).finally(() => setLoading(false));
+    orgApi.getOfferLetterTemplate().then((res) => { setTemplate(res?.data); setMappingDraft(JSON.stringify(res?.data?.pdfFields || {}, null, 2)); setMappingError(""); }).catch((error) => toast.error(error?.response?.data?.message || "Could not load offer template")).finally(() => setLoading(false));
   }, []);
 
   const update = (key: keyof Template, value: string) => setTemplate((current) => current ? { ...current, [key]: value } : current);
@@ -42,15 +43,19 @@ export default function OfferLetterTemplateModal({ onClose }: { onClose: () => v
     setUploading(true);
     try {
       const res = await orgApi.uploadOfferLetterTemplate(file);
-      if (res?.success) { setTemplate(res.data); setMappingDraft(JSON.stringify(res.data?.pdfFields || {}, null, 2)); toast.success("PDF template uploaded"); }
+      if (res?.success) { setTemplate(res.data); setMappingDraft(JSON.stringify(res.data?.pdfFields || {}, null, 2)); setMappingError(""); toast.success("PDF template uploaded"); }
       else toast.error(res?.message || "Could not upload PDF template");
     } catch (error: any) { toast.error(error?.response?.data?.message || "Could not upload PDF template"); }
     finally { setUploading(false); }
   };
   const updateMappings = (value: string) => {
     setMappingDraft(value);
-    try { update("pdfFields" as keyof Template, JSON.parse(value)); }
-    catch { /* allow the user to finish typing valid JSON */ }
+    try {
+      const parsed = JSON.parse(value);
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") throw new Error("Mappings must be a JSON object.");
+      update("pdfFields" as keyof Template, parsed);
+      setMappingError("");
+    } catch { setMappingError("Enter valid JSON mappings before saving. You can leave this empty if the PDF has fillable fields."); }
   };
 
   return <Modal>
@@ -69,8 +74,9 @@ export default function OfferLetterTemplateModal({ onClose }: { onClose: () => v
         </div>
         <label className="mt-4 block space-y-1.5"><span className="text-xs font-semibold text-slate-700">PDF field mapping</span><textarea rows={8} value={mappingDraft} onChange={(e) => updateMappings(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-[11px] leading-5 outline-none focus:border-indigo-500 focus:bg-white" /><span className="block text-[11px] leading-5 text-slate-500">For a normal PDF, coordinates use the top-left origin: {`{ "candidateName": { "page": 1, "x": 120, "y": 240, "fontSize": 10, "color": "#111827" } }`}. For a fillable PDF, use the exact field name with page 1.</span></label>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4"><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Terms and conditions</h3><div className="mt-3 space-y-2">{template.terms.map((term, index) => <textarea key={index} rows={2} value={term} onChange={(e) => updateTerm(index, e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-5 outline-none focus:border-indigo-500" />)}</div></div>
-        <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4"><p className="text-xs font-bold text-indigo-900">Available placeholders</p><p className="mt-2 text-[11px] leading-5 text-indigo-800">{fields.map(([key]) => `{{${key}}}`).join(" · ")}</p></div>
-        <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5"><button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" onClick={() => void save()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save template</button></div>
+        <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4"><p className="text-xs font-bold text-indigo-900">Available placeholders</p><p className="mt-2 text-[11px] leading-5 text-indigo-800">{fields.map(([key]) => `{{${key}}}`).join(" · ")}</p><p className="mt-2 text-[11px] leading-5 text-indigo-800">For a flat PDF without fillable fields, map the field positions above. Any offer details that remain unmapped will be included on a formatted details page in the generated PDF.</p></div>
+        {mappingError && <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{mappingError}</p>}
+        <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5"><button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button><button type="button" onClick={() => void save()} disabled={saving || Boolean(mappingError)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save template</button></div>
       </>}
     </div>
   </Modal>;

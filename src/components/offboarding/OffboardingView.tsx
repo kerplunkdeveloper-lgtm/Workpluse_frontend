@@ -7,8 +7,12 @@ import { offboardingApi, employeesApi, branchesApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 /** Readable pipeline status: who has to act next while a resignation is pending. */
-const exitStatusLabel = (status: string) =>
+const exitStatusLabel = (status: string, exitType?: string) =>
+  status === "SETTLED" && exitType === "RESIGNATION" ? "RELIEVED" :
+  status === "SETTLED" ? "SEPARATED" :
   status === "RESIGNED" ? "AWAITING HR" : status === "UNDER_HR_REVIEW" ? "AWAITING ADMIN" : status.replace(/_/g, " ");
+const exitCompletionAction = (exitType: string) =>
+  exitType === "TERMINATION" ? "Terminate" : exitType === "RESIGNATION" ? "Relieve" : "Separate";
 import { formatDate } from "@/lib/utils";
 import ExitDocumentsModal from "./ExitDocumentsModal";
 import ExitDocumentTemplatesSetting from "@/components/settings/ExitDocumentTemplatesSetting";
@@ -16,6 +20,7 @@ import { UserMinus, Search, Plus, Clock, CheckCircle2, FileText, DollarSign, Shi
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
+import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 export default function OffboardingView() {
   const { role } = useAuth();
@@ -306,23 +311,23 @@ export default function OffboardingView() {
     }
   };
 
-  const handleDisburseAndTerminate = async () => {
+  const handleCompleteExit = async () => {
     if (!selectedExit) return;
     setIsDisbursing(true);
     try {
-      const res = await offboardingApi.disburseAndTerminate(selectedExit.id, {
+      const res = await offboardingApi.completeExit(selectedExit.id, {
         paymentReference: paymentReferenceInput || `NEFT-WP-${Date.now().toString().slice(-6)}`,
         remarks: disburseRemarksInput,
       });
 
       if (res?.success) {
-        toast.success("Settlement disbursed and employee terminated");
+        toast.success(selectedExit.exitType === "TERMINATION" ? "Settlement disbursed and employee terminated" : selectedExit.exitType === "RESIGNATION" ? "Settlement disbursed and employee relieved" : "Settlement disbursed and separation completed");
         setDisburseModalOpen(false);
         openExitDetails(selectedExit.id);
         loadExits();
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.message || "Termination disbursement failed");
+      toast.error(err.response?.data?.message || "Exit completion failed");
     } finally {
       setIsDisbursing(false);
     }
@@ -366,7 +371,10 @@ export default function OffboardingView() {
   const inNoticeCount = exits.filter((e) => e.status === "NOTICE_PERIOD").length;
   const underReviewCount = exits.filter((e) => e.status === "RESIGNED" || e.status === "UNDER_HR_REVIEW").length;
   const readySettlementCount = exits.filter((e) => e.status === "SETTLEMENT_CALCULATED").length;
-  const terminatedCount = exits.filter((e) => e.status === "TERMINATED" || e.status === "SETTLED").length;
+  const terminatedCount = exits.filter((e) => e.status === "TERMINATED").length;
+  const relievedCount = exits.filter((e) => e.status === "SETTLED" && e.exitType === "RESIGNATION").length;
+  const separatedCount = exits.filter((e) => e.status === "SETTLED" && e.exitType !== "RESIGNATION").length;
+  const closedExitCount = terminatedCount + relievedCount + separatedCount;
 
   return (
     <div className="space-y-6">
@@ -459,12 +467,12 @@ export default function OffboardingView() {
         </div>
 
         <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Terminated & Settled</p>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Closed Exits</p>
           <p className="text-2xl font-bold text-emerald-600 mt-1 flex items-center gap-1.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            {terminatedCount}
+            {closedExitCount}
           </p>
-          <p className="text-xs text-slate-400 mt-0.5">Accounts closed</p>
+          <p className="text-xs text-slate-400 mt-0.5">{relievedCount} relieved · {separatedCount} separated · {terminatedCount} terminated</p>
         </div>
       </div>
 
@@ -530,6 +538,7 @@ export default function OffboardingView() {
               { key: "NOTICE_PERIOD", label: "Notice Period" },
               { key: "CLEARANCE_IN_PROGRESS", label: "Clearances" },
               { key: "SETTLEMENT_CALCULATED", label: "Settlement Ready" },
+              { key: "SETTLED", label: "Relieved" },
               { key: "TERMINATED", label: "Terminated" },
             ] as const
           ).map((t) => (
@@ -599,9 +608,16 @@ export default function OffboardingView() {
                   <tr key={exit.id} className="hover:bg-slate-50/80 transition">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-600 to-amber-500 text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                          {exit.employee?.firstName?.[0] || "E"}
-                        </div>
+                        <AuthenticatedImage
+                          src={exit.employee?.avatarUrl}
+                          alt={`${exit.employee?.firstName || "Employee"} ${exit.employee?.lastName || ""}`.trim()}
+                          className="h-8 w-8 shrink-0 rounded-full object-cover shadow-xs"
+                          fallback={(
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 to-amber-500 text-xs font-bold text-white shadow-xs">
+                              {`${exit.employee?.firstName?.[0] || "E"}${exit.employee?.lastName?.[0] || ""}`.toUpperCase()}
+                            </div>
+                          )}
+                        />
                         <div>
                           <p className="font-bold text-slate-900">
                             {exit.employee?.firstName} {exit.employee?.lastName || ""}
@@ -655,6 +671,8 @@ export default function OffboardingView() {
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                           exit.status === "TERMINATED"
                             ? "bg-slate-100 text-slate-700 border-slate-200"
+                            : exit.status === "SETTLED"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                             : exit.status === "SETTLEMENT_CALCULATED"
                             ? "bg-sky-50 text-sky-700 border-sky-200"
                             : exit.status === "CLEARANCE_IN_PROGRESS"
@@ -664,7 +682,7 @@ export default function OffboardingView() {
                             : "bg-rose-50 text-rose-700 border-rose-200"
                         }`}
                       >
-                        {exitStatusLabel(exit.status)}
+                        {exitStatusLabel(exit.status, exit.exitType)}
                       </span>
                     </td>
 
@@ -864,7 +882,7 @@ export default function OffboardingView() {
                         {selectedExit.employee?.employeeCode}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                        {exitStatusLabel(selectedExit.status)}
+                        {exitStatusLabel(selectedExit.status, selectedExit.exitType)}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 mt-1">
@@ -873,14 +891,23 @@ export default function OffboardingView() {
                   </div>
                 </div>
 
-                {/* Quick Print Dropdown / Button */}
-                <button
-                  onClick={() => openDocumentsModal("FF_STATEMENT")}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 shadow-xs transition"
-                >
-                  <Printer className="w-3.5 h-3.5 text-indigo-600" />
-                  Print Official Letters
-                </button>
+                {/* Quick document actions */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => openDocumentsModal("RELIEVING_LETTER")}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 shadow-xs transition"
+                  >
+                    <ScrollText className="w-3.5 h-3.5" />
+                    Relieving Letter
+                  </button>
+                  <button
+                    onClick={() => openDocumentsModal("FF_STATEMENT")}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 shadow-xs transition"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-indigo-600" />
+                    Print Official Letters
+                  </button>
+                </div>
                 {isAdmin && (
                   <Link
                     href="#customize-exit-templates"
@@ -999,7 +1026,7 @@ export default function OffboardingView() {
                     {!["RESIGNED", "UNDER_HR_REVIEW"].includes(selectedExit.status) ? (
                       <div className="text-xs text-slate-600 space-y-2">
                         <p>
-                          Decision recorded: <span className="font-semibold text-slate-900">{exitStatusLabel(selectedExit.status)}</span>
+                          Decision recorded: <span className="font-semibold text-slate-900">{exitStatusLabel(selectedExit.status, selectedExit.exitType)}</span>
                         </p>
                         {selectedExit.hrNotes && (
                           <p className="whitespace-pre-line bg-slate-50 p-3 rounded-xl border border-slate-200">{selectedExit.hrNotes}</p>
@@ -1551,7 +1578,7 @@ export default function OffboardingView() {
                 <DollarSign className="w-5 h-5" />
               </span>
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Disburse Settlement & Terminate</h3>
+                <h3 className="text-base font-semibold text-slate-900">Disburse Settlement &amp; {exitCompletionAction(selectedExit.exitType)}</h3>
                 <p className="text-xs text-slate-500">Final operational separation step</p>
               </div>
             </div>
@@ -1562,7 +1589,7 @@ export default function OffboardingView() {
                 ₹{(selectedExit.finalSettlement?.netPayable || 0).toLocaleString("en-IN")}
               </p>
               <p className="text-xs text-slate-500 mt-2">
-                ⚠️ Confirming will update the employee's status to <strong>TERMINATED</strong>, deactivate user credentials, and mark F&F disbursed.
+                ⚠️ Confirming will close the exit, mark F&amp;F as disbursed, and deactivate the employee's login. The final status is determined by the recorded exit type.
               </p>
             </div>
 
@@ -1600,12 +1627,12 @@ export default function OffboardingView() {
               </button>
               <button
                 type="button"
-                onClick={handleDisburseAndTerminate}
+                onClick={handleCompleteExit}
                 disabled={isDisbursing}
                 className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 flex items-center gap-1.5"
               >
                 {isDisbursing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Confirm Disbursement & Terminate
+                Confirm Disbursement &amp; {exitCompletionAction(selectedExit.exitType)}
               </button>
             </div>
           </div>
@@ -1625,10 +1652,10 @@ export default function OffboardingView() {
       )}
 
       {/* ─── PRINTABLE DOCUMENTS MODAL ────────────────────────────────────────── */}
-      {selectedExit && (
+      {docsModalOpen && selectedExit && (
         <ExitDocumentsModal
           exitId={selectedExit.id}
-          isOpen={docsModalOpen}
+          isOpen={true}
           defaultDocType={activeDocType}
           onClose={() => setDocsModalOpen(false)}
         />

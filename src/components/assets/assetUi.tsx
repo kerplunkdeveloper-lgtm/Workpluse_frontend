@@ -6,11 +6,11 @@
 import { Laptop, MonitorCheck, Tv, Smartphone, Tablet, Headphones, KeyRound, Armchair, CarFront, Box } from "lucide-react";
 
 
-import { AssetCategory, AssetStatus, AssetCondition } from "@/types";
+import { AssetStatus, AssetCondition } from "@/types";
 
 
 
-export function getCategoryIcon(cat: AssetCategory) {
+export function getCategoryIcon(cat: string) {
   switch (cat) {
     case "LAPTOP":
       return Laptop;

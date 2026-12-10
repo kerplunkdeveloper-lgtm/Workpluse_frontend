@@ -6,6 +6,7 @@ import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAuth } from "@/context/AuthContext";
 import EmployeeDocumentsView from "@/components/employees/EmployeeDocumentsView";
+import { MyAssetsPanel } from "@/components/assets/MyAssetsPanel";
 import {
   User,
   FileCheck2,
@@ -705,9 +706,11 @@ export default function ProfilePage() {
                     View laptops, monitors, mobile devices, and access tokens officially registered in your custody
                   </p>
                 </div>
-                <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {myAssets?.assignedAssets?.length || 0} Active Device(s)
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    {myAssets?.assignedAssets?.length || 0} Active Device(s)
+                  </span>
+                </div>
               </div>
 
               {assetsLoading ? (
@@ -846,6 +849,7 @@ export default function ProfilePage() {
                 </div>
               </div>
             )}
+            <MyAssetsPanel />
           </div>
         )}
       </div>

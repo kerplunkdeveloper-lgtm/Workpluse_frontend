@@ -315,12 +315,20 @@ export function AssetDetailDrawer({
 
                 {asset.specifications && (
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    {asset.specifications.assetGroup && (
+                      <div className="flex items-center justify-between rounded-lg bg-indigo-50 px-3 py-2">
+                        <span className="text-xs font-semibold text-indigo-700">Asset group</span>
+                        <span className="text-xs font-bold text-indigo-900">
+                          {asset.specifications.assetGroup === "SHOOT" ? "Shoot / production equipment" : asset.specifications.assetGroup === "COMPANY" ? "Company equipment" : "Other company asset"}
+                        </span>
+                      </div>
+                    )}
                     <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                       Hardware Specifications
                     </span>
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       {typeof asset.specifications === "object" ? (
-                        Object.entries(asset.specifications).map(([key, val]) => (
+                        Object.entries(asset.specifications).filter(([key]) => key !== "assetGroup").map(([key, val]) => (
                           <div key={key}>
                             <span className="text-xs text-slate-400 uppercase">{key}</span>
                             <div className="font-mono text-xs font-semibold text-slate-800">
@@ -361,7 +369,7 @@ export function AssetDetailDrawer({
             </button>
 
             <div className="flex items-center gap-2">
-              {asset.status === "AVAILABLE" && (
+              {asset.status === "AVAILABLE" && asset.approvalStatus !== "PENDING" && asset.approvalStatus !== "REJECTED" && asset.approvalStatus !== "CORRECTION_REQUIRED" && (
                 <button
                   onClick={() => {
                     onClose();

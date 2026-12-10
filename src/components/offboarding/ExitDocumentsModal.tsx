@@ -5,12 +5,22 @@ import { offboardingApi } from "@/lib/api";
 
 import { Printer, X, FileText, ShieldCheck, Award, ScrollText, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 interface ExitDocumentsModalProps {
   exitId: string;
   isOpen: boolean;
   onClose: () => void;
   defaultDocType?: "FF_STATEMENT" | "CLEARANCE_CERTIFICATE" | "RELIEVING_LETTER" | "EXPERIENCE_LETTER";
+}
+
+function SignatureAssets({ branding }: { branding: any }) {
+  return (
+    <div className="flex h-14 items-end gap-3">
+      {branding?.signatureImageUrl && <AuthenticatedImage src={branding.signatureImageUrl} alt="Authorized signature" className="max-h-12 max-w-32 object-contain" />}
+      {branding?.stampImageUrl && <AuthenticatedImage src={branding.stampImageUrl} alt="Company stamp" className="max-h-14 max-w-14 object-contain" />}
+    </div>
+  );
 }
 
 export default function ExitDocumentsModal({
@@ -97,6 +107,8 @@ export default function ExitDocumentsModal({
             padding: 24px !important;
             box-shadow: none !important;
             border: none !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .no-print {
             display: none !important;
@@ -174,15 +186,17 @@ export default function ExitDocumentsModal({
         </div>
 
         {/* Document Preview Canvas */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-950/40 flex justify-center print:p-0 print:bg-white">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-100 flex justify-center print:p-0 print:bg-white">
           {loading ? (
             <div className="w-full max-w-3xl space-y-5 rounded-2xl bg-white p-8 shadow-xl sm:p-12" aria-busy="true" aria-label="Loading official document"><div className="flex items-start justify-between border-b pb-5"><div className="w-2/3 space-y-3"><div className="skeleton-shimmer h-7 w-2/3 rounded-md" /><div className="skeleton-shimmer h-4 w-full rounded-md" /><div className="skeleton-shimmer h-4 w-3/4 rounded-md" /></div><div className="skeleton-shimmer h-16 w-28 rounded-xl" /></div><div className="space-y-3 py-4">{[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="skeleton-shimmer h-10 rounded-lg" />)}</div><div className="skeleton-shimmer ml-auto h-12 w-40 rounded-xl" /></div>
           ) : (
             <div
               id="print-document-container"
-              style={{ borderColor: primaryColor }}
-              className="w-full max-w-3xl bg-white text-slate-900 rounded-2xl p-8 sm:p-12 shadow-xl border space-y-6 print:border-none print:shadow-none print:p-0 text-xs sm:text-sm font-sans"
+              style={{ borderColor: primaryColor, backgroundColor: template.branding?.backgroundColor || "#ffffff", isolation: "isolate", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+              className="relative w-full max-w-3xl overflow-hidden text-slate-900 rounded-2xl p-8 sm:p-12 shadow-xl border print:border-none print:shadow-none print:p-0 font-sans"
             >
+              <AuthenticatedImage src={template.branding?.backgroundImageUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+              <div className="relative z-10 space-y-6 text-xs sm:text-sm">
               {/* Official Company Letterhead Header */}
               <div className="border-b-2 pb-5 flex items-start justify-between gap-4" style={{ borderColor: primaryColor }}>
                 <div>
@@ -206,6 +220,19 @@ export default function ExitDocumentsModal({
               </div>
 
               {/* ─── 1. FULL & FINAL SETTLEMENT STATEMENT ───────────────────────── */}
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <AuthenticatedImage
+                  src={emp.avatarUrl}
+                  alt={`${emp.name || "Employee"} profile photo`}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover"
+                  fallback={<div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-lg font-bold text-indigo-700">{String(emp.name || "E").trim().split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase()}</div>}
+                />
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900">{emp.name || "Employee"}</p>
+                  <p className="text-xs text-slate-600">{emp.code || ""}{emp.designation ? ` · ${emp.designation}` : ""}</p>
+                </div>
+              </div>
+
               {docType === "FF_STATEMENT" && (
                 <div className="space-y-6">
                   <div className="text-center py-1">
@@ -379,7 +406,8 @@ export default function ExitDocumentsModal({
                   {/* Signatures */}
                   <div className="pt-8 grid grid-cols-2 gap-8 border-t border-slate-200">
                     <div>
-                      <div className="h-12"></div>
+                      <SignatureAssets branding={template.branding} />
+                      {template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
                       <div className="border-t border-slate-400 pt-1 text-slate-700 font-bold text-xs">
                         {template.FF_STATEMENT?.signatoryTitle || "Authorized Signatory (HR / Finance)"}
                       </div>
@@ -456,7 +484,8 @@ export default function ExitDocumentsModal({
 
                   <div className="pt-8 grid grid-cols-2 gap-8 border-t border-slate-200">
                     <div>
-                      <div className="h-12"></div>
+                      <SignatureAssets branding={template.branding} />
+                      {template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
                       <div className="border-t border-slate-400 pt-1 text-slate-700 font-bold text-xs">
                         {template.CLEARANCE_CERTIFICATE?.leftSignatoryTitle || "Head of Human Resources"}
                       </div>
@@ -519,7 +548,7 @@ export default function ExitDocumentsModal({
                     <div className="pt-10">
                       <p>Sincerely,</p>
                       <p className="font-bold text-slate-900 mt-1">For {org.name}</p>
-                      <div className="h-12"></div>
+                      <SignatureAssets branding={template.branding} />
                       {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
                       <p className="font-bold text-slate-900">{template.RELIEVING_LETTER?.signatoryTitle || "Authorized Signatory"}</p>
                       <p className="text-xs text-slate-500">{template.RELIEVING_LETTER?.signatorySubtitle || "People Operations & Human Resources"}</p>
@@ -557,7 +586,7 @@ export default function ExitDocumentsModal({
 
                     <div className="pt-12">
                       <p>For {org.name},</p>
-                      <div className="h-12"></div>
+                      <SignatureAssets branding={template.branding} />
                       {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
                       <p className="font-bold text-slate-900">{template.EXPERIENCE_LETTER?.signatoryTitle || "Head of Human Resources"}</p>
                       <p className="text-xs text-slate-500">{org.name}</p>
@@ -566,6 +595,7 @@ export default function ExitDocumentsModal({
                 </div>
               )}
               {template.branding?.footer && <p className="border-t border-slate-200 pt-4 text-center text-[10px] text-slate-400">{template.branding.footer}</p>}
+              </div>
             </div>
           )}
         </div>

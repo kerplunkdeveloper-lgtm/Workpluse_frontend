@@ -42,6 +42,8 @@ const DEFAULTS = {
   lateDeductionPercent: 0.25,
   breakDeductionEnabled: false,
   lunchDeductionEnabled: false,
+  pauseDeductionStartDate: "",
+  pauseDeductionEndDate: "",
   breakGraceMinutes: 0,
   lunchGraceMinutes: 0,
   pauseDeductionSalaryBasis: "BASE_SALARY",
@@ -239,6 +241,8 @@ export default function PolicyView() {
             lateDeductionPercent: Number(policy.lateDeductionPercent ?? DEFAULTS.lateDeductionPercent),
             breakDeductionEnabled: Boolean(policy.breakDeductionEnabled ?? DEFAULTS.breakDeductionEnabled),
             lunchDeductionEnabled: Boolean(policy.lunchDeductionEnabled ?? DEFAULTS.lunchDeductionEnabled),
+            pauseDeductionStartDate: String(policy.pauseDeductionStartDate ?? "").slice(0, 10),
+            pauseDeductionEndDate: String(policy.pauseDeductionEndDate ?? "").slice(0, 10),
             breakGraceMinutes: Number(policy.breakGraceMinutes ?? DEFAULTS.breakGraceMinutes),
             lunchGraceMinutes: Number(policy.lunchGraceMinutes ?? DEFAULTS.lunchGraceMinutes),
             pauseDeductionSalaryBasis: String(policy.pauseDeductionSalaryBasis ?? DEFAULTS.pauseDeductionSalaryBasis),
@@ -622,23 +626,52 @@ export default function PolicyView() {
             })}
           </div>
         </div>
-        <label className="flex items-start gap-2 text-sm text-slate-800 sm:col-span-2">
-          <input type="checkbox" checked={form.paidLeaveCarryForward} onChange={(e) => setForm((p) => ({ ...p, paidLeaveCarryForward: e.target.checked }))} className="mt-0.5" />
-          <span><span className="font-semibold">Carry forward unused paid leave</span><span className="mt-1 block text-xs text-slate-400">When enabled, unused paid leave rolls into the next month. When disabled, only the current month&apos;s allowance can be used.</span></span>
-        </label>
-        <label className="flex items-center gap-2 text-sm text-slate-800 sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={form.requireOtApproval}
-            onChange={(e) => setForm((p) => ({ ...p, requireOtApproval: e.target.checked }))}
-          />
-          Require manager approval before overtime is paid
-        </label>
-        <label className="flex items-start gap-2 text-sm text-slate-800 sm:col-span-2">
-          <input type="checkbox" checked={form.otCashPayoutEnabled} onChange={(e) => setForm((p) => ({ ...p, otCashPayoutEnabled: e.target.checked }))} className="mt-0.5" />
-          <span><span className="font-semibold">Pay unused overtime in payroll</span><span className="mt-1 block text-xs text-slate-400">When enabled, approved OT the employee did not convert to permission, leave or comp-off is paid in payroll. When disabled, that OT is not paid and closes when the month ends. Shoot OT settlements are not affected.</span></span>
-        </label>
-        <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Planned OT requests always require approval before the employee can start the OT punch session.</p>
+        <div className="sm:col-span-2 grid grid-cols-1 gap-3 md:grid-cols-3">
+          {[
+            {
+              key: "paidLeaveCarryForward",
+              title: "Carry forward unused paid leave",
+              enabled: form.paidLeaveCarryForward,
+              description: "On: unused paid leave is added to next month's balance. Off: only this month's allowance is available.",
+              update: (enabled: boolean) => setForm((p) => ({ ...p, paidLeaveCarryForward: enabled })),
+            },
+            {
+              key: "requireOtApproval",
+              title: "Manager approval for paid overtime",
+              enabled: form.requireOtApproval,
+              description: "On: a manager must approve overtime before it can be paid. Planned overtime always needs approval before it starts.",
+              update: (enabled: boolean) => setForm((p) => ({ ...p, requireOtApproval: enabled })),
+            },
+            {
+              key: "otCashPayoutEnabled",
+              title: "Pay remaining overtime as cash",
+              enabled: form.otCashPayoutEnabled,
+              description: "On: OT left after permission, OT leave, or comp-off is paid with salary. Off: remaining OT expires unpaid. This setting does not affect shoot OT payments.",
+              update: (enabled: boolean) => setForm((p) => ({ ...p, otCashPayoutEnabled: enabled })),
+            },
+          ].map((option) => (
+            <section key={option.key} className="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby={`${option.key}-heading`}>
+              <h3 id={`${option.key}-heading`} className="text-sm font-semibold text-slate-900">{option.title}</h3>
+              <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{option.description}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={option.title}>
+                {[{ value: true, label: "On" }, { value: false, label: "Off" }].map((choice) => {
+                  const selected = option.enabled === choice.value;
+                  return (
+                    <button
+                      key={choice.label}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => option.update(choice.value)}
+                      className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${selected ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500" : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"}`}
+                    >
+                      {choice.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       </div>
 
       <section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_14px_32px_-24px_rgba(15,23,42,0.22)]" aria-labelledby="pause-deduction-heading">
@@ -662,8 +695,10 @@ export default function PolicyView() {
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Maximum pause deduction / day</span><input type="number" min={0} step="0.01" value={form.maxPauseDeductionPerDay} onChange={(e) => setNum("maxPauseDeductionPerDay", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">0 means no cap. A cap protects employees from an accidental long pause.</span></label>
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break grace (minutes)</span><input type="number" min={0} max={1440} value={form.breakGraceMinutes} onChange={(e) => setNum("breakGraceMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Lunch grace (minutes)</span><input type="number" min={0} max={1440} value={form.lunchGraceMinutes} onChange={(e) => setNum("lunchGraceMinutes", e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
-          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break calculation</span><Select value={form.breakDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, breakDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option><option value="HALF_DAY_SALARY">Half-day salary deduction</option></Select>{form.breakDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.breakFixedPerMinute} onChange={(e) => setNum("breakFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Break calculation</span><Select value={form.breakDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, breakDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option><option value="HALF_DAY_SALARY">Half-day salary deduction</option></Select>{form.breakDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.breakFixedPerMinute} onChange={(e) => setNum("breakFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}<span className="block text-xs leading-5 text-slate-500">{form.breakDeductionMethod === "HALF_DAY_SALARY" ? "Any chargeable extra break calculates 50% of the selected daily salary once that day, before the daily cap." : form.breakDeductionMethod === "FIXED_PER_MINUTE" ? "Only chargeable minutes beyond the shift allowance and grace period use the amount per minute." : "Only chargeable minutes beyond the shift allowance and grace period use the selected salary-based hourly rate."}</span></label>
           <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Lunch calculation</span><Select value={form.lunchDeductionMethod} onChange={(e) => setForm((p) => ({ ...p, lunchDeductionMethod: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="HOURLY_RATE">Salary-based hourly rate</option><option value="FIXED_PER_MINUTE">Fixed amount per extra minute</option><option value="HALF_DAY_SALARY">Half-day salary deduction</option></Select>{form.lunchDeductionMethod === "FIXED_PER_MINUTE" && <input type="number" min={0} step="0.01" value={form.lunchFixedPerMinute} onChange={(e) => setNum("lunchFixedPerMinute", e.target.value)} placeholder="Amount per minute" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />}</label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Deduction start date</span><input type="date" value={form.pauseDeductionStartDate} max={form.pauseDeductionEndDate || undefined} onChange={(e) => setForm((p) => ({ ...p, pauseDeductionStartDate: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">Inclusive. Leave blank for no start limit.</span></label>
+          <label className="block space-y-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Deduction end date</span><input type="date" value={form.pauseDeductionEndDate} min={form.pauseDeductionStartDate || undefined} onChange={(e) => setForm((p) => ({ ...p, pauseDeductionEndDate: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" /><span className="text-xs text-slate-500">Inclusive. Leave blank for no end limit.</span></label>
         </div>
         <div className="mt-4 rounded-2xl border border-amber-200 bg-white/80 p-4 text-xs leading-5 text-amber-950"><strong>Payroll rule:</strong> no deduction is created while an attendance session is still open. The final amount appears in payroll preview, payslip deductions and the employee&apos;s daily audit.</div>
       </section>

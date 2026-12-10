@@ -598,10 +598,29 @@ export default function PayrollView() {
               onClick={handleGenerateBatch}
               disabled={isGenerating || generateLocked}
               title={generateLocked ? `Available after the cycle ends on ${cycle.generateAfter}` : undefined}
-              className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 ${stepTone("GENERATE")}`}
+              aria-busy={isGenerating}
+              aria-label={isGenerating ? `Generating payroll, ${generationProgress}% complete` : "Generate payroll"}
+              className={`shrink-0 whitespace-nowrap rounded-xl font-semibold text-sm flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-100 ${isGenerating ? "relative h-[58px] w-[250px] max-w-full overflow-hidden border border-indigo-200 bg-white px-3 text-left text-slate-900 shadow-[0_8px_24px_-14px_rgba(79,70,229,0.55)]" : `px-4 py-2 ${stepTone("GENERATE")}`}`}
             >
-              {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
-              {isGenerating ? `Generating payroll ${generationProgress}%` : "Generate payroll"}
+              {isGenerating ? <>
+                <span className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-50/75 via-white to-cyan-50/70" />
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-white shadow-sm">
+                  <svg viewBox="0 0 36 36" className="h-8 w-8 -rotate-90" aria-hidden="true">
+                    <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-indigo-100" />
+                    <circle cx="18" cy="18" r="15" fill="none" stroke="url(#payroll-progress-gradient)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={94.25} strokeDashoffset={94.25 * (1 - generationProgress / 100)} className="transition-[stroke-dashoffset] duration-500 ease-out" />
+                    <defs><linearGradient id="payroll-progress-gradient" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#4f46e5" /><stop offset="1" stopColor="#06b6d4" /></linearGradient></defs>
+                  </svg>
+                  <Calculator className="absolute h-3.5 w-3.5 text-indigo-700" />
+                  <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-cyan-500 shadow-[0_0_0_3px_rgba(6,182,212,0.12)] payroll-generation-dot" />
+                </span>
+                <span className="relative min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-bold tracking-tight">Generating payroll</span><span className="text-xs font-bold tabular-nums text-indigo-700">{generationProgress}%</span></span>
+                  <span className="mt-0.5 block truncate text-[10px] font-medium text-slate-500">Preparing employee payslips</span>
+                </span>
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-indigo-50" role="progressbar" aria-label="Payroll generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={generationProgress}>
+                  <span className="relative block h-full overflow-hidden bg-gradient-to-r from-indigo-600 via-violet-500 to-cyan-500 transition-[width] duration-500 ease-out" style={{ width: `${generationProgress}%` }}><span className="payroll-progress-sheen" /></span>
+                </span>
+              </> : <><Calculator className="w-3.5 h-3.5" />Generate payroll</>}
             </button>
 
             {canFinalizePayroll && <>

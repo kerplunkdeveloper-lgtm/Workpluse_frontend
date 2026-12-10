@@ -103,6 +103,19 @@ const statusTone = (status: LeaveRequest["status"]) => {
 
 const isPaidLeaveRequest = (request: LeaveRequest) => request.leaveType?.isPaid !== false;
 
+const leaveCalendarCode = (request: LeaveRequest) => {
+  const code = request.leaveType?.code || request.leaveType?.name || "Leave";
+  return request.leaveType?.isPaid === false && code.toUpperCase() === "LWP" ? "LOP" : code;
+};
+
+const leaveCalendarTone = (request: LeaveRequest) => {
+  if (request.status === "APPROVED" && !isPaidLeaveRequest(request)) {
+    return { dot: "bg-rose-500", badge: "bg-rose-50 text-rose-700", label: "Approved · unpaid (LOP)" };
+  }
+  const tone = statusTone(request.status);
+  return { ...tone, badge: tone.badge.replace("border-emerald-200", ""), label: tone.label };
+};
+
 const balanceRemainingForType = (row: any, type: LeaveType) => {
   const code = String(type.code || "").toUpperCase();
   return Number(row?.remainingByLeaveType?.[code] ?? row?.[`${code}RemainingDays`] ?? 0);
@@ -231,7 +244,8 @@ export default function LeavesView() {
   const paidLeaveSummary = balances.find((balance) => balance.monthlyPaidLeave)?.monthlyPaidLeave || null;
   const canApplyLeave = selectableLeaveTypes.length > 0;
   const selectedLeaveType = leaveTypes.find((type) => type.id === selectedTypeId);
-  const selectedLeaveBalance = balances.find((balance) => balance.leaveTypeId === selectedTypeId);
+  const balanceTypeId = (balance: LeaveBalance) => balance.leaveTypeId || balance.leaveType?.id;
+  const selectedLeaveBalance = balances.find((balance) => balanceTypeId(balance) === selectedTypeId);
   const selectedPaidLeaveRemaining = selectedLeaveType?.isPaid
     ? selectedLeaveBalance
       ? Math.max(0, Math.min(
@@ -1183,15 +1197,13 @@ export default function LeavesView() {
                 {calendarDays.map((day) => {
                   const currentMonthDay = isInCalendarMonth(day, calendarMonth);
                   const dayRequests = currentMonthDay ? myRequests.filter((request) => requestCoversDate(request, day)) : [];
+                  const latestDayRequest = [...dayRequests].sort((a, b) =>
+                    new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
+                  )[0];
                   const today = dateKey(day) === dateKey(new Date());
                   return (
                     <div
                       key={dateKey(day)}
-                      draggable={Boolean(currentMonthDay && dayRequests.filter((request) => request.status === "APPROVED").length === 1)}
-                      onDragStart={() => {
-                        const approved = dayRequests.find((request) => request.status === "APPROVED");
-                        if (approved) setDraggedLeaveId(approved.id);
-                      }}
                       onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }}
                       role={currentMonthDay ? "button" : undefined}
                       tabIndex={currentMonthDay ? 0 : undefined}
@@ -1232,12 +1244,14 @@ export default function LeavesView() {
                       <>
                         <div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : currentMonthDay ? "text-slate-500" : "text-slate-300"}`}>{day.getDate()}</div>
                         <div className="mt-1 space-y-1">
-                          {dayRequests.filter((request) => request.status === "APPROVED").slice(0, 2).map((request) => <button type="button" key={`drag-${request.id}`} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", request.id); setDraggedLeaveId(request.id); }} onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }} onClick={(event) => { event.stopPropagation(); setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} title="Drag approved leave to another date" className="flex w-full cursor-grab items-center gap-1 truncate rounded-md bg-emerald-50 px-1 py-0.5 text-left text-[9px] font-semibold text-emerald-700 active:cursor-grabbing"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /><span className="truncate">{request.leaveType?.code || request.leaveType?.name || "Leave"}</span></button>)}
-                          {dayRequests.filter((request) => request.status !== "APPROVED").slice(0, 2).map((request) => {
-                            const tone = statusTone(request.status);
-                            return <div key={request.id} title={`${request.leaveType?.name || "Leave"} · ${tone.label}`} className={`flex items-center gap-1 truncate rounded-md px-1 py-0.5 text-[9px] font-semibold ${tone.badge}`}><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} /><span className="truncate">{request.leaveType?.code || request.leaveType?.name || "Leave"}</span></div>;
-                          })}
-                          {dayRequests.length > 2 && <div className="px-1 text-[9px] font-bold text-slate-400">+{dayRequests.length - 2} more</div>}
+                          {latestDayRequest && (() => {
+                            const request = latestDayRequest;
+                            const tone = leaveCalendarTone(request);
+                            const label = <><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} /><span className="truncate">{leaveCalendarCode(request)}</span></>;
+                            return request.status === "APPROVED"
+                              ? <button type="button" key={request.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", request.id); setDraggedLeaveId(request.id); }} onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }} onClick={(event) => { event.stopPropagation(); setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} title={`Latest request · ${tone.label} · ${request.leaveType?.name || "Leave"} — drag to move`} className={`flex w-full cursor-grab items-center gap-1 truncate rounded-md px-1 py-0.5 text-left text-[9px] font-semibold active:cursor-grabbing ${tone.badge}`}>{label}</button>
+                              : <div key={request.id} title={`Latest request · ${tone.label} · ${request.leaveType?.name || "Leave"}`} className={`flex items-center gap-1 truncate rounded-md px-1 py-0.5 text-[9px] font-semibold ${tone.badge}`}>{label}</div>;
+                          })()}
                         </div>
                       </>
                     </div>
@@ -1602,7 +1616,7 @@ export default function LeavesView() {
                       {t.name} ({t.code}) - {t.isPaid === false
                         ? "no paid-balance restriction"
                         : (() => {
-                          const balance = balances.find((row) => row.leaveTypeId === t.id);
+                          const balance = balances.find((row) => balanceTypeId(row) === t.id);
                           if (!balance) return "balance unavailable";
                           const remaining = Math.max(0, Math.min(
                             Number(balance.remainingDays || 0),

@@ -206,6 +206,8 @@ export interface Attendance {
   checkIn?: string;
   checkOut?: string;
   status: AttendanceStatus;
+  /** Approved leave type associated with this date, included by attendance history. */
+  leaveType?: Pick<LeaveType, "id" | "name" | "code" | "isPaid"> | null;
   workingMinutes?: number;
   breakMinutes?: number;
   lunchMinutes?: number;
@@ -361,6 +363,7 @@ export interface LeaveRequest {
   status: RequestStatus;
   reviewNote?: string;
   createdAt: string;
+  updatedAt?: string;
   employee?: Employee;
   leaveType?: LeaveType;
 }
@@ -387,7 +390,8 @@ export interface CompOffRedemption {
 export interface OvertimeRequest {
   id: string;
   employeeId: string;
-  attendanceId?: string;
+  attendanceId?: string | null;
+  plannedDate?: string | null;
   date: string;
   hours: number;
   reason?: string;
@@ -883,7 +887,7 @@ export interface AssetAssignment {
     id: string;
     assetCode: string;
     name: string;
-    category: AssetCategory;
+    category: string;
     brand?: string | null;
     modelNumber?: string | null;
     serialNumber?: string | null;
@@ -908,9 +912,10 @@ export interface AssetMaintenance {
 export interface Asset {
   id: string;
   organizationId: string;
+  submittedById?: string | null;
   assetCode: string;
   name: string;
-  category: AssetCategory;
+  category: string;
   brand?: string | null;
   modelNumber?: string | null;
   serialNumber?: string | null;
@@ -918,6 +923,9 @@ export interface Asset {
   purchaseCost?: number | null;
   warrantyExpiry?: string | null;
   status: AssetStatus;
+  approvalStatus?: "PENDING" | "APPROVED" | "REJECTED" | "CORRECTION_REQUIRED";
+  rejectedReason?: string | null;
+  ownershipType?: "COMPANY_OWNED" | "EMPLOYEE_OWNED" | "RENTED";
   condition: AssetCondition;
   specifications?: Record<string, any> | null;
   assignedToId?: string | null;

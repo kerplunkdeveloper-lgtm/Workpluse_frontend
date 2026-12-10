@@ -9,12 +9,12 @@ import PageHeader from "@/components/ui/PageHeader";
 type Role = "COMPANY_ADMIN" | "FINANCE_PAYROLL_ADMIN" | "DEPARTMENT_MANAGER" | "TEAM_LEADER" | "MANAGER" | "HR" | "EMPLOYEE";
 /** true = full access, false = none, string = limited access described in words */
 type Access = boolean | string;
-const HR_ACCESS_AREAS = ["DASHBOARD", "ATTENDANCE", "EMPLOYEES", "ROLES", "APPROVALS", "ONBOARDING", "PAYROLL", "REPORTS", "AUDIT", "ANNOUNCEMENTS", "BRANCHES", "POLICIES", "SHOOTS"] as const;
+const HR_ACCESS_AREAS = ["DASHBOARD", "ATTENDANCE", "EMPLOYEES", "ROLES", "APPROVALS", "ONBOARDING", "OFFBOARDING", "PAYROLL", "REPORTS", "AUDIT", "ANNOUNCEMENTS", "BRANCHES", "POLICIES", "SHOOTS"] as const;
 type HrAccess = Record<(typeof HR_ACCESS_AREAS)[number], boolean>;
 type RoleAccess = Record<"MANAGER" | "HR" | "EMPLOYEE", HrAccess>;
-const AREA_BY_MODULE: Record<string, keyof HrAccess> = { "Dashboard & my profile": "DASHBOARD", "Punch, leave & corrections": "ATTENDANCE", "Employee directory": "EMPLOYEES", "Roles & user access": "ROLES", "Attendance review": "ATTENDANCE", "Leave & approvals": "APPROVALS", "Onboarding & offboarding": "ONBOARDING", "Payroll & statutory": "PAYROLL", Reports: "REPORTS", "Audit log": "AUDIT", Announcements: "ANNOUNCEMENTS", "Branches & departments": "BRANCHES", "Policies & organization settings": "POLICIES" };
+const AREA_BY_MODULE: Record<string, keyof HrAccess> = { "Dashboard & my profile": "DASHBOARD", "Punch, leave & corrections": "ATTENDANCE", "Employee directory": "EMPLOYEES", "Roles & user access": "ROLES", "Attendance review": "ATTENDANCE", "Leave & approvals": "APPROVALS", Onboarding: "ONBOARDING", Offboarding: "OFFBOARDING", "Payroll & statutory": "PAYROLL", Reports: "REPORTS", "Audit log": "AUDIT", Announcements: "ANNOUNCEMENTS", "Branches & departments": "BRANCHES", "Policies & organization settings": "POLICIES" };
 const defaultHrAccess = (): HrAccess => Object.fromEntries(HR_ACCESS_AREAS.map((area) => [area, true])) as HrAccess;
-const defaultEmployeeAccess = (): HrAccess => ({ ...defaultHrAccess(), EMPLOYEES: false, ROLES: false, APPROVALS: false, ONBOARDING: false, REPORTS: false, BRANCHES: false, POLICIES: false });
+const defaultEmployeeAccess = (): HrAccess => ({ ...defaultHrAccess(), EMPLOYEES: false, ROLES: false, APPROVALS: false, ONBOARDING: false, OFFBOARDING: false, REPORTS: false, BRANCHES: false, POLICIES: false });
 const defaultRoleAccess = (): RoleAccess => ({ MANAGER: defaultHrAccess(), HR: defaultHrAccess(), EMPLOYEE: defaultEmployeeAccess() });
 
 const roles: {
@@ -136,8 +136,13 @@ const permissions: { module: string; description: string; access: Partial<Record
     access: { COMPANY_ADMIN: true, MANAGER: "Employee requests", HR: "All requests", EMPLOYEE: "Own requests" },
   },
   {
-    module: "Onboarding & offboarding",
-    description: "Hire, document and exit people",
+    module: "Onboarding",
+    description: "Manage hiring, offers, and new-hire documents",
+    access: { COMPANY_ADMIN: true, MANAGER: true, HR: true, EMPLOYEE: false },
+  },
+  {
+    module: "Offboarding",
+    description: "Manage resignations, terminations, clearances, settlements, and all exit document formats",
     access: { COMPANY_ADMIN: true, MANAGER: true, HR: true, EMPLOYEE: false },
   },
   {

@@ -1,4 +1,5 @@
 "use client";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock3, HandCoins, Loader2, Plus, Wallet, X } from "lucide-react";
@@ -287,9 +288,7 @@ function RequestForm({ isReviewer, employees, onDone }: { isReviewer: boolean; e
         <input value={form.reason} onChange={set("reason")} maxLength={300} placeholder="What is it for?" className={INPUT} />
       </Field>
       <div className="flex justify-end">
-        <button disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60">
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Submit request
-        </button>
+        <SubmitButton loading={saving} loadingText="Submitting…">Submit request</SubmitButton>
       </div>
     </form>
   );
