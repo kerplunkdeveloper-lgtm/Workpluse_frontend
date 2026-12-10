@@ -44,7 +44,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
         employee?.department?.name || "General",
         employee?.designation || "—",
         recordDateKey(row),
-        row.status,
+        attendanceStatusLabel(row),
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
         formatHm(workedMinutes(row)),
@@ -86,7 +86,7 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
         name,
         employee?.department?.name || "General",
         employee?.designation || dash,
-        statusMeta(displayStatus(row)).label,
+        attendanceStatusLabel(row),
         row.holidayName || dash,
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
@@ -139,7 +139,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
       date: recordDateKey(row), code: employee?.employeeCode || "-",
       employee: `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-",
       department: employee?.department?.name || "General", designation: employee?.designation || "-",
-      status: statusMeta(displayStatus(row)).label,
+      status: attendanceStatusLabel(row),
       punchIn: row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
       punchOut: row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
       worked: formatHm(workedMinutes(row)), break: formatHm(breakMinutesOf(row)), lunch: formatHm(lunchMinutesOf(row)),
@@ -172,7 +172,7 @@ const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, f
     const employee = row.employee;
     const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-";
     const time = (value?: string) => value ? new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-";
-    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(statusMeta(displayStatus(row)).label)}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "")}</td><td>${esc(workModeDisplay(row).label)}</td><td>${esc(shootEntries(row).map((shoot) => `${shoot.shootName} (${shoot.hours})`).join("; ") || "-")}</td></tr>`;
+    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(attendanceStatusLabel(row))}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "")}</td><td>${esc(workModeDisplay(row).label)}</td><td>${esc(shootEntries(row).map((shoot) => `${shoot.shootName} (${shoot.hours})`).join("; ") || "-")}</td></tr>`;
   }).join("");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -242,6 +242,14 @@ const isMissedPunchOut =(row: Attendance) => Boolean(row.checkIn && !row.checkOu
 const displayStatus = (row: Attendance) =>
   isMissedPunchOut(row) ? "PUNCH_OUT" : row.status;
 
+const attendanceStatusLabel = (row: Attendance) => {
+  if (displayStatus(row) !== "ON_LEAVE" || !row.leaveType) return statusMeta(displayStatus(row)).label;
+  const code = row.leaveType.isPaid === false && row.leaveType.code.toUpperCase() === "LWP"
+    ? "LOP"
+    : row.leaveType.code;
+  return `${code} · ${row.leaveType.isPaid === false ? "Unpaid" : "Paid leave"}`;
+};
+
 const pauseSummary = (row: Attendance, kind: "BREAK" | "LUNCH", minutes: number, now = Date.now()) => {
   const starts = row.events?.filter((event) => event.type === `${kind}_START`) || [];
   const start = starts[starts.length - 1];
@@ -251,12 +259,18 @@ const pauseSummary = (row: Attendance, kind: "BREAK" | "LUNCH", minutes: number,
   return `${formatTime(start.timestamp)} · Active ${formatClock(Math.max(0, now - new Date(start.timestamp).getTime()))}`;
 };
 
-/** Only approved overtime is displayable/payable. Pending and rejected minutes
- * must never look like calculated overtime in the attendance table. */
-const overtimeDisplay = (row: Attendance) => {
+/** Only HR-approved overtime is displayed in the attendance table. */
+const overtimeDisplay = (row: Attendance, now = Date.now()) => {
   const request = row.overtimeRequests?.[0];
   if (request?.status === "APPROVED") {
-    const approved = Number(request.approvedMinutes ?? row.overtimeMinutes ?? 0);
+    let approved = Number(request.approvedMinutes ?? row.overtimeMinutes ?? 0);
+    if (request.plannedStartTime) {
+      if (!request.otCheckIn) return { text: "—", pending: false };
+      const end = request.otCheckOut ? new Date(request.otCheckOut).getTime() : now;
+      const actualMinutes = Math.max(0, Math.floor((end - new Date(request.otCheckIn).getTime()) / 60000));
+      const approvedLimit = Number(request.approvedMinutes ?? request.requestedMinutes ?? actualMinutes);
+      approved = Math.min(actualMinutes, approvedLimit);
+    }
     return approved > 0 ? { text: formatHm(approved), pending: false } : { text: "—", pending: false };
   }
   return { text: "—", pending: true };
@@ -594,6 +608,7 @@ useEffect(() => {
       employee: e ? { id: e.id, name: `${e.firstName} ${e.lastName || ""}`.trim(), meta: e.employeeCode || "", shift: e.shift } : null,
       date: recordDateKey(row),
       status: row.status,
+      leaveTypeId: row.leaveType?.id,
       inTime: row.checkIn ? toHHmm(row.checkIn) : undefined,
       outTime: row.checkOut ? toHHmm(row.checkOut) : undefined,
     });
@@ -831,12 +846,21 @@ function Avatar({ row }: { row: Attendance }) {
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ row }: { row: Attendance }) {
+  const status = displayStatus(row);
   const meta = statusMeta(status);
+  const isPaidLeave = status === "ON_LEAVE" && Boolean(row.leaveType) && row.leaveType?.isPaid !== false;
+  const isUnpaidLeave = status === "ON_LEAVE" && row.leaveType?.isPaid === false;
+  const badge = isPaidLeave
+    ? "bg-emerald-50 text-emerald-700 ring-emerald-600/15"
+    : isUnpaidLeave
+      ? "bg-rose-50 text-rose-700 ring-rose-600/15"
+      : meta.badge;
+  const dot = isPaidLeave ? "bg-emerald-500" : isUnpaidLeave ? "bg-rose-500" : meta.dot;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${meta.badge}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-      {meta.label}
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${badge}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {attendanceStatusLabel(row)}
     </span>
   );
 }
@@ -995,7 +1019,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                         {row.checkIn && !row.checkOut ? <span className="text-xs font-medium text-emerald-700">Working</span> : timeOrDash(row.checkOut)}
                         {(() => {
-                          const overtime = overtimeDisplay(row);
+                          const overtime = overtimeDisplay(row, now);
                           return overtime.text !== "—" ? <p className="mt-1 text-xs font-semibold text-indigo-700">Overtime · {overtime.text}</p> : null;
                         })()}
                       </td>
@@ -1018,7 +1042,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       )}
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <StatusBadge status={displayStatus(row)} />
+                        <StatusBadge row={row} />
                         {row.holidayName && <p className="mt-1 max-w-[12rem] truncate text-[11px] font-medium text-slate-500" title={row.holidayName}>{row.holidayName}</p>}
                       </td>
                       <td className="py-3 pl-4 pr-5 text-right">
@@ -1061,7 +1085,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <StatusBadge status={displayStatus(row)} />
+                      <StatusBadge row={row} />
                     </div>
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
@@ -1069,6 +1093,10 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                     <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd></div>
                     <div><dt className="text-slate-500">Worked</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</dd></div>
                   </dl>
+                  {(() => {
+                    const overtime = overtimeDisplay(row, now);
+                    return overtime.text !== "—" ? <p className="mt-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-800">Overtime · {overtime.text}</p> : null;
+                  })()}
                   <dl className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-indigo-50/60 px-3 py-2.5 text-xs">
                     <div><dt className="text-slate-500">Break</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "BREAK", breakMinutesOf(row), now)}</dd></div>
                     <div><dt className="text-slate-500">Lunch</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pauseSummary(row, "LUNCH", lunchMinutesOf(row), now)}</dd></div>

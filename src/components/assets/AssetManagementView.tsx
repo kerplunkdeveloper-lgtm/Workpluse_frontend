@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { confirmDialog } from "@/components/ui/confirmDialog";
-import { Laptop, MonitorCheck, Tv, Smartphone, Tablet, Headphones, KeyRound, Armchair, CarFront, Box, Plus, Search, RefreshCw, UserCheck, CheckCircle2, Wrench, AlertTriangle, Coins, ArrowRightLeft, Copy, Check, Info, Edit2 } from "lucide-react";
+import { Laptop, MonitorCheck, Tv, Smartphone, Tablet, Headphones, KeyRound, Armchair, CarFront, Box, Plus, Search, RefreshCw, UserCheck, CheckCircle2, Wrench, AlertTriangle, Coins, ArrowRightLeft, Copy, Check, Info, Edit2, ClipboardList, FolderTree } from "lucide-react";
 import { assetsApi, employeesApi } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
-import { Asset, AssetCategory, AssetMetrics, Employee } from "@/types";
+import { Asset, AssetMetrics, Employee } from "@/types";
 import Select from "@/components/ui/Select";
 
 import { getCategoryIcon, getStatusBadge, getConditionBadge } from "./assetUi";
@@ -18,7 +20,7 @@ import { MaintenanceModal, CompleteMaintenanceModal } from "./MaintenanceModals"
 import { AssetDetailDrawer } from "./AssetDetailDrawer";
 import { BulkAssetImportModal } from "./BulkAssetImportModal";
 
-const CATEGORIES: { id: AssetCategory | "ALL"; label: string; icon: React.ElementType }[] = [
+const CATEGORIES: { id: string; label: string; icon: React.ElementType }[] = [
   { id: "ALL", label: "All Assets", icon: Box },
   { id: "LAPTOP", label: "Laptops", icon: Laptop },
   { id: "DESKTOP", label: "Desktops", icon: MonitorCheck },
@@ -33,12 +35,17 @@ const CATEGORIES: { id: AssetCategory | "ALL"; label: string; icon: React.Elemen
 ];
 
 export default function AssetManagementView() {
+  const { role, user } = useAuth();
+  const employeeId = user?.employee?.id;
+  const canManageInventory = ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"].includes(role || "");
+  const canReviewAssets = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(role || "");
   const [assets, setAssets] = useState<Asset[]>([]);
   const [metrics, setMetrics] = useState<AssetMetrics | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<AssetCategory | "ALL">("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [organizationCategories, setOrganizationCategories] = useState<Array<{ id: string; name: string; parentId?: string | null; active?: boolean; approvalStatus?: string }>>([]);
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedCondition, setSelectedCondition] = useState<string>("ALL");
 
@@ -82,6 +89,10 @@ export default function AssetManagementView() {
 
   // Load Employees for assign/transfer dropdowns
   useEffect(() => {
+    assetsApi.getCategories().then((res) => {
+      setOrganizationCategories(Array.isArray(res?.data) ? res.data : []);
+    }).catch(() => setOrganizationCategories([]));
+
     async function fetchEmployees() {
       try {
         const res = await employeesApi.getAll({ page: 1, limit: 500, status: "WORKING" });
@@ -94,6 +105,16 @@ export default function AssetManagementView() {
     }
     fetchEmployees();
   }, []);
+
+  const categoryFilters = [
+    ...CATEGORIES,
+    ...organizationCategories
+      .filter((category) => category.active !== false && category.approvalStatus === "APPROVED")
+      .map((category) => {
+        return { id: category.name, label: category.name, icon: Box };
+      })
+      .filter((category) => !CATEGORIES.some((standard) => standard.id === category.id)),
+  ];
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -127,8 +148,8 @@ export default function AssetManagementView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div>
+      <div className="grid gap-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+        <div className="min-w-0">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
               <Laptop className="w-6 h-6" />
@@ -144,31 +165,45 @@ export default function AssetManagementView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <button
-            onClick={() => loadData()}
-            className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-          </button>
-          <button
-            onClick={() => setIsBulkImportOpen(true)}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium transition-colors"
-          >
-            <Copy className="w-4 h-4" />
-            <span>Bulk import</span>
-          </button>
-          <button
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 xl:flex xl:w-auto xl:flex-nowrap xl:items-center xl:justify-end">
+          {canManageInventory && <button
             onClick={() => {
               setEditingAsset(null);
               setIsAddModalOpen(true);
             }}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-all hover:shadow-md hover:shadow-indigo-500/20"
+            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700 hover:shadow-md hover:shadow-indigo-500/20 sm:col-span-1 xl:px-4"
           >
             <Plus className="w-4 h-4" />
             <span>Add Asset</span>
+          </button>}
+          {canReviewAssets && <Link
+            href="/asset-approvals"
+            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-100 xl:px-3.5"
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Review approvals</span>
+          </Link>}
+          {canManageInventory && <Link
+            href="/asset-categories"
+            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 xl:px-3.5"
+          >
+            <FolderTree className="w-4 h-4" />
+            <span>Categories</span>
+          </Link>}
+          <button
+            onClick={() => loadData()}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 p-2.5 text-slate-600 transition-colors hover:bg-slate-50"
+            title="Refresh"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
           </button>
+          {canManageInventory && <button
+            onClick={() => setIsBulkImportOpen(true)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-100 xl:px-3.5"
+          >
+            <Copy className="w-4 h-4" />
+            <span>Bulk import</span>
+          </button>}
         </div>
       </div>
 
@@ -242,25 +277,27 @@ export default function AssetManagementView() {
       </div>
 
       {/* Category Pills Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
-        {CATEGORIES.map((cat) => {
+      <div className="min-w-0 max-w-full overflow-x-auto pb-2 scrollbar-thin" role="group" aria-label="Filter assets by category">
+        <div className="flex w-max min-w-full items-center gap-2">
+          {categoryFilters.map((cat) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id;
           return (
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-medium transition-all ${
                 isSelected
                   ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/20"
                   : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200"
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{cat.label}</span>
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">{cat.label}</span>
             </button>
           );
-        })}
+          })}
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -328,7 +365,7 @@ export default function AssetManagementView() {
                 ? "Try adjusting your search query or filters to find what you're looking for."
                 : "Your organization doesn't have any assets recorded yet. Click 'Add Asset' to start tracking hardware."}
             </p>
-            {(!search && selectedCategory === "ALL" && selectedStatus === "ALL") && (
+            {canManageInventory && !search && selectedCategory === "ALL" && selectedStatus === "ALL" && (
               <button
                 onClick={() => {
                   setEditingAsset(null);
@@ -343,17 +380,17 @@ export default function AssetManagementView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
+            <table className="w-full min-w-[1490px] table-fixed text-left text-[13px]">
               <thead className="bg-slate-50/75 border-b border-slate-200 text-slate-500 uppercase font-semibold tracking-wider">
                 <tr>
-                  <th className="px-5 py-3.5">Asset Code & Item</th>
-                  <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">Serial / Model</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Condition</th>
-                  <th className="px-4 py-3.5">Current Custody</th>
-                  <th className="px-4 py-3.5">Cost & Warranty</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="w-[250px] px-5 py-3.5">Asset Code & Item</th>
+                  <th className="w-[160px] px-4 py-3.5">Category</th>
+                  <th className="w-[160px] px-4 py-3.5">Serial / Model</th>
+                  <th className="w-[185px] px-4 py-3.5">Status</th>
+                  <th className="w-[100px] px-4 py-3.5">Condition</th>
+                  <th className="w-[220px] px-4 py-3.5">Current Custody</th>
+                  <th className="w-[190px] px-4 py-3.5">Cost & Warranty</th>
+                  <th className="w-[220px] whitespace-nowrap px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -376,7 +413,7 @@ export default function AssetManagementView() {
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-indigo-600 bg-indigo-50/80 px-1.5 py-0.5 rounded text-xs border border-indigo-200/50">
+                              <span className="whitespace-nowrap font-mono font-bold text-indigo-600 bg-indigo-50/80 px-1.5 py-0.5 rounded text-xs border border-indigo-200/50">
                                 {asset.assetCode}
                               </span>
                               <button
@@ -391,9 +428,14 @@ export default function AssetManagementView() {
                                 )}
                               </button>
                             </div>
-                            <div className="font-semibold text-slate-900 mt-0.5">
+                            <div className="mt-0.5 break-words font-semibold text-slate-900">
                               {asset.name}
                             </div>
+                            {asset.specifications?.assetGroup && (
+                              <span className="mt-1 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                                {asset.specifications.assetGroup === "SHOOT" ? "Shoot equipment" : asset.specifications.assetGroup === "COMPANY" ? "Company equipment" : "Other company asset"}
+                              </span>
+                            )}
                             {asset.brand && (
                               <div className="text-xs text-slate-400">
                                 {asset.brand} {asset.modelNumber ? `• ${asset.modelNumber}` : ""}
@@ -428,18 +470,25 @@ export default function AssetManagementView() {
 
                       {/* Status */}
                       <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${statusBadge.bg}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
-                          {statusBadge.label}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${statusBadge.bg}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                            {statusBadge.label}
+                          </span>
+                          {asset.approvalStatus && asset.approvalStatus !== "APPROVED" && (
+                            <span className="inline-flex whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                              {asset.approvalStatus === "PENDING" ? "Pending approval" : asset.approvalStatus.replaceAll("_", " ")}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Condition */}
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded text-xs font-medium border ${getConditionBadge(
+                          className={`inline-flex whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium border ${getConditionBadge(
                             asset.condition
                           )}`}
                         >
@@ -492,13 +541,28 @@ export default function AssetManagementView() {
                       </td>
 
                       {/* Actions */}
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <td className="min-w-[190px] whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="flex min-w-max items-center justify-end gap-1">
+                          {canReviewAssets && asset.approvalStatus === "PENDING" && (
+                            asset.submittedById && asset.submittedById === employeeId ? (
+                              <span className="mr-1 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200" title="Another eligible reviewer must approve your submission">
+                                Awaiting another reviewer
+                              </span>
+                            ) : (
+                              <Link
+                                href="/asset-approvals"
+                                className="mr-1 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+                                title="Open this asset in the approvals queue"
+                              >
+                                <ClipboardList className="h-3.5 w-3.5" /> Review
+                              </Link>
+                            )
+                          )}
                           {/* Quick Lifecycle Actions */}
-                          {asset.status === "AVAILABLE" && (
+                          {asset.status === "AVAILABLE" && asset.approvalStatus !== "PENDING" && asset.approvalStatus !== "REJECTED" && asset.approvalStatus !== "CORRECTION_REQUIRED" && (
                             <button
                               onClick={() => setAssignModalAsset(asset)}
-                              className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-medium transition-colors"
+                              className="shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-medium transition-colors"
                               title="Assign to Employee"
                             >
                               Assign
@@ -560,7 +624,7 @@ export default function AssetManagementView() {
                             <Info className="w-3.5 h-3.5" />
                           </button>
 
-                          <button
+                          {canManageInventory && <button
                             onClick={() => {
                               setEditingAsset(asset);
                               setIsAddModalOpen(true);
@@ -569,7 +633,7 @@ export default function AssetManagementView() {
                             title="Edit Asset Details"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>

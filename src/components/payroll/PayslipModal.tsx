@@ -7,6 +7,7 @@ import { payrollApi } from "@/lib/api";
 import { Printer, Download, X, QrCode, Loader2, HelpCircle, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { toast } from "sonner";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import StatementPayslip from "./StatementPayslip";
 
 interface PayslipModalProps {
   payslip: Payslip | null;
@@ -105,6 +106,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const taxValue = details?.organization?.taxIdentifierValue || template?.taxIdentifierValue || "";
   const primaryColor = template?.primaryColor || "#4f46e5";
   const headerLayout = template?.headerLayout || "SPLIT";
+  // The statement layout needs the full details payload; until it loads, show the default view.
+  const useStatementLayout = template?.templateKey === "STATEMENT_CLASSIC" && Boolean(details);
 
   // Section Visibility Toggles (default true if not configured)
   const showBank = template?.showBankDetails ?? true;
@@ -172,7 +175,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const lunchDeduction = Number(details?.attendance?.lunchDeduction ?? (payslip as any).lunchDeduction ?? 0);
   const breakMethod = String(details?.attendance?.breakDeductionMethod ?? "HOURLY_RATE");
   const lunchMethod = String(details?.attendance?.lunchDeductionMethod ?? "HOURLY_RATE");
-  const pauseMethodLabel = (method: string) => method === "HALF_DAY_SALARY" ? "half-day salary" : method === "FIXED_PER_MINUTE" ? "fixed per minute" : "hourly rate";
+  const pauseMethodLabel = (method: string) => method === "HALF_DAY_SALARY" ? "50% daily salary per day with chargeable excess" : method === "FIXED_PER_MINUTE" ? "fixed amount per extra minute" : "salary-based hourly rate";
 
   const pfDeduction = Number((payslip as any).pfDeduction || 0);
   const esiDeduction = Number((payslip as any).esiDeduction || 0);
@@ -368,8 +371,19 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
         </div>
 
         {/* Printable Payslip Letterhead Document */}
+        {useStatementLayout ? (
+          <div ref={printRef} className="min-w-0 text-slate-800">
+            <StatementPayslip
+              details={details}
+              companyName={companyName}
+              companyAddress={companyAddress}
+              logoUrl={logoUrl}
+              periodLabel={`${monthString} ${payslip.year}`}
+            />
+          </div>
+        ) : (
         <div ref={printRef} className="min-w-0 space-y-6 text-slate-800">
-          
+
           {/* 1. Header rendered based on Company Template headerLayout */}
           {headerLayout === "BANNER" ? (
             <div
@@ -899,6 +913,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           </div>
 
         </div>
+        )}
       </div>
     </div>
   );

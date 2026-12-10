@@ -156,7 +156,10 @@ export default function OnboardingView() {
   const handleSendOffer = async (candidateId: string, status?: string) => {
     toast.loading("Generating offer letter & dispatching alerts...", { id: "send-offer" });
     try {
-      if (status === "HR_VERIFIED") await onboardingApi.adminApproveOffer(candidateId);
+      if (status === "HR_VERIFIED") {
+        const approval = await onboardingApi.adminApproveOffer(candidateId);
+        if (!approval?.success) throw new Error(approval?.message || "Offer approval failed. The offer was not sent.");
+      }
       const sendRes = await onboardingApi.hrSendOffer(candidateId, { deliveryChannel: "EMAIL" });
       toast.dismiss("send-offer");
       if (sendRes?.success) {

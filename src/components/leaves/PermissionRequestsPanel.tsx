@@ -1,9 +1,10 @@
 "use client";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 import React, { useEffect, useState } from "react";
 import { permissionsApi } from "@/lib/api";
 import { formatCycleDate } from "@/lib/payrollCycle";
-import { Clock, Loader2, Send, Trash2, CheckCircle2, XCircle } from "lucide-react";
+import { Clock, Send, Trash2, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { todayLocalKey } from "@/lib/utils";
 
@@ -271,14 +272,7 @@ export default function PermissionRequestsPanel({ canReview, eligible = true, el
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </label>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              Submit request
-            </button>
+            <SubmitButton loading={submitting} loadingText="Submitting…" icon={<Send className="h-3.5 w-3.5" />} className="w-full">Submit request</SubmitButton>
           </form>}
         </div>
 

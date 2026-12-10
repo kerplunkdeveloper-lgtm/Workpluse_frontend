@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -74,7 +74,7 @@ const QUICK_ISSUES = [
   { icon: FileWarning, tone: "indigo", title: "Something is broken", description: "A page, button, or workflow is not working as expected.", subject: "A screen or workflow is not working", category: "BUG", priority: "NORMAL" as TicketPriority },
   { icon: Clock3, tone: "amber", title: "Attendance issue", description: "Punches, timesheets, or attendance history look wrong.", subject: "Attendance information is incorrect", category: "ATTENDANCE", priority: "HIGH" as TicketPriority },
   { icon: MessageCircle, tone: "violet", title: "Payroll question", description: "Payslips, salary calculations, or payroll records need attention.", subject: "I need help with payroll or payslip", category: "PAYROLL", priority: "NORMAL" as TicketPriority },
-  { icon: Ticket, tone: "sky", title: "Request equipment", description: "Ask for a mouse, laptop, replacement, repair, or software access.", subject: "I need IT equipment or support", category: "IT_SUPPORT", priority: "NORMAL" as TicketPriority },
+  { icon: Ticket, tone: "sky", title: "Request equipment", description: "Ask for a mouse, laptop, replacement, repair, or software. Opens the Equipment & purchase requests tab so you can track approval and delivery.", subject: "I need IT equipment or support", category: "IT_SUPPORT", priority: "NORMAL" as TicketPriority },
 ] as const;
 
 const FAQS = [
@@ -156,21 +156,27 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
   const [requestType, setRequestType] = useState("NEW_EQUIPMENT");
   const [assetType, setAssetType] = useState("");
+  const [assetGroup, setAssetGroup] = useState("COMPANY");
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
+  const router = useRouter();
   const activeTickets = view === "queue" ? queue : tickets;
   const openCount = activeTickets.filter((ticket) => !["RESOLVED", "CLOSED"].includes(ticket.status)).length;
   const resolvedCount = activeTickets.filter((ticket) => ["RESOLVED", "CLOSED"].includes(ticket.status)).length;
   const supportEmail = "support@goclocked.com";
 
   const startTicket = (preset?: (typeof QUICK_ISSUES)[number]) => {
+    // Equipment needs approval, cost and delivery tracking, which Company requests handles.
+    if (preset?.category === "IT_SUPPORT") {
+      router.replace("/support?tab=requests", { scroll: false });
+      return;
+    }
     if (preset) {
       setSubject(preset.subject);
       setDescription("");
       setCategory(preset.category);
       setPriority(preset.priority);
-      if (preset.category === "IT_SUPPORT") setRequestType("NEW_EQUIPMENT");
     }
     setShowCreate(true);
   };
@@ -215,7 +221,9 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
     try {
       const response = await supportApi.create({
         subject: subject.trim(),
-        description: description.trim(),
+        description: category === "IT_SUPPORT"
+          ? `${description.trim()}\n\nAsset group: ${assetGroup === "SHOOT" ? "Shoot equipment" : assetGroup === "COMPANY" ? "Company equipment" : "Other"}`
+          : description.trim(),
         category,
         priority,
         ...(category === "IT_SUPPORT" ? { supportTeam: "IT_SUPPORT", requestType, assetType: assetType.trim() || undefined, expectedDeliveryDate: expectedDeliveryDate || undefined } : {}),
@@ -231,6 +239,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
       setPriority("NORMAL");
       setRequestType("NEW_EQUIPMENT");
       setAssetType("");
+      setAssetGroup("COMPANY");
       setExpectedDeliveryDate("");
       setShowCreate(false);
       toast.success(`Ticket ${created?.reference || "created"}. Support will follow up here.`);
@@ -359,7 +368,7 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
           <form id="support-ticket-form" onSubmit={submitTicket} className="space-y-4">
             <TextField label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} slotProps={{ htmlInput: { maxLength: 160 } }} autoFocus fullWidth placeholder="Example: Avatar is missing in Attendance" />
             <div className="grid gap-4 sm:grid-cols-2"><TextField select label="Category" value={category} onChange={(event) => setCategory(event.target.value)} fullWidth>{CATEGORIES.map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}</TextField><TextField select label="Priority" value={priority} onChange={(event) => setPriority(event.target.value as TicketPriority)} fullWidth><MenuItem value="LOW">Low · General question</MenuItem><MenuItem value="NORMAL">Normal · Needs help</MenuItem><MenuItem value="HIGH">High · Work is blocked</MenuItem><MenuItem value="URGENT">Urgent · Major outage</MenuItem></TextField></div>
-            {category === "IT_SUPPORT" && <div className="grid gap-4 rounded-2xl bg-sky-50 p-4 sm:grid-cols-3"><TextField select label="Request type" value={requestType} onChange={(event) => setRequestType(event.target.value)} fullWidth><MenuItem value="NEW_EQUIPMENT">New equipment</MenuItem><MenuItem value="REPLACEMENT">Replacement</MenuItem><MenuItem value="REPAIR">Repair</MenuItem><MenuItem value="SOFTWARE_ACCESS">Software access</MenuItem><MenuItem value="OTHER">Other</MenuItem></TextField><TextField label="What do you need?" value={assetType} onChange={(event) => setAssetType(event.target.value)} fullWidth placeholder="Mouse, laptop, monitor…" /><TextField label="Needed by (optional)" type="date" value={expectedDeliveryDate} onChange={(event) => setExpectedDeliveryDate(event.target.value)} fullWidth slotProps={{ inputLabel: { shrink: true } }} /></div>}
+            {category === "IT_SUPPORT" && <div className="grid gap-4 rounded-2xl bg-sky-50 p-4 sm:grid-cols-2 lg:grid-cols-4"><TextField select label="Request type" value={requestType} onChange={(event) => setRequestType(event.target.value)} fullWidth><MenuItem value="NEW_EQUIPMENT">New equipment</MenuItem><MenuItem value="REPLACEMENT">Replacement</MenuItem><MenuItem value="REPAIR">Repair</MenuItem><MenuItem value="SOFTWARE_ACCESS">Software access</MenuItem><MenuItem value="OTHER">Other</MenuItem></TextField><TextField select label="Asset group" value={assetGroup} onChange={(event) => setAssetGroup(event.target.value)} fullWidth><MenuItem value="COMPANY">Company equipment</MenuItem><MenuItem value="SHOOT">Shoot equipment</MenuItem><MenuItem value="OTHER">Other</MenuItem></TextField><TextField label="What do you need?" value={assetType} onChange={(event) => setAssetType(event.target.value)} fullWidth placeholder="Camera, laptop, tripod…" /><TextField label="Needed by (optional)" type="date" value={expectedDeliveryDate} onChange={(event) => setExpectedDeliveryDate(event.target.value)} fullWidth slotProps={{ inputLabel: { shrink: true } }} /></div>}
             <TextField label={category === "IT_SUPPORT" ? "Request details" : "What happened?"} value={description} onChange={(event) => setDescription(event.target.value)} slotProps={{ htmlInput: { maxLength: 5000 } }} multiline minRows={6} fullWidth placeholder={category === "IT_SUPPORT" ? "Explain why you need it, current device details, and any urgency…" : "Tell us what you expected, what happened, and how we can reproduce it…"} helperText={`${description.length}/5000 characters`} />
           </form>
         </DialogContent>

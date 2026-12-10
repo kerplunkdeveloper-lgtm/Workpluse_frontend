@@ -15,7 +15,7 @@ import {
   type Moment,
   type MomentKind,
 } from "@/lib/celebrations";
-import { CARD_STYLES, defaultBackground, fileToBackground, overlayCss, type CardOrientation } from "@/lib/celebrationCard";
+import { CARD_STYLES, defaultBackground, fileToBackground, overlayCss } from "@/lib/celebrationCard";
 import {
   downloadMomentCard,
   emptySaved,
@@ -300,21 +300,11 @@ export default function CelebrationsView() {
 
               <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-900/10">
                 <div className="relative mx-auto w-full max-w-[760px]" style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? "630 / 1200" : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      // Uploaded images can be much brighter than the built-in artwork.
-                      // Keep the selected style's treatment, but add a light readability
-                      // veil so names and messages remain legible on arbitrary photos.
-                      backgroundImage: template.background
-                        ? `linear-gradient(180deg, rgba(2, 6, 23, 0.16), rgba(2, 6, 23, 0.22)), ${overlayCss(template.styleId)}`
-                        : overlayCss(template.styleId),
-                    }}
-                  />
+                  <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: overlayCss(template.styleId, Boolean(template.background)) }} />
                   <div className="absolute min-w-0 overflow-hidden text-white" style={{ inset: "5.3cqw", display: "flex", flexDirection: "column", justifyContent: isPortraitTemplate ? "center" : "flex-start", textAlign: isPortraitTemplate ? "center" : "left", paddingBottom: isPortraitTemplate ? "6cqw" : 0 }}>
                     {isRoyalPortrait && <div className="pointer-events-none absolute left-0 right-0 top-[8cqw] font-semibold leading-none text-amber-300" style={{ fontSize: "5.4cqw" }}>{editingKind === "Work anniversary" ? "Happy Anniversary" : "Happy Birthday"}</div>}
-                    <div className="flex items-center" style={{ gap: "1.6cqw", justifyContent: isPortraitTemplate ? "center" : "flex-start" }}>
-                      <span className="grid place-items-center overflow-hidden bg-white/90" style={{ width: "6cqw", height: "6cqw", borderRadius: "1.5cqw" }}>
+                    <div className="flex w-fit max-w-full min-w-0 items-center" style={{ gap: "1.2cqw", justifyContent: isPortraitTemplate ? "center" : "flex-start", marginTop: isPortraitTemplate ? 0 : "4cqw" }}>
+                      <span className="grid shrink-0 place-items-center overflow-hidden bg-white/90" style={{ width: "6cqw", height: "6cqw", borderRadius: "1.5cqw" }}>
                         {logoUrl && !logoFailed ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <AuthenticatedImage src={logoUrl} alt={`${companyName} logo`} className="h-full w-full object-contain p-[0.5cqw]" onError={() => setLogoFailed(true)} />
@@ -322,27 +312,27 @@ export default function CelebrationsView() {
                           <span className="font-extrabold text-indigo-700" style={{ fontSize: "2.3cqw" }}>{companyName.slice(0, 2).toUpperCase()}</span>
                         )}
                       </span>
-                      <span className="truncate font-bold uppercase tracking-wide text-white/90" style={{ fontSize: "2.1cqw" }}>{companyName}</span>
+                      <span className="min-w-0 truncate font-bold uppercase tracking-wide text-white" style={{ fontSize: "2.1cqw" }}>{companyName}</span>
                     </div>
 
-                    <div className="flex items-center" style={{ marginTop: "3.2cqw", gap: isPortraitTemplate ? "1.8cqw" : "3.6cqw", flexDirection: isPortraitTemplate ? "column" : "row" }}>
-                      <span className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/20 font-extrabold ring-white/80" style={{ width: isAnnouncementTemplate ? "10cqw" : "14cqw", height: isAnnouncementTemplate ? "10cqw" : "14cqw", fontSize: isAnnouncementTemplate ? "3.5cqw" : "5cqw", boxShadow: "0 0 0 0.5cqw rgba(255,255,255,0.85)" }}>
+                    <div className={`flex items-center ${isPortraitTemplate ? "" : `absolute left-0 right-0 ${isAnnouncementTemplate ? "top-1/2" : "top-[35%]"} -translate-y-1/2 flex-col text-center`}`} style={{ marginTop: isPortraitTemplate ? "3.2cqw" : 0, gap: "1.2cqw", flexDirection: "column" }}>
+                      <span className="grid shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-white/95 font-extrabold text-indigo-800 shadow-xl shadow-slate-950/20" style={{ width: "clamp(58px, 13cqw, 104px)", height: "clamp(58px, 13cqw, 104px)", fontSize: "clamp(20px, 3.5cqw, 28px)" }}>
                         {photoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <AuthenticatedImage src={photoUrl} alt={selected.name} className="h-full w-full object-cover" onError={() => setPhotoFailed((p) => ({ ...p, [selected.id]: true }))} />
+                          <AuthenticatedImage src={photoUrl} alt={selected.name} className="h-full w-full object-contain p-[0.5cqw]" onError={() => setPhotoFailed((p) => ({ ...p, [selected.id]: true }))} />
                         ) : (
                           personInitials(selected.name)
                         )}
                       </span>
-                      <div className="min-w-0" style={{ width: isPortraitTemplate ? "100%" : undefined }}>
-                        <p className="font-bold uppercase text-white/80" style={{ fontSize: "2cqw", letterSpacing: "0.18em" }}>{kindLabel}</p>
-                        <h3 className="truncate font-extrabold leading-tight text-white" style={{ fontSize: "5.3cqw" }}>{selected.name}</h3>
-                        {subtitle && <p className="truncate text-white/80" style={{ fontSize: "2.3cqw" }}>{subtitle}</p>}
+                      <div className="min-w-0 w-full">
+                        <p className="font-bold uppercase text-white/85" style={{ fontSize: "clamp(11px, 2cqw, 15px)", letterSpacing: "0.18em" }}>{kindLabel}</p>
+                        <h3 className="truncate font-extrabold leading-tight drop-shadow-sm" style={{ fontSize: "clamp(20px, 5.3cqw, 40px)", color: isAnnouncementTemplate ? "#ffffff" : "#ffd23f" }}>{selected.name}</h3>
+                        {subtitle && <p className="truncate font-semibold text-white" style={{ fontSize: "clamp(12px, 2.3cqw, 18px)" }}>{subtitle}</p>}
                       </div>
                     </div>
 
-                    {!isAnnouncementTemplate && <p className="line-clamp-4 break-words text-white/95" style={{ marginTop: isPortraitTemplate ? "5cqw" : "3.4cqw", fontSize: "2.6cqw", lineHeight: 1.45, paddingBottom: "4cqw" }}>{message}</p>}
-                    <p className="absolute bottom-0 left-0 right-0 font-semibold text-white/70" style={{ fontSize: "1.85cqw", textAlign: isPortraitTemplate ? "center" : "left" }}>With appreciation, {companyName} People Team</p>
+                    {!isAnnouncementTemplate && <p className={`line-clamp-3 break-words font-bold text-white ${isPortraitTemplate ? "" : "absolute bottom-[7cqw] left-0 right-0 mx-auto max-w-[82%] text-center"}`} style={{ marginTop: isPortraitTemplate ? "5cqw" : 0, fontSize: isPortraitTemplate ? "2.6cqw" : "clamp(13px, 1.9cqw, 16px)", lineHeight: 1.25, paddingBottom: isPortraitTemplate ? "4cqw" : 0 }}>{message}</p>}
+                    <p className="absolute bottom-0 left-0 right-0 text-center font-extrabold tracking-wide text-white drop-shadow-sm" style={{ fontSize: "clamp(14px, 2.5cqw, 18px)" }}>▲ {selected ? momentWhen(selected) : ""}</p>
                   </div>
                 </div>
               </div>
@@ -361,16 +351,28 @@ export default function CelebrationsView() {
 
                   <p className="mb-2 mt-4 text-xs font-bold text-slate-700">Card orientation</p>
                   <div className="flex flex-wrap gap-2">
-                    {(["landscape", "portrait"] as CardOrientation[]).map((orientation) => (
+                    {([["landscape", "Landscape", "Wide, 1200 × 630"], ["portrait", "Portrait", "Tall, for stories and status"]] as const).map(([orientation, label, hint]) => (
                       <button
                         key={orientation}
-                        onClick={() => updateTemplate(editingKind, { orientation })}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition ${template.orientation === orientation ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600 hover:border-indigo-200"}`}
+                        aria-pressed={template.orientation === orientation}
+                        onClick={() => {
+                          if (template.orientation === orientation) return;
+                          // Royal portrait only exists for portrait cards: pick it on the way in, drop it on the way out.
+                          const styleId = orientation === "portrait"
+                            ? "royalPortrait"
+                            : template.styleId === "royalPortrait" ? "default" : template.styleId;
+                          updateTemplate(editingKind, { orientation, styleId });
+                        }}
+                        className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${template.orientation === orientation ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600 hover:border-indigo-200"}`}
                       >
-                        {orientation}
+                        {label}
+                        <span className="block text-[10px] font-normal text-slate-500">{hint}</span>
                       </button>
                     ))}
                   </div>
+                  {template.orientation === "portrait" && template.background && (
+                    <p className="mt-2 text-[11px] text-slate-500">Your uploaded background was cropped for a wide card. Upload it again to fit the tall shape.</p>
+                  )}
 
                   <p className="mb-2 mt-4 text-xs font-bold text-slate-700">Card format</p>
                   <div className="flex flex-wrap gap-2">

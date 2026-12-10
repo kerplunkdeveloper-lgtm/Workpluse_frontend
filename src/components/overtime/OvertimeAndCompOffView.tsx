@@ -1,9 +1,10 @@
 "use client";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 import React, { useState, useEffect } from "react";
 import { attendanceApi, compOffApi, overtimeApi } from "@/lib/api";
 import { formatDate, formatDurationMinutes, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
-import { Layers, Clock, Plus, CheckCircle2, Loader2 } from "lucide-react";
+import { Layers, Clock, Plus, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
 import DatePicker from "@/components/ui/DatePicker";
@@ -26,16 +27,20 @@ export default function OvertimeAndCompOffView() {
   const [overtimeReason, setOvertimeReason] = useState("");
   const [eligibleOtStartTime, setEligibleOtStartTime] = useState("");
   const [assignedShiftName, setAssignedShiftName] = useState("");
-  const [regularShiftComplete, setRegularShiftComplete] = useState(false);
   const [days, setDays] = useState(1);
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Only a closed approved OT punch session is payable. A pending request or
-  // an approval without an OT punch must not be presented as accrued pay.
-  const overtimeMinutes = (request: any) => request.status === "APPROVED" && request.otCheckIn && request.otCheckOut
-    ? Number(request.approvedMinutes ?? 0)
-    : 0;
-  const completedOvertimeMinutes = myOvertimes.reduce((total, request) => total + overtimeMinutes(request), 0);
+  // Planned OT counts only after a completed punch session. Approval sets the
+  // cap; it does not turn an unworked planned hour into actual overtime.
+  const overtimeMinutes = (request: any) => {
+    if (request.status !== "APPROVED") return 0;
+    const limit = Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
+    if (!request.plannedStartTime) return limit;
+    if (!request.otCheckIn || !request.otCheckOut) return 0;
+    const actual = Math.max(0, Math.floor((new Date(request.otCheckOut).getTime() - new Date(request.otCheckIn).getTime()) / 60000));
+    return Math.min(actual, limit || actual);
+  };
+  const approvedOvertimeMinutes = myOvertimes.reduce((total, request) => total + overtimeMinutes(request), 0);
   const overtimeLabel = (minutes: number) => formatDurationMinutes(minutes);
   const compOffUnavailable = loading || balance <= 0;
   const compOffTooltip = loading
@@ -79,7 +84,6 @@ export default function OvertimeAndCompOffView() {
         const start = shift?.flexiblePunching ? "" : (shift?.overtimeStartTime || (shift?.endTime ? addClockMinutes(shift.endTime, 60) : ""));
         setEligibleOtStartTime(start);
         setAssignedShiftName(shift?.name || "");
-        setRegularShiftComplete(Boolean(status?.hasCheckedOut || status?.attendance?.checkOut));
       }
     } catch (err) {
       console.error("Failed to load comp-off and overtime:", err);
@@ -207,7 +211,7 @@ export default function OvertimeAndCompOffView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {eligibleOtStartTime && !regularShiftComplete && <span className="text-xs text-slate-500">Punch out of your regular shift to request OT.</span>}
+          {eligibleOtStartTime && <span className="text-xs text-slate-500">Request OT in advance; the OT punch opens after approval, shift completion, and the eligible start time.</span>}
           <button
             onClick={() => {
               const start = eligibleOtStartTime;
@@ -217,8 +221,8 @@ export default function OvertimeAndCompOffView() {
               setOvertimeReason("");
               setOvertimeModalOpen(true);
             }}
-            disabled={!eligibleOtStartTime || !regularShiftComplete}
-            title={!regularShiftComplete ? "Complete your regular shift punch-out before requesting OT" : undefined}
+            disabled={!eligibleOtStartTime}
+            title={!eligibleOtStartTime ? "Your shift OT start time is not configured" : undefined}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500"
           >
             <Plus className="h-4 w-4" />
@@ -262,9 +266,9 @@ export default function OvertimeAndCompOffView() {
             Overtime Accrued
           </p>
           <p className="text-3xl font-bold text-indigo-600">
-            {(completedOvertimeMinutes / 60).toFixed(1)} Hours
+            {(approvedOvertimeMinutes / 60).toFixed(1)} Hours
           </p>
-          <p className="text-xs text-slate-400 mt-1">Completed, approved OT sessions ready for payroll</p>
+          <p className="text-xs text-slate-400 mt-1">Completed OT time, approved for payroll</p>
         </div>
 
         <div className="rounded-2xl p-5 border border-slate-200 bg-white shadow-sm">
@@ -343,7 +347,7 @@ export default function OvertimeAndCompOffView() {
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
           <h3 className="font-semibold text-sm text-slate-900">Overtime approval requests</h3>
-          <p className="mt-1 text-xs text-slate-500">Approval authorizes the session. Payroll uses the completed OT punch duration, capped by approved minutes.</p>
+          <p className="mt-1 text-xs text-slate-500">Only actual OT punch time counts. Approval sets the maximum payable duration.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] text-slate-700">
@@ -356,11 +360,11 @@ export default function OvertimeAndCompOffView() {
                   : "Not started";
                 const statusLabel = request.status === "APPROVED" ? (sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
                 return <tr key={request.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.attendance?.date || request.createdAt)}</td>
+                  <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.plannedDate || request.attendance?.date || request.createdAt)}</td>
                   <td className="px-4 py-3.5 font-semibold text-indigo-700">{request.plannedStartTime || (request.otCheckIn ? formatTime(request.otCheckIn) : "—")}</td>
                   <td className="px-4 py-3.5 text-xs">{sessionLabel}</td>
                   <td className="px-4 py-3.5">{overtimeLabel(Number(request.requestedMinutes || 0))}</td>
-                  <td className={`px-4 py-3.5 font-semibold ${sessionComplete ? "text-emerald-700" : "text-slate-400"}`}>{sessionComplete ? overtimeLabel(overtimeMinutes(request)) : "Not payable yet"}</td>
+                  <td className={`px-4 py-3.5 font-semibold ${request.status === "APPROVED" && (!request.plannedStartTime || sessionComplete) ? "text-emerald-700" : "text-slate-400"}`}>{request.status !== "APPROVED" ? "Not approved yet" : request.plannedStartTime && !request.otCheckIn ? "Not started" : request.plannedStartTime && !sessionComplete ? "Session in progress" : overtimeLabel(overtimeMinutes(request))}</td>
                   <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.reason || "Planned overtime"}</td>
                   <td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{statusLabel}</span></td>
                 </tr>;
@@ -426,86 +430,7 @@ export default function OvertimeAndCompOffView() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center gap-2"
-                >
-                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Submit Redemption
-                </button>
-              </div>
-            </form>
-          </div>
-        </Modal>
-      )}
-
-      {overtimeModalOpen && (
-        <Modal>
-          <div className="wp-overtime-modal w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl">
-            <h3 className="text-base font-semibold text-slate-900 mb-1">Request overtime</h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Request planned overtime before you start it. Approval is required before the OT punch is enabled.
-            </p>
-
-            <form onSubmit={handleRequestOvertime} className="space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Overtime date *</label>
-                <DatePicker
-                  value={overtimeDate}
-                  onChange={(val) => setOvertimeDate(val)}
-                  placeholder="DD/MM/YYYY"
-                  min={todayLocalKey()}
-                  max={todayLocalKey()}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">OT eligible from</label>
-                  <div className="w-full rounded-xl border border-violet-200 bg-violet-50 p-2.5 text-xs font-semibold text-violet-900">{overtimeStartTime ? formatTime(overtimeStartTime) : "Shift time unavailable"}</div>
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">OT end time *</label>
-                  <input
-                    type="time"
-                    value={overtimeEndTime}
-                    onChange={(e) => setOvertimeEndTime(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
-                    required
-                  />
-                </div>
-                <span className="text-xs text-slate-500 sm:col-span-2">{assignedShiftName ? `${assignedShiftName} shift · ` : ""}The time between shift end and {formatTime(overtimeStartTime || "19:00")} is not OT. Manager approval is required before OT can start. Start/end OT from the punch screen after approval.</span>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason</label>
-                <textarea
-                  rows={3}
-                  value={overtimeReason}
-                  onChange={(e) => setOvertimeReason(e.target.value)}
-                  placeholder="e.g. Production release support"
-                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-500 resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setOvertimeModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center gap-2"
-                >
-                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Submit Request
-                </button>
+                <SubmitButton loading={isSubmitting} loadingText="Submitting…">Submit Request</SubmitButton>
               </div>
             </form>
           </div>

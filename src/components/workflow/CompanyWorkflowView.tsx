@@ -61,6 +61,7 @@ const stages = [
       { label: "Overtime workflow", href: "/overtime" },
       { label: "Leave requests", href: "/leaves" },
       { label: "Expense claims", href: "/expenses" },
+      { label: "Equipment & purchase requests", href: "/support?tab=requests" },
       { label: "Announcements and messages", href: "/chat" },
     ],
   },

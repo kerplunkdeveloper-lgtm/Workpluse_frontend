@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import {
   Coffee,
   Pause,
@@ -81,6 +82,9 @@ export default function PunchClockCard() {
   const approvedOvertimeRequest = status?.attendance?.overtimeRequests?.find(
     (request) => request.status === "APPROVED" && !request.otCheckIn && !request.otCheckOut,
   ) || null;
+  const pendingOvertimeRequest = status?.attendance?.overtimeRequests?.find(
+    (request) => request.status === "PENDING" && request.plannedStartTime,
+  ) || null;
   const handleOvertimeStart = async () => {
     if (!approvedOvertimeRequest) return;
     setOvertimeBusy(true);
@@ -132,6 +136,7 @@ export default function PunchClockCard() {
           onEndLunch={() => void ctx.endLunch()}
           activeOvertimeSession={activeOvertimeSession}
           approvedOvertimeRequest={approvedOvertimeRequest}
+          pendingOvertimeRequest={pendingOvertimeRequest}
           onStartOvertime={() => void handleOvertimeStart()}
           onEndOvertime={() => void handleOvertimeEnd()}
           overtimeBusy={overtimeBusy}
@@ -314,7 +319,8 @@ export interface TodayPanelProps {
   onStartLunch: () => void;
   onEndLunch: () => void;
   activeOvertimeSession?: { id: string; otCheckIn?: string | null; otCheckOut?: string | null } | null;
-  approvedOvertimeRequest?: { id: string; plannedStartTime?: string | null } | null;
+  approvedOvertimeRequest?: { id: string; plannedStartTime?: string | null; plannedEndTime?: string | null } | null;
+  pendingOvertimeRequest?: { id: string } | null;
   onStartOvertime: () => void;
   onEndOvertime: () => void;
   overtimeBusy?: boolean;
@@ -322,7 +328,7 @@ export interface TodayPanelProps {
   now?: number;
 }
 
-export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, approvedOvertimeRequest = null, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
+export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, approvedOvertimeRequest = null, pendingOvertimeRequest = null, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
   const [tick, setTick] = useState(() => fixedNow ?? Date.now());
   const working = hasCheckedIn && !hasCheckedOut;
   useEffect(() => {
@@ -365,7 +371,9 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
   const [indiaHour, indiaMinute] = indiaClock.split(":").map(Number);
   const currentIndiaMinutes = indiaHour * 60 + indiaMinute;
   const plannedOtMinutes = parseClockMinutes(plannedOtStart);
-  const overtimeStartAvailable = plannedOtMinutes !== null && currentIndiaMinutes >= plannedOtMinutes;
+  const plannedOtEndMinutes = parseClockMinutes(approvedOvertimeRequest?.plannedEndTime);
+  const overtimeWindowExpired = plannedOtEndMinutes !== null && currentIndiaMinutes >= plannedOtEndMinutes;
+  const overtimeStartAvailable = plannedOtMinutes !== null && currentIndiaMinutes >= plannedOtMinutes && !overtimeWindowExpired;
   const eligibleOtStart = shift?.overtimeStartTime || (shift?.endTime ? (() => {
     const endMinutes = parseClockMinutes(shift.endTime);
     if (endMinutes === null) return "";
@@ -450,7 +458,10 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 onClick={() => onPunch(hasCheckedIn ? "CHECK_OUT" : "CHECK_IN")}
                 disabled={busy || hasCheckedOut || (punchingClosed && !hasCheckedIn && !hasApprovedShoot && !hasFlexiblePunching)}
                 aria-busy={busy}
-                className={`relative inline-flex h-14 w-full items-center overflow-hidden sm:w-auto sm:min-w-[12.5rem] justify-center gap-2.5 rounded-2xl px-7 text-sm font-semibold tracking-[-0.01em] transition duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f24] disabled:cursor-not-allowed disabled:translate-y-0 disabled:bg-white/[0.06] disabled:text-white/40 disabled:shadow-none ${
+                data-busy={busy}
+                data-ready={!busy && !hasCheckedOut}
+                data-tone={hasCheckedIn ? "out" : "in"}
+                className={`wp-punch relative inline-flex h-14 w-full items-center overflow-hidden sm:w-auto sm:min-w-[12.5rem] justify-center gap-2.5 rounded-2xl px-7 text-sm font-semibold tracking-[-0.01em] transition duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f24] disabled:cursor-not-allowed disabled:translate-y-0 disabled:bg-white/[0.06] disabled:text-white/40 disabled:shadow-none ${
                   hasCheckedIn
                     ? "bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_12px_30px_-10px_rgba(244,63,94,0.75),inset_0_1px_0_rgba(255,255,255,0.28)] hover:from-rose-400 hover:to-rose-600"
                     : "bg-white text-[#0a0f24] shadow-[0_12px_30px_-12px_rgba(255,255,255,0.5),inset_0_-1px_0_rgba(15,23,42,0.08)] hover:bg-indigo-50"
@@ -469,7 +480,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 </div>
               )}
               {working && !isOnBreak && (
-                <button type="button" onClick={onStartLunch} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 hover:bg-indigo-400/25 disabled:opacity-50">
+                <button type="button" onClick={onStartLunch} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 transition duration-200 hover:-translate-y-px hover:bg-indigo-400/25 active:scale-[0.98] disabled:opacity-50">
                   <Utensils className="h-4 w-4 text-indigo-200" /> <span aria-hidden="true">🍽️</span> Start lunch
                 </button>
               )}
@@ -478,8 +489,9 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                   type="button"
                   onClick={onToggleBreak}
                   disabled={busy}
-                  className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-white/[0.06] px-5 text-sm font-medium text-slate-100 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:bg-white/10 hover:ring-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50"
+                  className={`${isOnBreak ? "wp-pause-active ring-amber-300/50 " : ""}inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-white/[0.06] px-5 text-sm font-medium text-slate-100 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:bg-white/10 hover:ring-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50`}
                 >
+                  {isOnBreak && <span className="wp-live-dot" aria-hidden="true" />}
                   {hasFlexiblePunching ? (isOnBreak ? <Play className="h-4 w-4 text-emerald-300" /> : <Pause className="h-4 w-4 text-amber-300" />) : activePauseType === "LUNCH" ? <Utensils className="h-4 w-4 text-indigo-200" /> : <Coffee className="h-4 w-4 text-amber-300" />}
                   <span aria-hidden="true">{hasFlexiblePunching ? "▶️" : activePauseType === "LUNCH" ? "🍽️" : "☕"}</span>
                   {hasFlexiblePunching ? (isOnBreak ? "Continue shift" : "Pause shift") : isOnBreak ? (activePauseType === "LUNCH" ? "End lunch" : "End break") : "Start break"}
@@ -505,11 +517,11 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 <button
                   type="button"
                   onClick={onStartOvertime}
-                  disabled={busy || overtimeBusy || !overtimeStartAvailable}
+                  disabled={busy || overtimeBusy || !overtimeStartAvailable || overtimeWindowExpired}
                   className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-950/70 disabled:text-indigo-100/60 disabled:shadow-none"
                 >
                   {overtimeBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Timer className="h-4 w-4" />}
-                  {overtimeStartAvailable ? "Start overtime" : `OT starts at ${formatTime(plannedOtStart)} IST`}
+                  {overtimeStartAvailable ? "Start overtime" : overtimeWindowExpired ? "OT window ended" : `Upcoming · opens at ${formatTime(plannedOtStart)} IST`}
                 </button>
               )}
             </div>
@@ -524,18 +536,27 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 {punchingClosedReason || "Punch-in is unavailable after the shift end time."}
               </p>
             )}
-            {hasCheckedOut && !approvedOvertimeRequest && !activeOvertimeSession && (
-              <div className="mt-4 max-w-xl rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs leading-5 text-slate-300">
-                {eligibleOtStart && !shift?.flexiblePunching ? (
-                  <><span className="font-semibold text-white">OT eligible from {formatTime(eligibleOtStart)} IST.</span> Without an approved OT request and a separate OT punch session, a late regular punch-out is attendance time only; no OT is added to payroll.</>
-                ) : (
-                  <><span className="font-semibold text-white">No approved OT request.</span> Regular attendance is saved as usual; overtime is added to payroll only from an approved, completed OT punch session.</>
-                )}
-              </div>
+            {hasCheckedOut && pendingOvertimeRequest && !approvedOvertimeRequest && !activeOvertimeSession && (
+              <button type="button" disabled className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-xl bg-amber-300/10 px-4 py-2.5 text-left text-xs font-semibold text-amber-100 ring-1 ring-amber-200/20 disabled:cursor-not-allowed" aria-live="polite">
+                <Timer className="h-4 w-4 shrink-0 text-amber-300" /> OT request · Awaiting HR approval
+              </button>
             )}
-            {hasCheckedOut && approvedOvertimeRequest && !activeOvertimeSession && !overtimeStartAvailable && (
-              <p className="mt-3 max-w-xl text-xs leading-5 text-indigo-200" role="status" aria-live="polite">
-                Approved OT is ready. The separate OT punch opens at {formatTime(plannedOtStart)} IST; the regular shift punch-out stays unchanged.
+            {hasCheckedOut && !pendingOvertimeRequest && !approvedOvertimeRequest && !activeOvertimeSession && (
+              eligibleOtStart && !shift?.flexiblePunching ? (
+                <div className="mt-4 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white">OT eligible from {formatTime(eligibleOtStart)} IST</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Approved hours are credited to attendance.</p>
+                  </div>
+                  <Link href="/overtime" className="inline-flex h-8 items-center rounded-lg bg-indigo-500/20 px-3 text-[11px] font-semibold text-indigo-100 ring-1 ring-indigo-300/25 transition hover:bg-indigo-500/35">
+                    Request OT
+                  </Link>
+                </div>
+              ) : null
+            )}
+            {hasCheckedOut && approvedOvertimeRequest && !activeOvertimeSession && !overtimeStartAvailable && !overtimeWindowExpired && (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-indigo-300/10 px-3.5 py-2.5 text-xs font-medium text-indigo-100 ring-1 ring-indigo-200/15" role="status" aria-live="polite">
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-300" /> Approved · upcoming OT opens at {formatTime(plannedOtStart)} IST
               </p>
             )}
           </div>

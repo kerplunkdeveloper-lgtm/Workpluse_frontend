@@ -174,6 +174,7 @@ export default function CommandPalette({
       { id: "nav-assets", label: "Company Asset Inventory", category: "Workplace", hint: "Assigned laptops, access cards, hardware tracking", href: "/assets", icon: Laptop, keywords: ["laptop", "hardware", "devices", "inventory"] },
 
       // Insights & Admin
+      { id: "nav-workforce-kpi", label: "Workforce KPIs", category: "Insights & Admin", hint: "Employee attendance rates, late trends, and workforce metrics", href: "/workforce-kpi", icon: BarChart3, keywords: ["employee kpi", "attendance rate", "late percentage", "workforce analytics"] },
       { id: "nav-reports", label: "Reports & PDF Muster Roll", category: "Insights & Admin", hint: "Daily attendance logs, monthly muster roll PDF exports", href: "/reports", icon: BarChart3, badge: "PDF", keywords: ["export", "excel", "csv", "analytics"] },
       { id: "nav-settings", label: "Workspace & Billing Settings", category: "Insights & Admin", hint: "Subscription plan, Razorpay invoices, company profile", href: "/settings", icon: Settings, keywords: ["plan", "billing", "invoice", "company", "license"] },
       { id: "nav-audit", label: "Audit Log", category: "Insights & Admin", hint: "Who changed what, and when, across your workspace", href: "/audit", icon: History, keywords: ["history", "activity", "security", "changes", "log"] },
@@ -194,7 +195,7 @@ export default function CommandPalette({
     // through the management commands above.
     if (role === "EMPLOYEE") return list.filter((command) => command.id === "nav-dashboard");
     if (role !== "COMPANY_ADMIN" && role !== "MANAGER" && role !== "HR") {
-      return list.filter((command) => command.id !== "nav-workflow");
+      return list.filter((command) => command.id !== "nav-workflow" && command.id !== "nav-workforce-kpi");
     }
     return list;
   }, [isCheckedIn, isOnBreak, onPunchIn, onPunchOut, onBreak, role]);

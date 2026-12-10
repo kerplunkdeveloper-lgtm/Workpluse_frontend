@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAttendance } from "@/context/AttendanceContext";
 import PunchClockCard from "@/components/attendance/PunchClockCard";
 import AttendanceHistoryView from "@/components/attendance/AttendanceHistoryView";
+import TodayAttendanceLog from "@/components/attendance/TodayAttendanceLog";
 import { INDIA_TIME_ZONE } from "@/lib/utils";
 import TeamPunchBoard from "@/components/attendance/TeamPunchBoard";
 import { MyAttendanceInsights, TeamToday } from "@/components/attendance/AttendanceInsights";
@@ -66,13 +67,16 @@ function AttendanceWorkspace() {
       )}
 
       {canPunchForSelf && <PunchClockCard />}
+      {canPunchForSelf && <TodayAttendanceLog attendance={todayStatus?.attendance} />}
       {isTeam && <TeamToday />}
       {isTeam && <TeamPunchBoard />}
       {!isTeam && <MyAttendanceInsights />}
 
-      <Suspense fallback={<div className="skeleton-shimmer h-96 rounded-2xl" />}>
-        <AttendanceHistoryView />
-      </Suspense>
+      <div id="attendance-history" className="scroll-mt-24">
+        <Suspense fallback={<div className="skeleton-shimmer h-96 rounded-2xl" />}>
+          <AttendanceHistoryView />
+        </Suspense>
+      </div>
     </main>
   );
 }

@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 
 import { Box, AlertTriangle, X } from "lucide-react";
 import { assetsApi } from "@/lib/api";
 
-import { Asset, AssetCategory, AssetCondition, Employee } from "@/types";
+import { Asset, AssetCondition, Employee } from "@/types";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
+
+type CategoryOption = { id: string; name: string; parentId?: string | null; approvalStatus?: string; active?: boolean };
 
 export function AddEditAssetModal({
   asset,
@@ -23,7 +25,8 @@ export function AddEditAssetModal({
 }) {
   const isEdit = Boolean(asset);
   const [name, setName] = useState(asset?.name || "");
-  const [category, setCategory] = useState<AssetCategory>(asset?.category || "LAPTOP");
+  const [category, setCategory] = useState<string>(asset?.category || "LAPTOP");
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [assetCode, setAssetCode] = useState(asset?.assetCode || "");
   const [brand, setBrand] = useState(asset?.brand || "");
   const [modelNumber, setModelNumber] = useState(asset?.modelNumber || "");
@@ -45,9 +48,21 @@ export function AddEditAssetModal({
   const [ram, setRam] = useState(asset?.specifications?.ram || "");
   const [storage, setStorage] = useState(asset?.specifications?.storage || "");
   const [processor, setProcessor] = useState(asset?.specifications?.processor || "");
+  const [assetGroup, setAssetGroup] = useState(asset?.specifications?.assetGroup || "COMPANY");
   const [notes, setNotes] = useState(asset?.notes || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    assetsApi.getCategories().then((response) => {
+      setCategories(Array.isArray(response?.data) ? response.data : []);
+    }).catch(() => setCategories([]));
+  }, []);
+
+  const categoryLabel = (item: CategoryOption) => {
+    const parent = categories.find((candidate) => candidate.id === item.parentId);
+    return parent ? `${parent.name} / ${item.name}` : item.name;
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,6 +85,7 @@ export function AddEditAssetModal({
     }
 
     const specs: Record<string, string> = {};
+    specs.assetGroup = assetGroup;
     if (ram.trim()) specs.ram = ram.trim();
     if (storage.trim()) specs.storage = storage.trim();
     if (processor.trim()) specs.processor = processor.trim();
@@ -165,7 +181,7 @@ export function AddEditAssetModal({
               </label>
               <Select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as AssetCategory)}
+                onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/50 text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               >
                 <option value="LAPTOP">Laptop</option>
@@ -178,8 +194,24 @@ export function AddEditAssetModal({
                 <option value="OFFICE_FURNITURE">Office Furniture</option>
                 <option value="VEHICLE">Company Vehicle</option>
                 <option value="OTHER">Other Equipment</option>
+                {categories.filter((item) => item.active !== false && item.approvalStatus === "APPROVED").map((item) => (
+                  <option key={item.id} value={item.name}>{categoryLabel(item)}</option>
+                ))}
+                {asset?.category && !categories.some((item) => item.name === asset.category) && !["LAPTOP", "DESKTOP", "MONITOR", "MOBILE_PHONE", "TABLET", "HEADPHONES_PERIPHERALS", "SECURITY_TOKEN_KEY", "OFFICE_FURNITURE", "VEHICLE", "OTHER"].includes(asset.category) && (
+                  <option value={asset.category}>{asset.category.replace(/_/g, " ")}</option>
+                )}
               </Select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-medium text-slate-700">Asset group</label>
+            <Select value={assetGroup} onChange={(e) => setAssetGroup(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="COMPANY">Company equipment</option>
+              <option value="SHOOT">Shoot / production equipment</option>
+              <option value="OTHER">Other company asset</option>
+            </Select>
+            <p className="mt-1 text-xs text-slate-400">Use this to organize company devices and shoot equipment in the inventory.</p>
           </div>
 
           {/* Row 2: Asset Code (optional custom) & Brand */}

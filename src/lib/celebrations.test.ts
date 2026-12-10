@@ -65,7 +65,7 @@ describe("card text", () => {
   it("writes a birthday and an anniversary message using the company name", () => {
     const [birthday] = buildMoments([person({ birthMonth: 11, birthDay: 9 })], NOW);
     const [anniversary] = buildMoments([person({ dateOfJoining: "2021-11-09" })], NOW);
-    expect(defaultMessage(birthday, "Acme")).toContain("happy birthday, Asha");
+    expect(defaultMessage(birthday, "Acme")).toContain("Happy birthday, Asha");
     expect(defaultMessage(anniversary, "Acme")).toContain("5 years with Acme");
   });
 

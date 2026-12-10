@@ -6,8 +6,6 @@ import { useAttendance } from "@/context/AttendanceContext";
 import { policyApi } from "@/lib/api";
 import { playAlarmSound, unlockNotificationSound } from "@/lib/notificationSound";
 
-const ALARM_EVERY_MS = 30_000;
-
 /** Blocks the screen and rings while the signed-in person's break or lunch is past its allowance. */
 export default function PauseOverdueAlarm() {
   const { todayStatus, endBreak, endLunch, isActionLoading, refreshStatus } = useAttendance();
@@ -56,9 +54,9 @@ export default function PauseOverdueAlarm() {
       ring();
       // The pause may have been ended from another device.
       void refreshStatus(true);
-    }, ALARM_EVERY_MS);
+    }, Math.max(1, settings.snoozeMinutes) * 60_000);
     return () => clearInterval(timer);
-  }, [ringing, refreshStatus]);
+  }, [ringing, refreshStatus, settings.snoozeMinutes]);
 
   if (!ringing) return null;
   const overdueMinutes = Math.floor(overdueMs / 60_000);
@@ -78,6 +76,9 @@ export default function PauseOverdueAlarm() {
         </button>
         <button type="button" onClick={() => setSnooze({ pause: pauseKey, until: Date.now() + settings.snoozeMinutes * 60_000 })} className="mt-2 w-full rounded-xl px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100">
           Remind me in {settings.snoozeMinutes} minutes
+        </button>
+        <button type="button" onClick={playAlarmSound} className="mt-2 text-xs font-medium text-indigo-600 underline decoration-indigo-200 underline-offset-2 hover:text-indigo-800">
+          No sound? Tap here to enable and test it
         </button>
       </div>
     </div>
