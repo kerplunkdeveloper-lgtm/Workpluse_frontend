@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import RoyalPortraitCard from "@/components/celebrations/RoyalPortraitCard";
 import { Cake, CalendarDays, Check, Download, ImagePlus, Loader2, RotateCcw, Search, Share2, Sparkles, Trophy, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -299,7 +300,11 @@ export default function CelebrationsView() {
               </div>
 
               <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-900/10">
-                <div className="relative mx-auto w-full max-w-[760px]" style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? "630 / 1200" : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
+                <div className={`relative mx-auto w-full ${isPortraitTemplate ? "max-w-[380px]" : "max-w-[760px]"}`} style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? (isRoyalPortrait && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
+                  {isRoyalPortrait ? (
+                    <RoyalPortraitCard kindLabel={kindLabel} name={selected.name} subtitle={subtitle} message={message} dateLabel={selected ? momentWhen(selected) : ""} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(selected.name)} announcement={isAnnouncementTemplate} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed((p) => ({ ...p, [selected.id]: true }))} />
+                  ) : (
+                  <>
                   <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: overlayCss(template.styleId, Boolean(template.background)) }} />
                   <div className="absolute min-w-0 overflow-hidden text-white" style={{ inset: "5.3cqw", display: "flex", flexDirection: "column", justifyContent: isPortraitTemplate ? "center" : "flex-start", textAlign: isPortraitTemplate ? "center" : "left", paddingBottom: isPortraitTemplate ? "6cqw" : 0 }}>
                     {isRoyalPortrait && <div className="pointer-events-none absolute left-0 right-0 top-[8cqw] font-semibold leading-none text-amber-300" style={{ fontSize: "5.4cqw" }}>{editingKind === "Work anniversary" ? "Happy Anniversary" : "Happy Birthday"}</div>}
@@ -334,6 +339,8 @@ export default function CelebrationsView() {
                     {!isAnnouncementTemplate && <p className={`line-clamp-3 break-words font-bold text-white ${isPortraitTemplate ? "" : "absolute bottom-[7cqw] left-0 right-0 mx-auto max-w-[82%] text-center"}`} style={{ marginTop: isPortraitTemplate ? "5cqw" : 0, fontSize: isPortraitTemplate ? "2.6cqw" : "clamp(13px, 1.9cqw, 16px)", lineHeight: 1.25, paddingBottom: isPortraitTemplate ? "4cqw" : 0 }}>{message}</p>}
                     <p className="absolute bottom-0 left-0 right-0 text-center font-extrabold tracking-wide text-white drop-shadow-sm" style={{ fontSize: "clamp(14px, 2.5cqw, 18px)" }}>▲ {selected ? momentWhen(selected) : ""}</p>
                   </div>
+                  </>
+                  )}
                 </div>
               </div>
 
@@ -370,8 +377,18 @@ export default function CelebrationsView() {
                       </button>
                     ))}
                   </div>
-                  {template.orientation === "portrait" && template.background && (
-                    <p className="mt-2 text-[11px] text-slate-500">Your uploaded background was cropped for a wide card. Upload it again to fit the tall shape.</p>
+                  {isRoyalPortrait && (
+                    <>
+                      <p className="mb-2 mt-4 text-xs font-bold text-slate-700">Portrait size</p>
+                      <div className="flex flex-wrap gap-2">
+                        {([["card", "Standard", "2:3, 630 × 945"], ["status", "WhatsApp status", "9:16, 1080 × 1920"]] as const).map(([format, label, hint]) => (
+                          <button key={format} type="button" aria-pressed={template.format === format} onClick={() => updateTemplate(editingKind, { format })} className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${template.format === format ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+                            {label}
+                            <span className="block text-[10px] font-normal text-slate-500">{hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
                   )}
 
                   <p className="mb-2 mt-4 text-xs font-bold text-slate-700">Card format</p>

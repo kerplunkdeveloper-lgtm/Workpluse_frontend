@@ -374,6 +374,90 @@ export default function OvertimeAndCompOffView() {
         </div>
       </div>
 
+      {/* Planned overtime request */}
+      {overtimeModalOpen && (
+        <Modal onClose={() => !isSubmitting && setOvertimeModalOpen(false)}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="overtime-request-title"
+            className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7"
+          >
+            <div className="mb-5">
+              <h2 id="overtime-request-title" className="text-lg font-bold text-slate-900">Request overtime</h2>
+              <p className="mt-1 text-sm leading-5 text-slate-500">
+                Your regular shift must be completed. HR approval is required before you start the OT punch.
+              </p>
+            </div>
+            <form onSubmit={handleRequestOvertime} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-slate-700">
+                  OT date
+                  <input
+                    type="date"
+                    value={overtimeDate}
+                    onChange={(event) => setOvertimeDate(event.target.value)}
+                    min={todayLocalKey()}
+                    required
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  OT starts at
+                  <input
+                    type="time"
+                    value={overtimeStartTime}
+                    readOnly
+                    required
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700"
+                  />
+                  <span className="mt-1 block text-xs font-normal text-slate-500">Set by your assigned shift</span>
+                </label>
+              </div>
+              <label className="block text-sm font-medium text-slate-700">
+                Planned OT end time
+                <input
+                  type="time"
+                  value={overtimeEndTime}
+                  min={overtimeStartTime || undefined}
+                  onChange={(event) => setOvertimeEndTime(event.target.value)}
+                  required
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Reason
+                <textarea
+                  rows={3}
+                  value={overtimeReason}
+                  onChange={(event) => setOvertimeReason(event.target.value)}
+                  placeholder="Briefly explain the work requiring overtime"
+                  className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                />
+              </label>
+              {!eligibleOtStartTime && (
+                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                  OT start time is not configured for your shift. Please contact HR.
+                </p>
+              )}
+              <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setOvertimeModalOpen(false)}
+                  disabled={isSubmitting}
+                  className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <SubmitButton loading={isSubmitting} loadingText="Sending request…" disabled={!eligibleOtStartTime}>
+                  Send to HR
+                </SubmitButton>
+              </div>
+            </form>
+          </section>
+        </Modal>
+      )}
+
       {/* Redeem Modal */}
       {modalOpen && (
         <Modal>

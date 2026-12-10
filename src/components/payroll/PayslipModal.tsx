@@ -107,7 +107,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const primaryColor = template?.primaryColor || "#4f46e5";
   const headerLayout = template?.headerLayout || "SPLIT";
   // The statement layout needs the full details payload; until it loads, show the default view.
-  const useStatementLayout = template?.templateKey === "STATEMENT_CLASSIC" && Boolean(details);
+  const useStatementLayout = (template?.templateKey === "STATEMENT_CLASSIC" || template?.templateKey === "STATEMENT_YTD") && Boolean(details);
 
   // Section Visibility Toggles (default true if not configured)
   const showBank = template?.showBankDetails ?? true;

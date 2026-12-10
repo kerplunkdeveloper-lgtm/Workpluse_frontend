@@ -464,6 +464,10 @@ export default function LeavesView() {
       toast.error("Please fill all required fields");
       return;
     }
+    if (startDate < dateKey(new Date())) {
+      toast.error("Leave cannot be applied for a completed date. Choose today or a future date.");
+      return;
+    }
     if (paidLeaveValidationMessage) {
       toast.error(paidLeaveValidationMessage);
       return;
@@ -1452,7 +1456,7 @@ export default function LeavesView() {
                   <th className="whitespace-nowrap py-3.5 px-4">Paid balance</th>
                   <th className="whitespace-nowrap py-3.5 px-4">Reason</th>
                   <th className="whitespace-nowrap py-3.5 px-4">Status</th>
-                  <th className="whitespace-nowrap py-3.5 px-4 text-right">Actions</th>
+                  <th className={`sticky right-0 z-10 whitespace-nowrap bg-slate-50 py-3.5 px-4 text-right shadow-[-10px_0_10px_-10px_rgba(15,23,42,0.18)]`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1464,7 +1468,7 @@ export default function LeavesView() {
                   </tr>
                 ) : (
                   teamRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-slate-50 transition">
+                    <tr key={req.id} className="group hover:bg-slate-50 transition">
                       <td className="min-w-[170px] py-3.5 px-4">
                         <div className="whitespace-nowrap font-semibold text-slate-900">
                           {req.employee?.firstName} {req.employee?.lastName}
@@ -1490,7 +1494,7 @@ export default function LeavesView() {
                       <td className="whitespace-nowrap py-3.5 px-4">
                         {!isPaidLeaveRequest(req) ? <span className="text-xs font-medium text-slate-400">Not applicable</span> : paidLeaveRemainingFor(req) === null ? <span className="text-xs text-slate-400">—</span> : <span className="inline-flex items-center rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{paidLeaveRemainingFor(req)}d</span>}
                       </td>
-                      <td className="max-w-[260px] min-w-[180px] truncate py-3.5 px-4 text-slate-500" title={req.reason || "No reason provided."}>
+                      <td className="w-[240px] min-w-[240px] max-w-[240px] truncate py-3.5 px-4 text-slate-500" title={req.reason || "No reason provided."}>
                         {req.reason}
                       </td>
                       <td className="whitespace-nowrap py-3.5 px-4">
@@ -1506,7 +1510,7 @@ export default function LeavesView() {
                           {req.status}
                         </span>
                       </td>
-                      <td className="min-w-[176px] whitespace-nowrap py-3.5 px-4 text-right">
+                      <td className={`sticky right-0 z-10 min-w-[176px] whitespace-nowrap bg-white py-3.5 px-4 text-right transition group-hover:bg-slate-50 shadow-[-10px_0_10px_-10px_rgba(15,23,42,0.18)]`}>
                         {req.status === "PENDING" ? (
                           <div className="flex items-center justify-end gap-2">
                             <button
@@ -1645,6 +1649,7 @@ export default function LeavesView() {
                   </label>
                   <DatePicker
                     value={startDate}
+                    min={dateKey(new Date())}
                     onChange={(val) => {
                       setStartDate(val);
                       if (isHalfDay && val) {
@@ -1664,7 +1669,7 @@ export default function LeavesView() {
                   <DatePicker
                     value={endDate}
                     onChange={(val) => setEndDate(val)}
-                    min={startDate}
+                    min={startDate && startDate > dateKey(new Date()) ? startDate : dateKey(new Date())}
                     disabled={isHalfDay}
                     align="right"
                     placeholder="Select end date"

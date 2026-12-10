@@ -1,11 +1,13 @@
+import { royalLayout, ROYAL, royalIsBirthday, royalNameSize, royalTitle, royalTitleSize } from "./royalPortrait";
 /** Card look shared by the on-screen preview and the PNG export. */
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
 export const PORTRAIT_CARD_WIDTH = 630;
-export const PORTRAIT_CARD_HEIGHT = 1200;
+export const PORTRAIT_CARD_HEIGHT = 945;
 export type CardOrientation = "landscape" | "portrait";
-export const cardDimensions = (orientation: CardOrientation) => orientation === "portrait"
-  ? { width: PORTRAIT_CARD_WIDTH, height: PORTRAIT_CARD_HEIGHT }
+export type CardFormat = "card" | "status";
+export const cardDimensions = (orientation: CardOrientation, format: CardFormat = "card") => orientation === "portrait"
+  ? format === "status" ? { width: 1080, height: 1920 } : { width: PORTRAIT_CARD_WIDTH, height: PORTRAIT_CARD_HEIGHT }
   : { width: CARD_WIDTH, height: CARD_HEIGHT };
 
 export const CARD_STYLES = [
@@ -68,6 +70,7 @@ export type CardInput = {
   customBackground?: boolean;
   styleId: CardStyleId;
   orientation?: CardOrientation;
+  format?: CardFormat;
   variant?: "announcement" | "celebration";
   kindLabel: string;
   name: string;
@@ -108,8 +111,153 @@ function roundedRect(context: CanvasRenderingContext2D, x: number, y: number, w:
 
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif';
 
+function drawRoyalPortrait(context: CanvasRenderingContext2D, input: CardInput, logo: HTMLImageElement | null, photo: HTMLImageElement | null, format: "card" | "status") {
+  const L = royalLayout(format);
+  const { W, H } = L;
+  // Deep-blue background with a soft centre glow.
+  const glow = context.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, H * 0.75);
+  glow.addColorStop(0, "#1530e0");
+  glow.addColorStop(1, "#0716a6");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, W, H);
+
+  // Decorations: white disc top-left, gold balloons right, bubbles left, swooshes at the bottom.
+  const disc = (x: number, y: number, r: number, fill: string | CanvasGradient) => {
+    context.beginPath();
+    context.arc(x, y, r, 0, Math.PI * 2);
+    context.fillStyle = fill;
+    context.fill();
+  };
+  const goldGradient = (x: number, y: number, r: number) => {
+    const g = context.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    g.addColorStop(0, "#fff0a8");
+    g.addColorStop(1, "#e8a317");
+    return g;
+  };
+  disc(18, 14, 98, "#ffffff");
+  disc(114, 118, 17, goldGradient(114, 118, 17));
+  const m = L.mid;
+  disc(602, 402 + m, 58, goldGradient(602, 402 + m, 58));
+  disc(646, 322 + m, 40, goldGradient(646, 322 + m, 40));
+  disc(544, 346 + m, 12, "#ffffff");
+  disc(552, 392 + m, 10, goldGradient(552, 392 + m, 10));
+  disc(14, 432 + m, 40, goldGradient(14, 432 + m, 40));
+  disc(46, 520 + m, 12, "#ffffff");
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(255,255,255,0.88)";
+  context.lineWidth = 36;
+  context.beginPath();
+  context.arc(W / 2, 1130 + L.bottom, 300, Math.PI * 1.1, Math.PI * 1.9);
+  context.stroke();
+  context.strokeStyle = "rgba(255,255,255,0.45)";
+  context.lineWidth = 26;
+  context.beginPath();
+  context.arc(W / 2, 1150 + L.bottom, 232, Math.PI * 1.12, Math.PI * 1.88);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+
+  // Logo (top-right): white ring with the company logo, or the company name when there is none.
+  const { cx: lx, cy: ly, r: lr } = L.logo;
+  if (logo) {
+    disc(lx, ly, lr, "#ffffff");
+    context.save();
+    context.beginPath();
+    context.arc(lx, ly, lr - 6, 0, Math.PI * 2);
+    context.clip();
+    const fit = Math.min(((lr - 6) * 2) / logo.width, ((lr - 6) * 2) / logo.height);
+    context.drawImage(logo, lx - (logo.width * fit) / 2, ly - (logo.height * fit) / 2, logo.width * fit, logo.height * fit);
+    context.restore();
+  } else {
+    context.fillStyle = "rgba(255,255,255,0.92)";
+    context.font = `800 20px ${FONT}`;
+    context.textAlign = "right";
+    context.fillText(input.companyName.toUpperCase().slice(0, 22), W - 36, ly + 7, 230);
+    context.textAlign = "center";
+  }
+
+  // Title: script "Happy" + a big gold word.
+  context.fillStyle = "#ffffff";
+  context.font = `italic 500 46px ${L.script}`;
+  context.fillText("Happy", W / 2, L.happyY);
+  const title = royalTitle(input.kindLabel);
+  const titleSize = royalTitleSize(title);
+  const titleGradient = context.createLinearGradient(0, L.titleY - titleSize, 0, L.titleY);
+  titleGradient.addColorStop(0, "#fff6c4");
+  titleGradient.addColorStop(1, "#f4b223");
+  context.fillStyle = titleGradient;
+  context.font = `800 ${titleSize}px ${FONT}`;
+  context.fillText(title, W / 2, L.titleY);
+
+  // Photo: large circle, filled edge to edge, with a white ring.
+  const { cx, cy, d } = L.photo;
+  context.save();
+  context.beginPath();
+  context.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  context.fillStyle = "#ffffff";
+  context.fill();
+  context.clip();
+  if (photo) {
+    const scale = Math.max(d / photo.width, d / photo.height);
+    const w = photo.width * scale;
+    const h = photo.height * scale;
+    context.drawImage(photo, cx - w / 2, cy - h / 2, w, h);
+  } else {
+    context.fillStyle = "#312e81";
+    context.font = `800 84px ${FONT}`;
+    context.textBaseline = "middle";
+    context.fillText(input.initials, cx, cy + 4);
+    context.textBaseline = "alphabetic";
+  }
+  context.restore();
+  context.beginPath();
+  context.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  context.lineWidth = 8;
+  context.strokeStyle = "#ffffff";
+  context.stroke();
+
+  // Anniversary: "9 YEARS TOGETHER" under the photo.
+  context.textAlign = "center";
+  if (!royalIsBirthday(input.kindLabel)) {
+    context.fillStyle = "rgba(255,255,255,0.85)";
+    context.font = `700 20px ${FONT}`;
+    context.fillText(input.kindLabel.toUpperCase().split("").join(" "), W / 2, L.kindY);
+  }
+
+  // Name, role, message.
+  const name = input.name.slice(0, 26);
+  context.fillStyle = L.gold;
+  context.font = `800 ${royalNameSize(name)}px ${FONT}`;
+  context.fillText(name, W / 2, L.nameY, W - 60);
+  if (input.subtitle) {
+    context.fillStyle = "#ffffff";
+    context.font = `700 25px ${FONT}`;
+    context.fillText(input.subtitle.slice(0, 48), W / 2, L.subtitleY, W - 60);
+  }
+  if (input.variant !== "announcement" && input.message) {
+    context.fillStyle = "rgba(255,255,255,0.95)";
+    context.font = `600 21px ${FONT}`;
+    wrapText(context, input.message, L.messageWidth)
+      .slice(0, 3)
+      .forEach((line, index) => context.fillText(line, W / 2, L.messageY + index * L.messageLine));
+  }
+
+  // Date, bottom-right above the swoosh.
+  if (input.dateLabel) {
+    context.textAlign = "right";
+    context.fillStyle = "#ffffff";
+    context.font = `800 40px ${FONT}`;
+    context.fillText(input.dateLabel, L.dateRight, L.dateY);
+    const dateWidth = context.measureText(input.dateLabel).width;
+    context.font = `700 20px ${FONT}`;
+    context.fillText("▲", L.dateRight - dateWidth - 12, L.dateY - 4);
+    context.textAlign = "center";
+  }
+}
+
 async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasElement> {
-  const { width, height } = cardDimensions(input.orientation || "landscape");
+  const { width, height } = cardDimensions(input.orientation || "landscape", input.format);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -145,22 +293,10 @@ async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasE
   }
 
   if (royalPortrait) {
-    context.fillStyle = "rgba(255,255,255,0.12)";
-    context.beginPath();
-    context.arc(-45, 90, 125, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.arc(width + 30, 430, 110, 0, Math.PI * 2);
-    context.fill();
-    context.strokeStyle = "rgba(255,255,255,0.75)";
-    context.lineWidth = 18;
-    context.beginPath();
-    context.arc(width / 2, height + 20, 270, Math.PI * 1.05, Math.PI * 1.9);
-    context.stroke();
-    context.fillStyle = "#ffd23f";
-    context.textAlign = "center";
-    context.font = `600 34px ${FONT}`;
-    context.fillText(input.kindLabel.toLowerCase().includes("anniversary") ? "Happy Anniversary" : "Happy Birthday", width / 2, 168);
+    const status = input.format === "status";
+    if (status) context.scale(width / ROYAL.W, width / ROYAL.W);
+    drawRoyalPortrait(context, input, logo, photo, status ? "status" : "card");
+    return canvas;
   }
 
   const pad = portrait ? 42 : 64;
@@ -193,7 +329,7 @@ async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasE
   // Person: photo (or initials) + occasion + name
   const photoSize = portrait ? (announcement ? 150 : 190) : announcement ? 150 : 170;
   const photoX = (width - photoSize) / 2;
-  const photoY = portrait ? (royalPortrait ? 330 : 300) : announcement ? 130 : 82;
+  const photoY = portrait ? (royalPortrait ? 300 : 280) : announcement ? 130 : 82;
   context.save();
   context.beginPath();
   context.arc(photoX + photoSize / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
@@ -241,9 +377,9 @@ async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasE
   if (!announcement) {
     context.fillStyle = "rgba(255,255,255,0.95)";
     context.font = `700 24px ${FONT}`;
-    const lines = wrapText(context, input.message, portrait ? width - pad * 2 : width * 0.82).slice(0, portrait ? 7 : 3);
+    const lines = wrapText(context, input.message, portrait ? width - pad * 2 : width * 0.82).slice(0, portrait ? 4 : 3);
     context.textAlign = "center";
-    lines.forEach((line, index) => context.fillText(line, width / 2, portrait ? 790 + index * 44 : 450 + index * 30));
+    lines.forEach((line, index) => context.fillText(line, width / 2, portrait ? 715 + index * 40 : 450 + index * 30));
   }
   context.fillStyle = "#ffffff";
   context.font = `800 30px ${FONT}`;

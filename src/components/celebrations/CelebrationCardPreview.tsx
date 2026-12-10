@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import RoyalPortraitCard from "@/components/celebrations/RoyalPortraitCard";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import { defaultBackground, overlayCss } from "@/lib/celebrationCard";
 import { momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
@@ -30,11 +31,11 @@ export default function CelebrationCardPreview({
   return (
     <div className="overflow-hidden">
       <div
-        className="relative mx-auto w-full max-w-[760px]"
+        className={`relative mx-auto w-full ${portrait ? "max-w-[380px]" : "max-w-[760px]"}`}
         style={{
           // The card itself is the size container, so every cqw unit scales with the card, not the page width.
           containerType: "inline-size",
-          aspectRatio: portrait ? "630 / 1200" : "1200 / 630",
+          aspectRatio: portrait ? (royal && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630",
           backgroundColor: royal ? "#071bc4" : undefined,
           backgroundImage: royal ? undefined : `url(${background})`,
           backgroundSize: "cover",
@@ -42,6 +43,10 @@ export default function CelebrationCardPreview({
           fontFamily: '"Segoe UI", system-ui, sans-serif',
         }}
       >
+        {royal ? (
+          <RoyalPortraitCard kindLabel={momentKindLabel(moment)} name={moment.name} subtitle={subtitle} message={defaultMessage(moment, companyName)} dateLabel={momentWhen(moment)} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(moment.name)} announcement={announcement} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed(true)} />
+        ) : (
+        <>
         <div
           className="pointer-events-none absolute inset-0"
           style={{ backgroundImage: overlayCss(template.styleId, Boolean(template.background)) }}
@@ -93,6 +98,8 @@ export default function CelebrationCardPreview({
             ▲ {momentWhen(moment)}
           </p>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

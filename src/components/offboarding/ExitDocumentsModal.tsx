@@ -6,6 +6,7 @@ import { offboardingApi } from "@/lib/api";
 import { Printer, X, FileText, ShieldCheck, Award, ScrollText, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import CompanyLogo from "@/components/ui/CompanyLogo";
 
 interface ExitDocumentsModalProps {
   exitId: string;
@@ -201,9 +202,7 @@ export default function ExitDocumentsModal({
               <div className="border-b-2 pb-5 flex items-start justify-between gap-4" style={{ borderColor: primaryColor }}>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg text-white flex items-center justify-center font-bold text-sm" style={{ backgroundColor: primaryColor }}>
-                      W
-                    </span>
+                    <CompanyLogo name={org.name} logoUrl={org.logoUrl} size="md" className="print:[print-color-adjust:exact]" />
                     <h1 className="text-xl font-bold text-indigo-950 tracking-tight">{org.name}</h1>
                   </div>
                   <p className="text-slate-500 text-xs mt-1 max-w-sm">{org.address}</p>

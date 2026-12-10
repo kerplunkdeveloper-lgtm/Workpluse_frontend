@@ -10,6 +10,7 @@ import WeeklyOffCard from "./WeeklyOffCard";
 import { cyclePeriod, formatCycleDate, MONTH_NAMES } from "@/lib/payrollCycle";
 import Select from "@/components/ui/Select";
 import TravelAllowanceSettings from "./TravelAllowanceSettings";
+import ShortHoursPolicyCard from "./ShortHoursPolicyCard";
 
 const CYCLE_PRESETS = [
   { label: "Calendar month (1st to last day)", startDay: 1, endDay: 31 },
@@ -367,7 +368,7 @@ export default function PolicyView() {
 
       <PolicyOverview form={form} weeklyOff={weeklyOff} />
       <nav className={`${PANEL} flex gap-2 overflow-x-auto p-2`} aria-label="Policy sections">
-        {[['late-coming-policy', 'Late coming'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime'], ['travel-allowance-policy', 'Travel allowance']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
+        {[['late-coming-policy', 'Late coming'], ['short-hours-policy', 'Short hours'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime'], ['travel-allowance-policy', 'Travel allowance']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
       </nav>
 
       <section id="late-coming-policy" className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(260px,0.34fr)_minmax(0,1fr)] items-start">
@@ -397,6 +398,8 @@ export default function PolicyView() {
           {lateRulesLoading ? <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading late-coming rules">{Array.from({ length: 4 }, (_, index) => <div key={index} className="skeleton-shimmer h-12 rounded-xl" />)}</div> : lateRules.length === 0 ? <div className="py-12 text-center text-sm text-slate-400">No rules yet. Add the first late-coming rule.</div> : <table className="mt-6 w-full min-w-[720px] text-left"><thead><tr className="text-xs font-semibold text-slate-400"><th className="pb-3">S.No</th><th className="pb-3">Late Days</th><th className="pb-3">LOP Days</th><th className="pb-3">Grace Time</th><th className="pb-3">Status</th><th className="pb-3">Remarks</th><th className="pb-3 text-right">Action</th></tr></thead><tbody>{lateRules.map((rule, index) => <tr key={rule.id} className="border-t border-dashed border-slate-200 text-sm text-slate-800"><td className="py-4">{index + 1}</td><td className="py-4 font-semibold">{rule.lateDays} late days</td><td className="py-4">{rule.lopDays} LOP day(s)</td><td className="py-4 text-cyan-600">◷ {rule.graceMinutes} mins</td><td className="py-4"><span className={`rounded-lg px-3 py-2 text-xs font-semibold ${rule.isActive ? "bg-sky-50 text-sky-600" : "bg-slate-100 text-slate-500"}`}>{rule.isActive ? "Active" : "Inactive"}</span></td><td className="py-4 max-w-[180px] truncate text-slate-500">{rule.remarks || "-"}</td><td className="py-4"><div className="flex justify-end gap-2"><button type="button" title="Edit rule" onClick={() => editLateRule(rule)} className="rounded-lg bg-cyan-50 p-2 text-cyan-600 hover:bg-cyan-100"><Pencil className="h-4 w-4" /></button><button type="button" title="Delete rule" onClick={() => void deleteLateRule(rule.id)} className="rounded-lg bg-rose-50 p-2 text-rose-500 hover:bg-rose-100"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table>}
         </div>
       </section>
+
+      <ShortHoursPolicyCard />
 
       <section id="weekly-off-policy"><WeeklyOffCard saved={weeklyOff} onSaved={(days) => { setWeeklyOff(days); setIsDefault(false); }} /></section>
 
