@@ -1114,7 +1114,7 @@ export const companyRequestsApi = {
   list: async (scope?: "mine") => (await api.get("/company-requests", { params: scope ? { scope } : undefined })).data,
   get: async (id: string) => (await api.get(`/company-requests/${id}`)).data,
   create: async (payload: FormData) =>
-    (await api.post("/company-requests", payload, { headers: { "Content-Type": "multipart/form-data" } })).data,
+    (await api.post("/company-requests", payload)).data,
   decide: async (id: string, payload: { decision: "APPROVE" | "REJECT" | "REVIEW"; note?: string }) =>
     (await api.post(`/company-requests/${id}/decision`, payload)).data,
   plan: async (id: string, payload: { finalCost: number | string; deliveryDate: string; vendor?: string }) =>
@@ -1847,6 +1847,10 @@ export const policyApi = {
     const res = await api.delete(`/policy/late-coming-lop/${id}`);
     return res.data;
   },
+  listShortHours: async () => (await api.get("/policy/short-hours")).data,
+  createShortHours: async (payload: unknown) => (await api.post("/policy/short-hours", payload)).data,
+  updateShortHours: async (id: string, payload: unknown) => (await api.put(`/policy/short-hours/${id}`, payload)).data,
+  deleteShortHours: async (id: string) => (await api.delete(`/policy/short-hours/${id}`)).data,
 };
 
 export const reportsApi = {

@@ -1426,6 +1426,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <LogoutConfirmDialog
         open={logoutConfirmOpen}
         userName={displayName}
+        avatarUrl={profilePhotoUrl}
         onCancel={() => setLogoutConfirmOpen(false)}
         onConfirm={() => {
           setLogoutConfirmOpen(false);

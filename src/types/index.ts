@@ -939,6 +939,7 @@ export interface Asset {
     employeeCode: string;
     firstName: string;
     lastName?: string | null;
+    avatarUrl?: string | null;
     phone?: string | null;
     department?: { name: string } | null;
     user?: { email: string } | null;

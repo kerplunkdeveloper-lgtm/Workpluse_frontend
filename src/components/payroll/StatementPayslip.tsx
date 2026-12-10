@@ -4,7 +4,7 @@ import React from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
-type Line = { label: string; amount: number | string };
+type Line = { label: string; amount: number | string; ytd?: number | string };
 
 /**
  * "Statement Classic" payslip: employee summary + highlighted net-pay card, then
@@ -37,6 +37,10 @@ export default function StatementPayslip({
   const showPan = template.showPanUan ?? true;
   const showBank = template.showBankDetails ?? false;
   const showWords = template.showNetSalaryInWords ?? true;
+  const showYtd = template.templateKey === "STATEMENT_YTD";
+  const ytdTotals = details?.ytd?.totals || {};
+  const plain = (value: number | string) => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (value: number | string) => (showYtd ? plain(value) : formatCurrency(Number(value)));
 
   const summary: [string, string][] = [
     ["Employee Name", emp.name],
@@ -49,6 +53,7 @@ export default function StatementPayslip({
   const ids = [
     showPan && ["PAN", emp.panNumber],
     showPan && ["UAN", emp.uanNumber],
+    showPan && showYtd && ["ESI No", emp.esiNumber],
     showBank && ["Bank A/C", emp.accountNumber],
     showBank && ["IFSC", emp.ifscCode],
   ].filter((item): item is string[] => Array.isArray(item) && Boolean(item[1]));
@@ -103,15 +108,16 @@ export default function StatementPayslip({
         <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-slate-200">
           {([["Earnings", earnings], ["Deductions", deductions]] as const).map(([title, lines]) => (
             <div key={title}>
-              <div className="flex justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <span>{title}</span><span>Amount</span>
+              <div className={`grid items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 ${showYtd ? "grid-cols-[1fr_5.5rem_5.5rem]" : "grid-cols-[1fr_auto]"}`}>
+                <span>{title}</span><span className="text-right">Amount</span>{showYtd && <span className="text-right">YTD</span>}
               </div>
               {Array.from({ length: rows }).map((_, index) => {
                 const line = lines[index];
                 return (
-                  <div key={index} className="flex min-h-9 items-center justify-between gap-3 px-3 py-1.5 text-sm">
+                  <div key={index} className={`grid min-h-9 items-center gap-2 px-3 py-1.5 text-sm ${showYtd ? "grid-cols-[1fr_5.5rem_5.5rem] text-[13px]" : "grid-cols-[1fr_auto]"}`}>
                     <span className="min-w-0 break-words">{line?.label || ""}</span>
-                    <span className="shrink-0 font-semibold">{line ? formatCurrency(Number(line.amount)) : ""}</span>
+                    <span className="text-right font-semibold">{line ? money(line.amount) : ""}</span>
+                    {showYtd && <span className="text-right text-slate-600">{line ? money(line.ytd ?? line.amount) : ""}</span>}
                   </div>
                 );
               })}
@@ -119,8 +125,8 @@ export default function StatementPayslip({
           ))}
         </div>
         <div className="grid grid-cols-1 border-t border-slate-200 text-sm font-bold sm:grid-cols-2 sm:divide-x divide-slate-200">
-          <p className="flex justify-between px-3 py-2.5"><span>Gross Earnings</span><span>{formatCurrency(gross)}</span></p>
-          <p className="flex justify-between px-3 py-2.5"><span>Total Deductions</span><span>{formatCurrency(totalDeductions)}</span></p>
+          <p className={`grid items-center gap-2 px-3 py-2.5 ${showYtd ? "grid-cols-[1fr_5.5rem_5.5rem]" : "grid-cols-[1fr_auto]"}`}><span>Gross Earnings</span><span className="text-right">{money(gross)}</span>{showYtd && <span className="text-right font-normal text-slate-600">{money(ytdTotals.grossSalary ?? gross)}</span>}</p>
+          <p className={`grid items-center gap-2 px-3 py-2.5 ${showYtd ? "grid-cols-[1fr_5.5rem_5.5rem]" : "grid-cols-[1fr_auto]"}`}><span>Total Deductions</span><span className="text-right">{money(totalDeductions)}</span>{showYtd && <span className="text-right font-normal text-slate-600">{money(ytdTotals.totalDeductions ?? totalDeductions)}</span>}</p>
         </div>
       </div>
 

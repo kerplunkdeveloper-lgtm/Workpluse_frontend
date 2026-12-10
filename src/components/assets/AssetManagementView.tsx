@@ -7,6 +7,7 @@ import { confirmDialog } from "@/components/ui/confirmDialog";
 import { Laptop, MonitorCheck, Tv, Smartphone, Tablet, Headphones, KeyRound, Armchair, CarFront, Box, Plus, Search, RefreshCw, UserCheck, CheckCircle2, Wrench, AlertTriangle, Coins, ArrowRightLeft, Copy, Check, Info, Edit2, ClipboardList, FolderTree } from "lucide-react";
 import { assetsApi, employeesApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 import { Asset, AssetMetrics, Employee } from "@/types";
 import Select from "@/components/ui/Select";
@@ -500,10 +501,17 @@ export default function AssetManagementView() {
                       <td className="px-4 py-3.5">
                         {asset.assignedTo ? (
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-sky-400 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
-                              {asset.assignedTo.firstName[0]}
-                              {asset.assignedTo.lastName?.[0] || ""}
-                            </div>
+                            <AuthenticatedImage
+                              src={asset.assignedTo.avatarUrl}
+                              alt={`${asset.assignedTo.firstName} ${asset.assignedTo.lastName || ""}`.trim()}
+                              className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm"
+                              fallback={(
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-sky-400 text-xs font-bold text-white ring-2 ring-white shadow-sm">
+                                  {asset.assignedTo.firstName?.[0] || "?"}
+                                  {asset.assignedTo.lastName?.[0] || ""}
+                                </div>
+                              )}
+                            />
                             <div className="min-w-0">
                               <div className="font-medium text-slate-900 truncate">
                                 {asset.assignedTo.firstName} {asset.assignedTo.lastName || ""}

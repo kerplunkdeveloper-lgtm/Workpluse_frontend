@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   BriefcaseBusiness,
@@ -41,9 +42,99 @@ interface PunchConfirmDialogProps {
 
 const NOTE_LIMIT = 160;
 
+/**
+ * The confirm dialog plus a short success screen. Callers close the dialog as soon as the punch is
+ * saved, so this wrapper remembers that a punch was submitted and shows the celebration for a moment.
+ */
 export default function PunchConfirmDialog(props: PunchConfirmDialogProps) {
+  const [submitted, setSubmitted] = useState(false);
+  const [previousAction, setPreviousAction] = useState(props.action);
+  const [done, setDone] = useState<PunchConfirmAction | null>(null);
+  if (props.action !== previousAction) {
+    setPreviousAction(props.action);
+    if (props.action === null) {
+      if (previousAction && submitted) setDone(previousAction);
+      setSubmitted(false);
+    }
+  }
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(null), 1500);
+    return () => clearTimeout(id);
+  }, [done]);
+
+  return (
+    <>
+      <PunchConfirmGate
+        {...props}
+        onConfirm={(options) => { setSubmitted(true); props.onConfirm(options); }}
+        onCancel={() => { setSubmitted(false); props.onCancel(); }}
+      />
+      {done && <PunchSuccess action={done} />}
+    </>
+  );
+}
+
+/** Full-screen "you are punched in/out" confirmation with a drawn check mark. */
+function PunchSuccess({ action }: { action: PunchConfirmAction }) {
+  const isIn = action === "CHECK_IN";
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm wp-dialog-backdrop" role="status" aria-live="polite">
+      <div className="wp-success-card w-full max-w-xs overflow-hidden rounded-[28px] bg-white text-center shadow-[0_32px_80px_-24px_rgba(15,23,42,0.6)]">
+        <div className="px-6 pb-6 pt-8">
+          <div className={`relative mx-auto h-20 w-20 ${isIn ? "text-emerald-500" : "text-indigo-500"}`}>
+            <span className="wp-success-ring" aria-hidden="true" />
+            <span className="wp-success-ring" aria-hidden="true" />
+            <span className={`wp-success-disc relative grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br text-white shadow-xl ${isIn ? "from-emerald-400 to-emerald-600 shadow-emerald-500/40" : "from-indigo-500 to-violet-600 shadow-indigo-500/40"}`}>
+              <svg className="wp-success-check h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+          </div>
+          <h3 className="wp-success-rise mt-5 text-xl font-bold tracking-tight text-slate-950">{isIn ? "You are punched in" : "You are punched out"}</h3>
+          <p className="wp-success-rise mt-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-slate-500"><Clock aria-hidden="true" className="h-3.5 w-3.5" /><LiveTime /></p>
+          <p className="wp-success-rise mt-3 text-xs text-slate-400">{isIn ? "Have a productive day." : "Your hours are saved. See you next time."}</p>
+        </div>
+        <div className="h-1 bg-slate-100"><div className={`wp-success-bar h-full ${isIn ? "bg-emerald-500" : "bg-indigo-500"}`} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Shown instead of the punch-in form once the shift has ended. */
+function PunchClosedDialog({ onClose, reason, shiftStart, shiftEnd }: { onClose: () => void; reason: string | null; shiftStart: string | null; shiftEnd: string | null }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="wp-dialog-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="punch-closed-title" onClick={(e) => e.stopPropagation()} className="wp-dialog-in w-full max-w-sm overflow-hidden rounded-[28px] border border-slate-200/80 bg-white text-center shadow-[0_32px_80px_-24px_rgba(15,23,42,0.55)]">
+        <div className="relative px-6 pb-5 pt-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-amber-200/60 blur-3xl" />
+          <span className="wp-dialog-icon relative mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/30"><Clock className="h-7 w-7" /></span>
+          <h3 id="punch-closed-title" className="relative mt-5 text-lg font-bold tracking-tight text-slate-950">Punching in is closed</h3>
+          <p className="relative mt-1.5 text-sm leading-relaxed text-slate-500">{reason || (shiftEnd ? `Your shift ended at ${shiftEnd}. You can no longer punch in for today.` : "Punch-in is unavailable after the shift end time.")}</p>
+          {shiftStart && shiftEnd && (
+            <p className="relative mx-auto mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-600 ring-1 ring-slate-200/70"><CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />Shift {shiftStart} – {shiftEnd}</p>
+          )}
+          <p className="relative mt-4 text-xs leading-5 text-slate-400">Missed a punch? Send a regularization request from Attendance so your manager can approve it.</p>
+        </div>
+        <div className="flex gap-2.5 border-t border-slate-100 bg-slate-50/95 px-5 py-4">
+          <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Close</button>
+          <Link href="/attendance" onClick={onClose} className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:-translate-y-px">Open attendance</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PunchConfirmGate(props: PunchConfirmDialogProps) {
   const { todayStatus } = useAttendance();
   if (!props.action) return null;
+  // The shift has ended: punching in is closed, so show why instead of a form that the server would reject.
+  const shiftClosed = props.action === "CHECK_IN" && Boolean(todayStatus?.punchingClosed) && !todayStatus?.hasCheckedIn
+    && !todayStatus?.approvedShoot && !(todayStatus?.flexiblePunching || todayStatus?.shift?.flexiblePunching);
+  if (shiftClosed) return <PunchClosedDialog onClose={props.onCancel} reason={todayStatus?.punchingClosedReason || null} shiftEnd={todayStatus?.shift?.endTime || null} shiftStart={todayStatus?.shift?.startTime || null} />;
   // On a weekly off, holiday or company leave punch-in is closed until HR or an admin approves the work.
   // Punching out is never blocked, and neither is someone who is already in.
   const dayOff = todayStatus?.dayOff;
@@ -234,7 +325,7 @@ function PunchConfirmBody({ action, loading, locationLabel, onCancel, onConfirm,
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4"
+      className="wp-dialog-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4"
       onClick={() => !loading && onCancel()}
     >
       <div
@@ -243,7 +334,7 @@ function PunchConfirmBody({ action, loading, locationLabel, onCancel, onConfirm,
         aria-labelledby="punch-confirm-title"
         aria-describedby="punch-confirm-desc"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[min(86dvh,calc(100dvh-5.5rem))] w-full max-w-md flex-col overflow-hidden rounded-[26px] border border-slate-200/80 bg-white shadow-[0_32px_80px_-24px_rgba(15,23,42,0.55)] sm:rounded-[28px]"
+        className="wp-dialog-in flex max-h-[min(86dvh,calc(100dvh-5.5rem))] w-full max-w-md flex-col overflow-hidden rounded-[26px] border border-slate-200/80 bg-white shadow-[0_32px_80px_-24px_rgba(15,23,42,0.55)] sm:rounded-[28px]"
       >
         {/* Header */}
         <div className="relative shrink-0 overflow-hidden border-b border-slate-100 px-4 pb-3.5 pt-4 sm:px-6 sm:pb-4 sm:pt-5">
@@ -258,7 +349,7 @@ function PunchConfirmBody({ action, loading, locationLabel, onCancel, onConfirm,
             <X className="h-4 w-4" />
           </button>
           <div className="relative flex items-center gap-4">
-            <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg ${accent.icon}`}>
+            <span className={`wp-dialog-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg ${accent.icon} ${isCheckIn ? "text-indigo-500" : "text-rose-500"}`}>
               {isCheckIn ? <LogIn className="h-6 w-6" /> : <LogOut className="h-6 w-6" />}
             </span>
             <div className="min-w-0 pr-8">
@@ -338,8 +429,8 @@ function PunchConfirmBody({ action, loading, locationLabel, onCancel, onConfirm,
                         }`}
                       >
                         <input type="radio" name="work-mode" value={mode.value} checked={selected} onChange={() => setWorkMode(mode.value)} className="sr-only" />
-                        {selected && <CheckCircle2 aria-hidden="true" className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-indigo-600" />}
-                        <mode.icon aria-hidden="true" className={`h-5 w-5 ${selected ? "text-indigo-600" : "text-slate-400"}`} />
+                        {selected && <CheckCircle2 aria-hidden="true" className="wp-mode-pop absolute right-1.5 top-1.5 h-3.5 w-3.5 text-indigo-600" />}
+                        <mode.icon aria-hidden="true" key={selected ? "on" : "off"} className={`h-5 w-5 ${selected ? "wp-mode-lift text-indigo-600" : "text-slate-400"}`} />
                         <span className="text-xs font-semibold">{mode.label}</span>
                         <span className="hidden text-[10px] leading-3 text-slate-500 sm:block">{mode.hint}</span>
                       </label>
@@ -399,10 +490,14 @@ function PunchConfirmBody({ action, loading, locationLabel, onCancel, onConfirm,
             type="button"
             onClick={() => onConfirm(isCheckIn ? { workMode, note: note.trim() || undefined } : undefined)}
             disabled={blocked}
-            className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${accent.button}`}
+            data-busy={Boolean(loading)}
+            aria-busy={Boolean(loading)}
+            className={`wp-punch relative inline-flex h-11 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl text-sm font-semibold text-white shadow-lg transition hover:-translate-y-px active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${loading ? "!opacity-100" : ""} ${accent.button}`}
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isCheckIn ? <LogIn className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-            {loading ? "Saving..." : !gpsReady ? "Turn on GPS to punch" : isCheckIn ? "Punch in now" : "Punch out now"}
+            <span key={loading ? "saving" : "idle"} className="wp-submit-label">
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isCheckIn ? <LogIn className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
+              {loading ? (isCheckIn ? "Punching in…" : "Punching out…") : !gpsReady ? "Turn on GPS to punch" : isCheckIn ? "Punch in now" : "Punch out now"}
+            </span>
           </button>
         </div>
       </div>

@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload, X } from "lucide-react";
 import ExcelJS from "exceljs";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
-import { assetsApi } from "@/lib/api";
+import { assetsApi, employeesApi } from "@/lib/api";
 import { AssetCategory, Employee } from "@/types";
 
 const HEADERS = [
@@ -101,7 +101,16 @@ export function BulkAssetImportModal({
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const employeeByCode = useMemo(() => new Map<string, Employee>(employees.filter((item) => item.employeeCode).map((item): [string, Employee] => [item.employeeCode!.toUpperCase(), item])), [employees]);
+  const [employeeDirectory, setEmployeeDirectory] = useState(employees);
+  useEffect(() => {
+    let active = true;
+    employeesApi.getAll({ page: 1, limit: 500, status: "ALL" }).then((response) => {
+      const allEmployees = Array.isArray(response?.data) ? response.data : [];
+      if (active && allEmployees.length) setEmployeeDirectory(allEmployees);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const employeeByCode = useMemo(() => new Map<string, Employee>(employeeDirectory.filter((item) => item.employeeCode).map((item): [string, Employee] => [item.employeeCode!.toUpperCase(), item])), [employeeDirectory]);
   const employeeCodes = useMemo(() => new Set(employeeByCode.keys()), [employeeByCode]);
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -131,7 +140,11 @@ export function BulkAssetImportModal({
     else if (!CATEGORY_ALIASES[row.category.trim().toUpperCase()]) issues.push(`“${row.category}” is not a supported category. Use a category from the template, such as Laptop, Desktop/PC, Monitor, Mobile Phone, Tablet, or Other.`);
     if (row.condition?.trim() && !CONDITION_ALIASES[row.condition.trim().toUpperCase()]) issues.push(`“${row.condition}” is not a valid condition. Use New, Excellent, Good, Fair, or Damaged.`);
     if (employeeCode && !employeeCodes.has(employeeCode.toUpperCase())) issues.push(`Employee code “${employeeCode}” was not found. Leave it blank for unassigned inventory.`);
-    else if (employeeCode && !["ACTIVE", "PROBATION", "NOTICE_PERIOD"].includes(employeeByCode.get(employeeCode.toUpperCase())?.status || "")) issues.push(`Employee “${employeeCode}” is not currently eligible for an asset assignment. Leave the code blank to import this as unassigned stock.`);
+    else if (employeeCode && !["ACTIVE", "PROBATION", "NOTICE_PERIOD"].includes(employeeByCode.get(employeeCode.toUpperCase())?.status || "")) {
+      const employee = employeeByCode.get(employeeCode.toUpperCase());
+      const name = employee ? [employee.firstName, employee.lastName].filter(Boolean).join(" ") : "Employee";
+      issues.push(`${name} (${employeeCode}) is not currently eligible for an asset assignment. Leave the code blank to import this as unassigned stock.`);
+    }
     if (cost && (!Number.isFinite(Number(cost)) || Number(cost) < 0)) issues.push("Purchase cost must be a number greater than or equal to 0.");
     if (row.purchaseDate?.trim() && Number.isNaN(Date.parse(row.purchaseDate))) issues.push("Purchase date is invalid. Use YYYY-MM-DD.");
     if (row.warrantyExpiry?.trim() && Number.isNaN(Date.parse(row.warrantyExpiry))) issues.push("Warranty expiry is invalid. Use YYYY-MM-DD.");
@@ -201,7 +214,7 @@ export function BulkAssetImportModal({
           {rows.length > 0 && <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3"><span className="font-semibold text-slate-800">Preview <span className="font-normal text-slate-500">· {rows.length} {rows.length === 1 ? "row" : "rows"}</span></span><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ${invalidRows.length ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{invalidRows.length ? `${invalidRows.length} need attention` : <><CheckCircle2 className="h-3.5 w-3.5" />Ready to import</>}</span></div>
             {invalidRows.length > 0 && validRows.length > 0 && <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-[11px] font-medium text-amber-800">{validRows.length} valid row{validRows.length === 1 ? "" : "s"} will be imported. {invalidRows.length} invalid row{invalidRows.length === 1 ? " will" : "s will"} be skipped.</p>}
-            <div className="max-h-[min(42vh,22rem)] overflow-auto"><table className="w-full min-w-[760px] text-left"><thead className="sticky top-0 z-[1] border-b border-slate-100 bg-white text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="px-3 py-3">Row</th><th className="px-3 py-3">Asset</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Employee code</th><th className="w-[38%] px-3 py-3">Validation</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row, index) => { const employeeCode = row.employeeCode?.trim(); const issues = rowIssues[index]; const invalid = issues.length > 0; return <tr key={`${index}-${row.name}`} className={invalid ? "bg-rose-50/50 align-top" : "align-top hover:bg-slate-50/70"}><td className="px-3 py-3 text-slate-400">{index + 2}</td><td className="max-w-52 whitespace-normal px-3 py-3 font-medium text-slate-800">{row.name || <span className="text-rose-600">Missing name</span>}</td><td className="px-3 py-3 text-slate-600">{row.category || <span className="text-rose-600">Missing</span>}</td><td className="px-3 py-3 text-slate-600">{row.condition || <span className="text-slate-400">New (default)</span>}</td><td className="px-3 py-3 font-mono text-slate-700">{employeeCode || <span className="font-sans text-slate-400">Unassigned</span>}</td><td className={`px-3 py-3 ${invalid ? "text-rose-700" : "text-emerald-700"}`}>{invalid ? <ul className="space-y-1.5">{issues.map((issue) => <li key={issue} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="whitespace-normal">{issue}</span></li>)}</ul> : <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" />Ready</span>}</td></tr>; })}</tbody></table></div>
+            <div className="max-h-[min(42vh,22rem)] overflow-auto"><table className="w-full min-w-[840px] text-left"><thead className="sticky top-0 z-[1] border-b border-slate-100 bg-white text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="px-3 py-3">Row</th><th className="px-3 py-3">Asset</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Condition</th><th className="px-3 py-3">Employee (name / code)</th><th className="w-[38%] px-3 py-3">Validation</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row, index) => { const employeeCode = row.employeeCode?.trim(); const employee = employeeCode ? employeeByCode.get(employeeCode.toUpperCase()) : undefined; const employeeName = employee ? [employee.firstName, employee.lastName].filter(Boolean).join(" ") : ""; const issues = rowIssues[index]; const invalid = issues.length > 0; return <tr key={`${index}-${row.name}`} className={invalid ? "bg-rose-50/50 align-top" : "align-top hover:bg-slate-50/70"}><td className="px-3 py-3 text-slate-400">{index + 2}</td><td className="max-w-52 whitespace-normal px-3 py-3 font-medium text-slate-800">{row.name || <span className="text-rose-600">Missing name</span>}</td><td className="px-3 py-3 text-slate-600">{row.category || <span className="text-rose-600">Missing</span>}</td><td className="px-3 py-3 text-slate-600">{row.condition || <span className="text-slate-400">New (default)</span>}</td><td className="px-3 py-3 text-slate-700">{employeeCode ? <span className="block"><span className="block font-medium">{employeeName || "Name unavailable"}</span><span className="mt-0.5 block font-mono text-[10px] text-slate-500">{employeeCode}</span></span> : <span className="text-slate-400">Unassigned</span>}</td><td className={`px-3 py-3 ${invalid ? "text-rose-700" : "text-emerald-700"}`}>{invalid ? <ul className="space-y-1.5">{issues.map((issue) => <li key={issue} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="whitespace-normal">{issue}</span></li>)}</ul> : <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" />Ready</span>}</td></tr>; })}</tbody></table></div>
           </div>}
 
         </div>
