@@ -4,21 +4,24 @@ import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKin
 
  
  
-export type Template = { styleId: CardStyleId; background: string | null; orientation: CardOrientation; variant: "announcement" | "celebration" };
+export type Template = { styleId: CardStyleId; background: string | null; orientation: CardOrientation; format: "card" | "status"; variant: "announcement" | "celebration" };
 export type SavedTemplates = Record<MomentKind, Template>;
 
 const storageKey = (orgId: string) => `wp-celebration-template:${orgId}`;
-export const emptyTemplate = (): Template => ({ styleId: "default", background: null, orientation: "landscape", variant: "announcement" });
+export const emptyTemplate = (): Template => ({ styleId: "default", background: null, orientation: "landscape", format: "card", variant: "announcement" });
 export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "Work anniversary": emptyTemplate() });
 
 function cleanTemplate(value: unknown): Template {
   const raw = (value ?? {}) as Partial<Template>;
   const orientation = raw.orientation === "portrait" ? "portrait" : "landscape";
+  const royal = raw.styleId === "royalPortrait" && orientation === "portrait";
   return {
     // Royal portrait is a portrait-only style: it is kept for portrait cards and dropped for landscape ones.
     styleId: CARD_STYLES.some((s) => s.id === raw.styleId && (s.id !== "royalPortrait" || orientation === "portrait")) ? (raw.styleId as CardStyleId) : "default",
     background: typeof raw.background === "string" ? raw.background : null,
     orientation,
+    // WhatsApp-status size exists only for the Royal portrait layout.
+    format: royal && raw.format === "status" ? "status" : "card",
     variant: raw.variant === "celebration" ? "celebration" : "announcement",
   };
 }
@@ -80,6 +83,7 @@ export async function downloadMomentCard(
     customBackground: Boolean(template.background),
     styleId: template.styleId,
     orientation: template.orientation,
+    format: template.format,
     variant: template.variant,
     kindLabel: momentKindLabel(moment),
     name: moment.name,
