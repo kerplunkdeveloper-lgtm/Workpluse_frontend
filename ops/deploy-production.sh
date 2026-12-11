@@ -7,7 +7,7 @@ REPO="https://github.com/kerplunkdeveloper-lgtm/Workpluse_frontend.git"
 APP_ROOT=/home/ubuntu/workpulse-frontend-production
 RELEASES="$APP_ROOT/.releases"
 CURRENT="$APP_ROOT/current"
-PM2_NAME=workpulse-frontend-production
+PM2_NAME=goclocked-frontend
 HEALTH_URL=http://127.0.0.1:3000/
 
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit SHA'; exit 2; }

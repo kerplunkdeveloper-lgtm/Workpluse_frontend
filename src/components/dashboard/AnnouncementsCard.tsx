@@ -101,7 +101,11 @@ export default function AnnouncementsCard() {
 
   const load = useCallback(async () => {
     try {
-      setItems(unwrapList<Announcement>(await announcementsApi.list()));
+      const response = await announcementsApi.list();
+      const announcements = Array.isArray(response?.data)
+        ? response.data as Announcement[]
+        : unwrapList<Announcement>(response);
+      setItems(announcements);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -178,7 +182,7 @@ export default function AnnouncementsCard() {
             const artwork = celebrationImage(item.title);
             const moment = momentFor(item.title);
             return (
-              <li key={item.id} className={`overflow-hidden rounded-2xl ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
+              <li key={item.id} className={`wp-dark-surface overflow-hidden rounded-2xl ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
                 {artwork && (
                   <div className={`relative w-full overflow-hidden ${moment ? "" : "h-40 bg-indigo-950 sm:h-48 lg:h-56"}`}>
                     {moment ? (
@@ -201,14 +205,14 @@ export default function AnnouncementsCard() {
                     )}
                   </div>
                 )}
-                {!artwork && <div className="relative p-4 sm:p-5">
-                  <div className="min-w-0 pr-16">
-                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
+                <div className="relative min-w-0 p-4 sm:p-5">
+                  <div className={`min-w-0 ${artwork ? "" : "pr-16"}`}>
+                    <p className="flex flex-wrap items-center gap-2 break-words text-sm font-semibold text-slate-950">
                       {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
-                      {item.title}
+                      <span className="min-w-0 break-words">{item.title}</span>
                       {item.isExpired && <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Expired</span>}
                     </p>
-                    <p className="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">{item.body}</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-600">{item.body}</p>
                     <p className="mt-2 text-[11px] text-slate-400">
                       Posted {when(item.createdAt)}
                       {item.expiresAt && !item.isExpired ? ` · until ${when(item.expiresAt)}` : ""}
@@ -224,7 +228,7 @@ export default function AnnouncementsCard() {
                       </button>
                     </div>
                   )}
-                </div>}
+                </div>
               </li>
             );
           })}
