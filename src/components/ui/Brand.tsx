@@ -9,13 +9,15 @@ interface BrandProps {
   compact?: boolean;
   /** Uses the transparent dark-text lockup for light landing surfaces. */
   landing?: boolean;
+  /** Extra classes for the subtitle line, e.g. hide it on narrow screens. */
+  subtitleClassName?: string;
   subtitle?: string;
   className?: string;
   size?: "sm" | "md" | "lg";
 }
 
 const SIZES = {
-  sm: { box: "h-10 w-[150px]", mark: "h-10 w-10", sizes: "150px" },
+  sm: { box: "h-10 w-[112px] min-[360px]:w-[124px] sm:w-[150px]", mark: "h-10 w-10", sizes: "150px" },
   md: { box: "h-12 w-[184px]", mark: "h-12 w-12", sizes: "184px" },
   lg: { box: "h-14 w-[216px]", mark: "h-14 w-14", sizes: "216px" },
 } as const;
@@ -26,6 +28,7 @@ export default function Brand({
   compact = false,
   landing = false,
   subtitle,
+  subtitleClassName = "block",
   className = "",
   size = "md",
 }: BrandProps) {
@@ -56,7 +59,7 @@ export default function Brand({
           priority
         />
       </span>
-      {subtitle && <span className="mt-1 block truncate pl-1 text-[10px] font-bold uppercase tracking-[0.16em] leading-none text-slate-500">{subtitle}</span>}
+      {subtitle && <span className={`mt-1 ${subtitleClassName} truncate pl-1 text-[10px] font-bold uppercase tracking-[0.16em] leading-none text-slate-500`}>{subtitle}</span>}
     </div>
   );
 

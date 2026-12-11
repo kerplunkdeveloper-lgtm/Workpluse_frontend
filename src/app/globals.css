@@ -558,6 +558,14 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   min-width: 0;
 }
 
+/* …but a row that scrolls sideways (tab bars, chip rows) must keep each item at
+   its own width. Letting those items shrink to min-width:0 prints their labels
+   on top of one another on a phone. */
+.wp-main-canvas [role="tablist"] > *,
+.wp-main-canvas .flex.overflow-x-auto:not(.flex-wrap) > * {
+  flex-shrink: 0;
+}
+
 .wp-main-canvas :is(p, span, label, dt, dd, th, td) {
   overflow-wrap: anywhere;
 }

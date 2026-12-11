@@ -1348,7 +1348,10 @@ export const onboardingApi = {
     return res.data;
   },
   createJoiner: async (payload: any) => {
-    const res = await api.post("/onboarding", payload);
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const res = await api.post("/onboarding", payload, {
+      headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
+    });
     return res.data;
   },
   getCandidateDetails: async (id: string) => {
