@@ -9,7 +9,7 @@ import { todayLocalKey, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
 import CelebrationBanner from "@/components/dashboard/CelebrationBanner";
-import { buildMoments, type CelebrationPerson, type Moment, type MomentKind } from "@/lib/celebrations";
+import { buildMoments, buildNewJoinerMoments, type CelebrationPerson, type Moment, type MomentKind } from "@/lib/celebrations";
 import { emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
 
 interface Announcement {
@@ -31,20 +31,25 @@ const errorOf = (err: any, fallback: string) => err?.response?.data?.message || 
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** Which person and occasion a generated "Birthday today: Name" notice is about. */
-const celebrationOf = (title: string): { kind: MomentKind; name: string } | null =>
-  title.startsWith("Birthday today:")
-    ? { kind: "Birthday", name: title.slice("Birthday today:".length).trim() }
-    : title.startsWith("Work anniversary today:")
-      ? { kind: "Work anniversary", name: title.slice("Work anniversary today:".length).trim() }
-      : null;
+/**
+ * Which person and occasion a generated notice is about: "Birthday today: Name", "Work anniversary today: Name",
+ * or the new-joiner post that onboarding creates ("Welcome Name to the team!"). A post about several joiners
+ * ("New team members have joined!") has no single person, so it stays a normal announcement.
+ */
+const celebrationOf = (title: string): { kind: MomentKind; name: string } | null => {
+  if (title.startsWith("Birthday today:")) return { kind: "Birthday", name: title.slice("Birthday today:".length).trim() };
+  if (title.startsWith("Work anniversary today:")) return { kind: "Work anniversary", name: title.slice("Work anniversary today:".length).trim() };
+  const welcome = /^Welcome (.+) to the team!$/.exec(title.trim());
+  return welcome ? { kind: "New joiner", name: welcome[1].trim() } : null;
+};
 
-const celebrationImage = (title: string) =>
-  title.startsWith("Birthday today:")
-    ? { src: "/celebrations/birthday.svg", alt: "Birthday celebration" }
-    : title.startsWith("Work anniversary today:")
-      ? { src: "/celebrations/anniversary.svg", alt: "Work anniversary celebration" }
-      : null;
+const celebrationImage = (title: string) => {
+  const kind = celebrationOf(title)?.kind;
+  if (kind === "Birthday") return { src: "/celebrations/birthday.svg", alt: "Birthday celebration" };
+  if (kind === "Work anniversary") return { src: "/celebrations/anniversary.svg", alt: "Work anniversary celebration" };
+  if (kind === "New joiner") return { src: "/celebrations/welcome.svg", alt: "Welcome to the team" };
+  return null;
+};
 
 /** Company notice board: everyone reads, HR and admins post. Hidden entirely when there is nothing to show to an employee. */
 export default function AnnouncementsCard() {
@@ -85,9 +90,13 @@ export default function AnnouncementsCard() {
   }, [hasCelebration]);
 
   const todaysMoments = useMemo(() => buildMoments(people).filter((moment) => moment.daysAway === 0), [people]);
+  const joinerMoments = useMemo(() => buildNewJoinerMoments(people), [people]);
   const momentFor = (title: string): Moment | undefined => {
     const target = celebrationOf(title);
-    return target ? todaysMoments.find((moment) => moment.kind === target.kind && moment.name === target.name) : undefined;
+    if (!target) return undefined;
+    // A welcome post stays up for a day and the person may have started earlier or start soon, so it is not limited to today.
+    const pool = target.kind === "New joiner" ? joinerMoments : todaysMoments;
+    return pool.find((moment) => moment.kind === target.kind && moment.name === target.name);
   };
 
   const load = useCallback(async () => {

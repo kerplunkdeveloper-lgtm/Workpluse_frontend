@@ -2553,7 +2553,7 @@ export default function DashboardOverview() {
 
               <Link
                 href="/approvals"
-                className="inline-flex items-center gap-2 w-full justify-center py-2.5 rounded-xl bg-white text-indigo-950 font-bold text-xs hover:bg-indigo-50 transition shadow-sm"
+                className="inline-flex items-center gap-2 w-full justify-center py-2.5 rounded-xl bg-white text-[#1e1b4b] font-bold text-xs hover:bg-indigo-50 transition shadow-sm"
               >
                 Open Clearance Inbox
                 <ArrowRight className="w-3.5 h-3.5" />

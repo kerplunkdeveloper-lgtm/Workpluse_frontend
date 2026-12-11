@@ -70,7 +70,7 @@ export default function CelebrationBanner({
           </span>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200 sm:text-xs">{momentKindLabel(moment)}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200! sm:text-xs">{momentKindLabel(moment)}</p>
             <h3 className="mt-1 break-words text-2xl font-bold leading-tight text-[#ffd23f] drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)] sm:text-4xl lg:text-5xl">{moment.name}</h3>
             {subtitle && <p className="mt-1.5 break-words text-sm font-semibold text-white/95 sm:text-base lg:text-lg">{subtitle}</p>}
             <p className="mt-3 line-clamp-2 hidden max-w-2xl text-sm font-medium leading-6 text-white/85 sm:block">{defaultMessage(moment, companyName)}</p>

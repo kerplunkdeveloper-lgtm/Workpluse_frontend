@@ -18,7 +18,7 @@ export function StatusPill({ status }: { status: CompanyRequest["status"] }) {
   return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.tone}`}>{meta.label}</span>;
 }
 
-function Tracker({ status }: { status: CompanyRequest["status"] }) {
+export function Tracker({ status }: { status: CompanyRequest["status"] }) {
   const step = STATUS_META[status].step;
   if (step < 0) {
     return <p className={`rounded-xl px-3 py-2 text-sm font-medium ${status === "REJECTED" ? "bg-rose-50 text-rose-800" : "bg-slate-100 text-slate-600"}`}>{STATUS_META[status].label}</p>;

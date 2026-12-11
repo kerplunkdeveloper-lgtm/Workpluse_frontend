@@ -1,4 +1,4 @@
-import { royalLayout, ROYAL, royalIsBirthday, royalNameSize, royalTitle, royalTitleSize } from "./royalPortrait";
+import { royalLayout, ROYAL, royalNameSize, royalScript, royalShowsKindLine, royalTitle, royalTitleSize } from "./royalPortrait";
 /** Card look shared by the on-screen preview and the PNG export. */
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
@@ -18,8 +18,8 @@ export const CARD_STYLES = [
 ] as const;
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
 
-export const defaultBackground = (kind: "Birthday" | "Work anniversary") =>
-  kind === "Birthday" ? "/celebrations/birthday-v2.webp" : "/celebrations/anniversary-v2.webp";
+export const defaultBackground = (kind: "Birthday" | "Work anniversary" | "New joiner") =>
+  kind === "Birthday" ? "/celebrations/birthday-v2.webp" : kind === "New joiner" ? "/celebrations/welcome.svg" : "/celebrations/anniversary-v2.webp";
 
 export const overlayCss = (styleId: CardStyleId, hasCustomBackground = false) => {
   if (hasCustomBackground && styleId === "default") return "none";
@@ -180,7 +180,7 @@ function drawRoyalPortrait(context: CanvasRenderingContext2D, input: CardInput, 
   // Title: script "Happy" + a big gold word.
   context.fillStyle = "#ffffff";
   context.font = `italic 500 46px ${L.script}`;
-  context.fillText("Happy", W / 2, L.happyY);
+  context.fillText(royalScript(input.kindLabel), W / 2, L.happyY);
   const title = royalTitle(input.kindLabel);
   const titleSize = royalTitleSize(title);
   const titleGradient = context.createLinearGradient(0, L.titleY - titleSize, 0, L.titleY);
@@ -219,7 +219,7 @@ function drawRoyalPortrait(context: CanvasRenderingContext2D, input: CardInput, 
 
   // Anniversary: "9 YEARS TOGETHER" under the photo.
   context.textAlign = "center";
-  if (!royalIsBirthday(input.kindLabel)) {
+  if (royalShowsKindLine(input.kindLabel)) {
     context.fillStyle = "rgba(255,255,255,0.85)";
     context.font = `700 20px ${FONT}`;
     context.fillText(input.kindLabel.toUpperCase().split("").join(" "), W / 2, L.kindY);

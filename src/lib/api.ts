@@ -1354,6 +1354,10 @@ export const onboardingApi = {
     });
     return res.data;
   },
+  resendInvite: async (id: string) => {
+    const res = await api.post(`/onboarding/${id}/resend-invite`);
+    return res.data;
+  },
   getCandidateDetails: async (id: string) => {
     const res = await api.get(`/onboarding/${id}`);
     return res.data;
@@ -1408,6 +1412,14 @@ export const onboardingApi = {
   },
   updatePortalProfile: async (token: string, payload: any) => {
     const res = await api.put(`/onboarding/portal/${token}/profile`, payload);
+    return res.data;
+  },
+  uploadPortalAvatar: async (token: string, file: File) => {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    const res = await api.post(`/onboarding/portal/${token}/avatar`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     return res.data;
   },
   uploadPortalDocument: async (token: string, formData: FormData) => {

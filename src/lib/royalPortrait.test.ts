@@ -29,3 +29,14 @@ describe("royal portrait layout", () => {
     expect(cardDimensions("portrait")).toEqual({ width: 630, height: 945 });
   });
 });
+
+describe("welcome card wording", () => {
+  it("uses a welcome script line and title, and no line under the photo", async () => {
+    const { royalScript, royalShowsKindLine } = await import("./royalPortrait");
+    expect(royalScript("Welcome to the team")).toBe("Welcome to");
+    expect(royalTitle("Welcome to the team")).toBe("The Team");
+    expect(royalShowsKindLine("Welcome to the team")).toBe(false);
+    expect(royalScript("Happy birthday")).toBe("Happy");
+    expect(royalShowsKindLine("9 years together")).toBe(true);
+  });
+});

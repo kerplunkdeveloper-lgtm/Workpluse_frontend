@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import { BLOOD_GROUPS, MARITAL_STATUSES } from "@/lib/employeeProfile";
 import { confetti } from "@/lib/confetti";
 import Select from "@/components/ui/Select";
+import CompanyLogo from "@/components/ui/CompanyLogo";
+import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
 const steps = ["Profile", "Documents", "Offer", "Ready"];
 
@@ -63,6 +65,8 @@ export default function CandidatePortalPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const loadCandidate = useCallback(async () => {
     if (!token) return;
@@ -144,6 +148,23 @@ export default function CandidatePortalPage() {
     } finally { setIsSavingProfile(false); }
   };
 
+  const uploadAvatar = async () => {
+    if (!avatarFile) return toast.error("Choose a photo before uploading");
+    if (avatarFile.size > 2 * 1024 * 1024) return toast.error("Photo must be 2 MB or smaller.");
+    setIsUploadingAvatar(true);
+    try {
+      const res = await onboardingApi.uploadPortalAvatar(token, avatarFile);
+      if (!res?.success || !res.data) throw new Error(res?.message || "Could not upload your photo");
+      setCandidate(res.data);
+      setAvatarFile(null);
+      toast.success("Profile photo uploaded");
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || "Could not upload your photo");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const profileComplete = candidate?.status !== "INVITED";
   const offerReady = candidate?.status === "OFFER_SENT";
   const offerAccepted = candidate?.status === "OFFER_ACCEPTED" || candidate?.status === "PRE_JOINING" || candidate?.status === "JOINING_RESCHEDULED" || candidate?.status === "ACTIVATED" || candidate?.status === "ACCEPTED" || candidate?.status === "ONBOARDED";
@@ -186,7 +207,7 @@ export default function CandidatePortalPage() {
       <div className="mx-auto w-full max-w-6xl px-5 py-6 sm:px-8 sm:py-9">
         <header className="flex items-center justify-between gap-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-700 text-sm font-bold text-white shadow-lg shadow-indigo-900/15">W</div>
+            <CompanyLogo name={companyName} logoUrl={candidate.organization?.logoUrl} size="md" className="rounded-xl shadow-sm" />
             <div><p className="text-sm font-bold tracking-tight text-slate-950">{companyName}</p><p className="text-xs text-slate-500">Candidate onboarding</p></div>
           </div>
           <div className="hidden items-center gap-2 text-xs font-semibold text-slate-500 sm:flex"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Secure private portal</div>
@@ -207,7 +228,7 @@ export default function CandidatePortalPage() {
 
         <section className="mt-8 rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_24px_80px_-50px_rgba(15,23,42,.35)] sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-6">
-            <div><div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-sm font-bold text-indigo-700">{initials.toUpperCase()}</div><div><p className="text-lg font-semibold text-slate-950">{candidate.firstName} {candidate.lastName}</p><p className="mt-0.5 text-sm text-slate-500">{candidate.designation}</p></div></div></div>
+            <div><div className="flex items-center gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-indigo-50 text-sm font-bold text-indigo-700">{candidate.avatarUrl ? <AuthenticatedImage src={candidate.avatarUrl} alt={`${candidate.firstName} ${candidate.lastName || ""}`} className="h-full w-full object-cover" /> : initials.toUpperCase()}</div><div><p className="text-lg font-semibold text-slate-950">{candidate.firstName} {candidate.lastName}</p><p className="mt-0.5 text-sm text-slate-500">{candidate.designation}</p></div></div></div>
             <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${accepted ? "bg-emerald-50 text-emerald-700" : rejected ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{statusLabel(candidate.status)}</span>
           </div>
           <div className="grid gap-3 pt-6 sm:grid-cols-3">
@@ -226,6 +247,17 @@ export default function CandidatePortalPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><p className="text-xs font-bold uppercase tracking-[.16em] text-indigo-600">Step 1</p><h2 className="mt-2 text-xl font-semibold tracking-tight">Complete your profile</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">These details help HR verify your identity, payroll information, and emergency contact.</p></div>
             {profileComplete && <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">Submitted</span>}
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-indigo-100 text-base font-bold text-indigo-700">
+              {candidate.avatarUrl ? <AuthenticatedImage src={candidate.avatarUrl} alt={`${candidate.firstName} ${candidate.lastName || ""}`} className="h-full w-full object-cover" /> : initials.toUpperCase()}
+            </div>
+            <div className="min-w-[180px] flex-1">
+              <p className="text-sm font-semibold text-slate-800">Profile photo</p>
+              <p className="mt-1 text-xs text-slate-500">JPG, PNG, WebP or GIF · up to 2 MB</p>
+              {!profileComplete && <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => setAvatarFile(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700 file:shadow-sm hover:file:bg-indigo-50" />}
+            </div>
+            {!profileComplete ? <button type="button" onClick={() => void uploadAvatar()} disabled={!avatarFile || isUploadingAvatar} className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-50">{isUploadingAvatar ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{isUploadingAvatar ? "Uploading…" : "Upload photo"}</button> : <span className="text-xs font-medium text-slate-500">Photo updates are closed after profile submission.</span>}
           </div>
           <form onSubmit={saveProfile} className="mt-6 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Date of birth<input required type="date" value={profile.dateOfBirth} disabled={profileComplete} onChange={(e) => setProfile((p) => ({ ...p, dateOfBirth: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60" /></label>

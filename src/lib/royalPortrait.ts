@@ -54,6 +54,11 @@ export const ROYAL = royalLayout("card");
 
 
 export const royalIsBirthday = (kindLabel: string) => /birthday/i.test(kindLabel);
-export const royalTitle = (kindLabel: string) => (royalIsBirthday(kindLabel) ? "Birthday" : "Anniversary");
+export const royalIsWelcome = (kindLabel: string) => /welcome/i.test(kindLabel);
+/** Script line above the gold title: "Happy Birthday" / "Happy Anniversary" / "Welcome to The Team". */
+export const royalScript = (kindLabel: string) => (royalIsWelcome(kindLabel) ? "Welcome to" : "Happy");
+export const royalTitle = (kindLabel: string) => (royalIsWelcome(kindLabel) ? "The Team" : royalIsBirthday(kindLabel) ? "Birthday" : "Anniversary");
+/** Only anniversaries print a line ("9 YEARS TOGETHER") under the photo. */
+export const royalShowsKindLine = (kindLabel: string) => !royalIsBirthday(kindLabel) && !royalIsWelcome(kindLabel);
 export const royalTitleSize = (text: string) => Math.min(116, Math.floor(540 / (text.length * 0.56)));
 export const royalNameSize = (name: string) => Math.min(56, Math.floor(540 / (Math.max(name.length, 1) * 0.56)));
