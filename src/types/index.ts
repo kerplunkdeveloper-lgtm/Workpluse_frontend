@@ -524,6 +524,7 @@ export interface OnboardingCandidate {
   organizationId: string;
   firstName: string;
   lastName: string;
+  avatarUrl?: string | null;
   email: string;
   phone?: string;
   departmentId?: string;

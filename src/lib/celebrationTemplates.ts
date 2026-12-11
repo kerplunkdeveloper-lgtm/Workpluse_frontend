@@ -9,7 +9,10 @@ export type SavedTemplates = Record<MomentKind, Template>;
 
 const storageKey = (orgId: string) => `wp-celebration-template:${orgId}`;
 export const emptyTemplate = (): Template => ({ styleId: "default", background: null, orientation: "landscape", format: "card", variant: "announcement" });
-export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "Work anniversary": emptyTemplate() });
+export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "Work anniversary": emptyTemplate(), "New joiner": emptyTemplate() });
+
+/** Short word for each occasion, used in file names and button text. */
+export const KIND_NOUN: Record<MomentKind, string> = { Birthday: "birthday", "Work anniversary": "anniversary", "New joiner": "welcome" };
 
 function cleanTemplate(value: unknown): Template {
   const raw = (value ?? {}) as Partial<Template>;
@@ -30,11 +33,12 @@ export function readSavedTemplates(orgId: string): SavedTemplates {
   try {
     const parsed = JSON.parse(localStorage.getItem(storageKey(orgId)) || "null");
     if (parsed && ("Birthday" in parsed || "Work anniversary" in parsed)) {
-      return { Birthday: cleanTemplate(parsed.Birthday), "Work anniversary": cleanTemplate(parsed["Work anniversary"]) };
+      // "New joiner" is newer than the other two: workspaces that saved before it existed start it from the defaults.
+      return { Birthday: cleanTemplate(parsed.Birthday), "Work anniversary": cleanTemplate(parsed["Work anniversary"]), "New joiner": cleanTemplate(parsed["New joiner"]) };
     }
     // Earlier versions saved one template for every card: keep it for both occasions.
     const legacy = cleanTemplate(parsed);
-    return { Birthday: legacy, "Work anniversary": { ...legacy } };
+    return { Birthday: legacy, "Work anniversary": { ...legacy }, "New joiner": emptyTemplate() };
   } catch {
     return emptySaved();
   }
@@ -51,7 +55,7 @@ export function writeSavedTemplates(orgId: string, saved: SavedTemplates): boole
 }
 
 export const momentKindLabel = (moment: Moment) =>
-  moment.kind === "Birthday" ? "Happy birthday" : `${moment.years} ${moment.years === 1 ? "year" : "years"} together`;
+  moment.kind === "Birthday" ? "Happy birthday" : moment.kind === "New joiner" ? "Welcome to the team" : `${moment.years} ${moment.years === 1 ? "year" : "years"} together`;
 
 export const momentSubtitle = (moment: Moment) =>
   [moment.person.designation, moment.person.department].filter(Boolean).join(" · ");
@@ -98,7 +102,7 @@ export async function downloadMomentCard(
 
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `${moment.name.replace(/\s+/g, "-").toLowerCase()}-${moment.kind === "Birthday" ? "birthday" : "anniversary"}.png`;
+  link.download = `${moment.name.replace(/\s+/g, "-").toLowerCase()}-${KIND_NOUN[moment.kind]}.png`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   return { skippedRemote: skippedByBrowser || failedToFetch };

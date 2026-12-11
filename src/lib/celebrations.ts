@@ -12,7 +12,7 @@ export type CelebrationPerson = {
   dateOfJoining?: string | null;
 };
 
-export type MomentKind = "Birthday" | "Work anniversary";
+export type MomentKind = "Birthday" | "Work anniversary" | "New joiner";
 
 export type Moment = {
   id: string;
@@ -20,7 +20,7 @@ export type Moment = {
   name: string;
   kind: MomentKind;
   date: Date;
-  /** Whole days from today (0 = today). */
+  /** Whole days from today (0 = today). Negative only for new joiners who already started. */
   daysAway: number;
   /** Completed years with the company, for anniversaries. */
   years?: number;
@@ -98,7 +98,57 @@ export function buildMoments(people: CelebrationPerson[], now: Date = new Date()
     .sort((a, b) => a.daysAway - b.daysAway || a.name.localeCompare(b.name));
 }
 
+/** How far back / ahead a new joiner still gets a welcome card. */
+export const NEW_JOINER_LOOKBACK_DAYS = 30;
+export const NEW_JOINER_LOOKAHEAD_DAYS = 14;
+
+/**
+ * Welcome cards for people who joined recently (or are about to), based on their joining date.
+ * Kept apart from buildMoments so the dashboard "People moments" card, which only lists
+ * birthdays and anniversaries, is unaffected.
+ */
+export function buildNewJoinerMoments(people: CelebrationPerson[], now: Date = new Date()): Moment[] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const moments: Moment[] = [];
+  for (const person of people) {
+    const joined = /^(\d{4})-(\d{2})-(\d{2})/.exec(person.dateOfJoining || "");
+    if (!joined) continue;
+    const date = new Date(Number(joined[1]), Number(joined[2]) - 1, Number(joined[3]));
+    const daysAway = Math.round((date.getTime() - today.getTime()) / DAY_MS);
+    if (daysAway < -NEW_JOINER_LOOKBACK_DAYS || daysAway > NEW_JOINER_LOOKAHEAD_DAYS) continue;
+    moments.push({ id: `${person.id}-joiner`, person, name: personFullName(person), kind: "New joiner", date, daysAway });
+  }
+  return moments.sort((a, b) => Math.abs(a.daysAway) - Math.abs(b.daysAway) || a.name.localeCompare(b.name));
+}
+
+/** Id prefix of the stand-in person used to preview a template before anyone has that occasion. */
+export const SAMPLE_MOMENT_PREFIX = "sample-";
+export const isSampleMoment = (moment: Moment) => moment.id.startsWith(SAMPLE_MOMENT_PREFIX);
+
+/** A made-up person for previewing (and editing) a template when nobody has that occasion yet. */
+export function sampleMoment(kind: MomentKind, now: Date = new Date()): Moment {
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return {
+    id: `${SAMPLE_MOMENT_PREFIX}${kind}`,
+    person: { id: "sample", firstName: "Your", lastName: "Teammate", designation: "Job title", department: "Team" },
+    name: "Your Teammate",
+    kind,
+    date,
+    daysAway: kind === "New joiner" ? -2 : 0,
+    years: kind === "Work anniversary" ? 3 : undefined,
+  };
+}
+
+/** Birthdays, anniversaries and new joiners in one list, nearest first (a recent joiner counts by how long ago they started). */
+export function mergeMoments(...lists: Moment[][]): Moment[] {
+  return lists.flat().sort((a, b) => Math.abs(a.daysAway) - Math.abs(b.daysAway) || a.name.localeCompare(b.name));
+}
+
 export function momentWhen(moment: Moment) {
+  if (moment.kind === "New joiner" && moment.daysAway < 0) {
+    const ago = -moment.daysAway;
+    return `Joined ${ago} day${ago === 1 ? "" : "s"} ago`;
+  }
   if (moment.daysAway === 0) return "Today";
   if (moment.daysAway === 1) return "Tomorrow";
   return moment.date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
@@ -106,6 +156,9 @@ export function momentWhen(moment: Moment) {
 
 export function defaultMessage(moment: Moment, companyName: string) {
   const first = moment.person.firstName || moment.name.split(" ")[0] || "there";
+  if (moment.kind === "New joiner") {
+    return `Welcome to ${companyName}, ${first}! We are excited to have you on the team.`;
+  }
   if (moment.kind === "Birthday") {
     return `Happy birthday, ${first}! Thanks for everything you bring to ${companyName}.`;
   }

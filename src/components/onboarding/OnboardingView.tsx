@@ -27,6 +27,7 @@ import PhoneInput, { toE164, validatePhone, type CountryCode } from "@/component
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import CandidateDocumentsModal from "./CandidateDocumentsModal";
+import JoiningActionModal, { type JoiningAction, type JoiningActionTarget } from "./JoiningActionModal";
 import OfferLetterTemplateModal from "./OfferLetterTemplateModal";
 import { useAuth } from "@/context/AuthContext";
 
@@ -62,6 +63,8 @@ export default function OnboardingView() {
   const { role } = useAuth();
   const isAdmin = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
   const canApproveOffer = isAdmin || role === "HR";
+  // Same people the server allows to confirm a joining, move the date or record a no-show.
+  const canManageJoining = isAdmin || role === "HR" || role === "MANAGER";
   const [candidates, setCandidates] = useState<OnboardingCandidate[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
@@ -85,6 +88,16 @@ export default function OnboardingView() {
   const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [joiningAction, setJoiningAction] = useState<{ action: JoiningAction; target: JoiningActionTarget } | null>(null);
+  const openJoiningAction = (action: JoiningAction, cand: OnboardingCandidate) =>
+    setJoiningAction({
+      action,
+      target: {
+        id: cand.id,
+        name: `${cand.firstName} ${cand.lastName || ""}`.trim(),
+        joiningDate: (cand as any).expectedJoinDate || (cand as any).joiningDate || null,
+      },
+    });
 
   const loadPipeline = async () => {
     setLoading(true);
@@ -241,46 +254,6 @@ export default function OnboardingView() {
     }
   };
 
-  const handleActivateAccount = async (candidateId: string) => {
-    toast.loading("Activating employee account and provisioning credentials...", { id: "activate-emp" });
-    try {
-      const res = await onboardingApi.markJoined(candidateId);
-      toast.dismiss("activate-emp");
-      if (res?.success) {
-        toast.success("Candidate marked as joined and employee account activated!");
-        confetti({ particleCount: 80, spread: 70 });
-        loadPipeline();
-      } else {
-        toast.error(res?.message || "Activation failed");
-      }
-    } catch (err: any) {
-      toast.dismiss("activate-emp");
-      toast.error(err.response?.data?.message || err.message || "Activation failed");
-    }
-  };
-
-  const handleRescheduleJoining = async (candidateId: string) => {
-    const joiningDate = window.prompt("New joining date (YYYY-MM-DD)");
-    if (!joiningDate) return;
-    const reason = window.prompt("Reason for changing the joining date");
-    if (!reason) return;
-    try {
-      const res = await onboardingApi.rescheduleJoining(candidateId, { joiningDate, reason });
-      if (res?.success) { toast.success("Joining date rescheduled"); loadPipeline(); }
-      else toast.error(res?.message || "Could not reschedule joining date");
-    } catch (err: any) { toast.error(err.response?.data?.message || err.message || "Could not reschedule joining date"); }
-  };
-
-  const handleNoShow = async (candidateId: string) => {
-    if (!window.confirm("Mark this accepted candidate as a no-show?")) return;
-    const reason = window.prompt("No-show reason") || "Candidate did not join on the confirmed date";
-    try {
-      const res = await onboardingApi.markNoShow(candidateId, reason);
-      if (res?.success) { toast.success("Candidate marked as no-show"); loadPipeline(); }
-      else toast.error(res?.message || "Could not mark no-show");
-    } catch (err: any) { toast.error(err.response?.data?.message || err.message || "Could not mark no-show"); }
-  };
-
   const visibleCandidates = candidates.filter((candidate) => {
     const term = search.trim().toLowerCase();
     if (!term) return true;
@@ -342,22 +315,28 @@ export default function OnboardingView() {
           <div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-indigo-600">Live workflow</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-950">Candidate pipeline</h2><p className="mt-1 text-xs text-slate-500">Open a card, complete the highlighted action, and move the candidate forward.</p></div>
           {loading && <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Syncing pipeline</span>}
         </div>
-        <div className="overflow-x-auto pb-2">
-          <div className="grid min-w-[1420px] grid-cols-6 gap-3">
+        <div>
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {STAGES.map((stage, stageIndex) => {
           const stageCandidates = visibleCandidates.filter((c) => stage.statuses.includes(c.status));
           return (
             <div
               key={stage.id}
-              className={`flex min-h-[470px] flex-col rounded-2xl border p-3.5 ${stage.color}`}
+              className={`flex min-w-0 flex-col rounded-2xl border p-3.5 ${stage.color}`}
             >
               <div className="mb-3 border-b border-slate-200/80 pb-3">
-                <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">{stageIndex + 1}. {stage.label}</span><span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${stage.tone}`}>{stageCandidates.length}</span></div>
-                <p className="mt-1 text-[11px] leading-4 text-slate-500">{stage.hint}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/80 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200/80">{String(stageIndex + 1).padStart(2, "0")}</span>
+                    <span className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-800" title={stage.label}>{stage.label}</span>
+                  </div>
+                  <span className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${stage.tone}`}>{stageCandidates.length}</span>
+                </div>
+                <p className="mt-2 min-h-8 text-[11px] leading-4 text-slate-500">{stage.hint}</p>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/70"><div className="h-full rounded-full bg-current opacity-40" style={{ width: `${Math.max(12, ((stageCandidates.length / Math.max(1, visibleCandidates.length)) * 100))}%` }} /></div>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+              <div className="space-y-3">
                 {stageCandidates.length === 0 ? (
                   <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300/80 bg-white/35 px-4 text-center"><span className="text-xs font-semibold text-slate-400">No candidates here</span><span className="mt-1 text-[10px] text-slate-400">This stage is clear</span></div>
                 ) : (
@@ -380,7 +359,7 @@ export default function OnboardingView() {
 
                       <button type="button" onClick={() => setDocsFor({ id: cand.id, name: `${cand.firstName} ${cand.lastName || ""}`.trim() })} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"><span className="flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-slate-400" />Documents</span><span className="rounded-full bg-white px-2 py-0.5 text-[11px] tabular-nums ring-1 ring-slate-200">{((cand as any).documents || []).length}</span></button>
 
-{(cand.token || cand.portalToken) && <div className="space-y-2 border-t border-slate-100 pt-2"><Link href={`/onboarding/portal/${cand.token || cand.portalToken}`} target="_blank" className="flex w-fit items-center gap-1 whitespace-nowrap text-xs font-semibold text-indigo-600 hover:text-indigo-700"><span>Open portal</span><ExternalLink className="h-3 w-3" /></Link>{cand.status === "INVITED" ? <button type="button" disabled={resendingInviteId === cand.id} onClick={() => void handleResendJoinerInvite(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><Mail className="h-3 w-3" />{resendingInviteId === cand.id ? "Sending…" : "Resend invite"}</button> : VERIFY_STATUSES.includes(cand.status) ? <button onClick={() => handleHrVerify(cand.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">Verify</button> : cand.status === "HR_VERIFIED" && canApproveOffer ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Approve & send</button> : ["ADMIN_APPROVED", "OFFER_GENERATED"].includes(cand.status) ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Send offer by email</button> : cand.status === "OFFER_SENT" ? <button onClick={() => handleResendOfferEmail(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"><Mail className="h-3 w-3" />Resend email</button> : ACTIVATE_STATUSES.includes(cand.status) && isAdmin ? <div className="flex flex-wrap items-center justify-end gap-1"><button onClick={() => isAdmin && handleActivateAccount(cand.id)} disabled={!isAdmin} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3 w-3" />Mark as joined</button><button onClick={() => handleRescheduleJoining(cand.id)} className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reschedule</button><button onClick={() => handleNoShow(cand.id)} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">No-show</button></div> : cand.status === "HR_VERIFIED" ? <span className="text-xs font-semibold text-slate-400">Awaiting HR approval</span> : cand.status === "ACTIVATED" || cand.status === "ONBOARDED" ? <span className="flex items-center gap-1 text-xs font-bold text-teal-700"><ShieldCheck className="h-3 w-3" />Active</span> : null}</div>}
+{(cand.token || cand.portalToken) && <div className="space-y-2 border-t border-slate-100 pt-2"><Link href={`/onboarding/portal/${cand.token || cand.portalToken}`} target="_blank" className="flex w-fit items-center gap-1 whitespace-nowrap text-xs font-semibold text-indigo-600 hover:text-indigo-700"><span>Open portal</span><ExternalLink className="h-3 w-3" /></Link>{cand.status === "INVITED" ? <button type="button" disabled={resendingInviteId === cand.id} onClick={() => void handleResendJoinerInvite(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><Mail className="h-3 w-3" />{resendingInviteId === cand.id ? "Sending…" : "Resend invite"}</button> : VERIFY_STATUSES.includes(cand.status) ? <button onClick={() => handleHrVerify(cand.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">Verify</button> : cand.status === "HR_VERIFIED" && canApproveOffer ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Approve & send</button> : ["ADMIN_APPROVED", "OFFER_GENERATED"].includes(cand.status) ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Send offer by email</button> : cand.status === "OFFER_SENT" ? <button onClick={() => handleResendOfferEmail(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"><Mail className="h-3 w-3" />Resend email</button> : ACTIVATE_STATUSES.includes(cand.status) && canManageJoining ? <div className="flex flex-wrap items-center justify-end gap-1"><button onClick={() => openJoiningAction("joined", cand)} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3 w-3" />Mark as joined</button><button onClick={() => openJoiningAction("reschedule", cand)} className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reschedule</button><button onClick={() => openJoiningAction("noshow", cand)} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">No-show</button></div> : cand.status === "HR_VERIFIED" ? <span className="text-xs font-semibold text-slate-400">Awaiting HR approval</span> : cand.status === "ACTIVATED" || cand.status === "ONBOARDED" ? <span className="flex items-center gap-1 text-xs font-bold text-teal-700"><ShieldCheck className="h-3 w-3" />Active</span> : null}</div>}
                     </div>
                   ))
                 )}
@@ -546,6 +525,7 @@ export default function OnboardingView() {
 
       {docsFor && <CandidateDocumentsModal candidateId={docsFor.id} candidateName={docsFor.name} onClose={() => setDocsFor(null)} />}
       {templateOpen && <OfferLetterTemplateModal onClose={() => setTemplateOpen(false)} />}
+      {joiningAction && <JoiningActionModal action={joiningAction.action} target={joiningAction.target} onClose={() => setJoiningAction(null)} onDone={() => { setJoiningAction(null); loadPipeline(); }} />}
     </div>
   );
 }

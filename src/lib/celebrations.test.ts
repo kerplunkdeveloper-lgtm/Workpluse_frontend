@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMoments, defaultMessage, momentWhen, personInitials, type CelebrationPerson } from "./celebrations";
+import { buildMoments, buildNewJoinerMoments, defaultMessage, isSampleMoment, mergeMoments, momentWhen, personInitials, sampleMoment, type CelebrationPerson } from "./celebrations";
 
  const NOW = new Date(2026, 10, 5, 15, 30);
 
@@ -72,5 +72,63 @@ describe("card text", () => {
   it("makes initials for a photo-less person", () => {
     expect(personInitials("Vasanth Raj")).toBe("VR");
     expect(personInitials("Madonna")).toBe("M");
+  });
+});
+
+describe("new joiner welcome cards", () => {
+  it("includes people who joined in the last 30 days or join within 14 days, nearest first", () => {
+    const moments = buildNewJoinerMoments(
+      [
+        person({ id: "today", dateOfJoining: "2026-11-05" }),
+        person({ id: "lastweek", dateOfJoining: "2026-10-29" }),
+        person({ id: "soon", dateOfJoining: "2026-11-12" }),
+        person({ id: "tooold", dateOfJoining: "2026-09-20" }),
+        person({ id: "toofar", dateOfJoining: "2026-12-30" }),
+        person({ id: "nodate" }),
+      ],
+      NOW,
+    );
+    expect(moments.map((m) => [m.id, m.kind, m.daysAway])).toEqual([
+      ["today-joiner", "New joiner", 0],
+      ["lastweek-joiner", "New joiner", -7],
+      ["soon-joiner", "New joiner", 7],
+    ]);
+  });
+
+  it("words the date and the message for a welcome", () => {
+    const [today, past] = buildNewJoinerMoments(
+      [person({ id: "a", dateOfJoining: "2026-11-05" }), person({ id: "b", dateOfJoining: "2026-11-02" })],
+      NOW,
+    );
+    expect(momentWhen(today)).toBe("Today");
+    expect(momentWhen(past)).toBe("Joined 3 days ago");
+    expect(defaultMessage(past, "Acme")).toBe("Welcome to Acme, Asha! We are excited to have you on the team.");
+  });
+
+  it("does not leak into the birthday and anniversary list", () => {
+    expect(buildMoments([person({ dateOfJoining: "2026-11-05" })], NOW)).toEqual([]);
+  });
+
+  it("merges the lists nearest first", () => {
+    const merged = mergeMoments(
+      buildMoments([person({ id: "b", birthMonth: 11, birthDay: 8 })], NOW),
+      buildNewJoinerMoments([person({ id: "n", dateOfJoining: "2026-11-04" })], NOW),
+    );
+    expect(merged.map((m) => m.id)).toEqual(["n-joiner", "b-birthday"]);
+  });
+});
+
+describe("sample card for an empty occasion", () => {
+  it("makes a recognisable stand-in person for each occasion", () => {
+    const [birthday, anniversary, joiner] = (["Birthday", "Work anniversary", "New joiner"] as const).map((kind) => sampleMoment(kind, NOW));
+    expect([birthday, anniversary, joiner].every(isSampleMoment)).toBe(true);
+    expect(anniversary.years).toBe(3);
+    expect(momentWhen(joiner)).toBe("Joined 2 days ago");
+    expect(momentWhen(birthday)).toBe("Today");
+  });
+
+  it("is never mistaken for a real person", () => {
+    const [real] = buildNewJoinerMoments([person({ id: "p1", dateOfJoining: "2026-11-05" })], NOW);
+    expect(isSampleMoment(real)).toBe(false);
   });
 });

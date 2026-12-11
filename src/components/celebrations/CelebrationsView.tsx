@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RoyalPortraitCard from "@/components/celebrations/RoyalPortraitCard";
-import { Cake, CalendarDays, Check, Download, ImagePlus, Loader2, RotateCcw, Search, Share2, Sparkles, Trophy, Users } from "lucide-react";
+import { Cake, CalendarDays, Check, Download, HandHeart, ImagePlus, Loader2, RotateCcw, Search, Share2, Sparkles, Trophy, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { employeesApi } from "@/lib/api";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import {
   buildMoments,
+  buildNewJoinerMoments,
   defaultMessage,
+  isSampleMoment,
+  mergeMoments,
+  sampleMoment,
   momentWhen,
   personInitials,
   type CelebrationPerson,
@@ -20,6 +24,7 @@ import { CARD_STYLES, defaultBackground, fileToBackground, overlayCss } from "@/
 import {
   downloadMomentCard,
   emptySaved,
+  KIND_NOUN,
   momentKindLabel,
   momentSubtitle,
   readSavedTemplates,
@@ -34,6 +39,7 @@ type Kind = MomentKind;
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "Birthday", label: "Birthday template" },
   { kind: "Work anniversary", label: "Work anniversary template" },
+  { kind: "New joiner", label: "New joiner template" },
 ];
 
 export default function CelebrationsView() {
@@ -47,6 +53,8 @@ export default function CelebrationsView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Template being edited with a made-up person, because nobody has that occasion right now. */
+  const [sampleKind, setSampleKind] = useState<Kind | null>(null);
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Saved>(emptySaved);
   const [busy, setBusy] = useState(false);
@@ -89,7 +97,7 @@ export default function CelebrationsView() {
   const updateTemplate = (kind: Kind, patch: Partial<Template>) =>
     persistAll({ ...saved, [kind]: { ...saved[kind], ...patch } });
 
-  const moments = useMemo(() => buildMoments(people), [people]);
+  const moments = useMemo(() => mergeMoments(buildMoments(people), buildNewJoinerMoments(people)), [people]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return moments.filter(
@@ -99,41 +107,49 @@ export default function CelebrationsView() {
     );
   }, [moments, filter, search]);
 
-  const selected: Moment | undefined = moments.find((m) => m.id === selectedId) ?? visible[0] ?? moments[0];
+  // With no real person to preview (an empty workspace, or no recent joiner), edit the template on a sample card.
+  const selected: Moment = sampleKind
+    ? sampleMoment(sampleKind)
+    : (moments.find((m) => m.id === selectedId) ?? visible[0] ?? moments[0] ?? sampleMoment("Birthday"));
+  const isSample = isSampleMoment(selected);
+  const pickMoment = (id: string) => { setSampleKind(null); setSelectedId(id); };
 
   const counts = useMemo(
     () => ({
       today: moments.filter((m) => m.daysAway === 0).length,
-      week: moments.filter((m) => m.daysAway <= 7).length,
+      week: moments.filter((m) => m.daysAway >= 0 && m.daysAway <= 7).length,
       birthdays: moments.filter((m) => m.kind === "Birthday").length,
       anniversaries: moments.filter((m) => m.kind === "Work anniversary").length,
+      joiners: moments.filter((m) => m.kind === "New joiner").length,
     }),
     [moments],
   );
 
-  const message = selected ? (messages[selected.id] ?? defaultMessage(selected, companyName)) : "";
+  const message = messages[selected.id] ?? defaultMessage(selected, companyName);
   // The template being edited and previewed is the one for the selected person's occasion.
-  const editingKind: Kind = selected?.kind ?? "Birthday";
+  const editingKind: Kind = selected.kind;
   const template = saved[editingKind];
   const isPortraitTemplate = template.orientation === "portrait";
   const isAnnouncementTemplate = template.variant === "announcement";
   const background = template.background || defaultBackground(editingKind);
   const isRoyalPortrait = isPortraitTemplate && template.styleId === "royalPortrait";
   const firstOfKind = (kind: Kind) => moments.find((m) => m.kind === kind);
-  const useSameForBoth = () => {
-    const other: Kind = editingKind === "Birthday" ? "Work anniversary" : "Birthday";
-    persistAll({ ...saved, [other]: { ...template } });
-    toast.success(`${editingKind === "Birthday" ? "Birthday" : "Anniversary"} template copied to the ${other === "Birthday" ? "birthday" : "anniversary"} cards`);
+  /** Copies this occasion's look to the other two, so a company can use one design everywhere. */
+  const useSameForAll = () => {
+    const next = { ...saved };
+    for (const { kind } of KINDS) if (kind !== editingKind) next[kind] = { ...template };
+    persistAll(next);
+    toast.success(`The ${KIND_NOUN[editingKind]} design now applies to every card type`);
   };
-  const photoUrl = selected && !photoFailed[selected.id] ? selected.person.photoUrl : null;
-  const subtitle = selected ? momentSubtitle(selected) : "";
-  const kindLabel = selected ? momentKindLabel(selected) : "";
+  const photoUrl = !isSample && !photoFailed[selected.id] ? selected.person.photoUrl : null;
+  const subtitle = momentSubtitle(selected);
+  const kindLabel = momentKindLabel(selected);
 
   const onUpload = async (file?: File) => {
     if (!file) return;
     try {
       updateTemplate(editingKind, { background: await fileToBackground(file, template.orientation) });
-      toast.success(`Background updated for all ${editingKind === "Birthday" ? "birthday" : "anniversary"} cards`);
+      toast.success(`Background updated for all ${KIND_NOUN[editingKind]} cards`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not use that image.");
     } finally {
@@ -162,10 +178,9 @@ export default function CelebrationsView() {
       setBusyId(null);
     }
   };
-  const download = () => (selected ? downloadFor(selected, message) : Promise.resolve());
+  const download = () => downloadFor(selected, message);
 
   const share = async () => {
-    if (!selected) return;
     const data = { title: `${selected.kind} · ${selected.name}`, text: message };
     try {
       if (navigator.share) await navigator.share(data);
@@ -187,15 +202,16 @@ export default function CelebrationsView() {
           </div>
           <h1>Celebrations</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Birthdays and work anniversaries from your employee records. Pick a person, customize the card once, and download it ready to share.
+            Birthdays, work anniversaries and new-joiner welcomes from your employee records. Pick a person, customize each card type once, and download it ready to share.
           </p>
         </div>
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <Metric icon={<CalendarDays className="h-5 w-5" />} label="Today" value={counts.today} note="celebrations" tone="bg-indigo-50 text-indigo-600" />
           <Metric icon={<Users className="h-5 w-5" />} label="Next 7 days" value={counts.week} note="moments" tone="bg-emerald-50 text-emerald-600" />
           <Metric icon={<Cake className="h-5 w-5" />} label="Birthdays" value={counts.birthdays} note="in the next 12 months" tone="bg-pink-50 text-pink-600" />
           <Metric icon={<Trophy className="h-5 w-5" />} label="Anniversaries" value={counts.anniversaries} note="in the next 12 months" tone="bg-amber-50 text-amber-600" />
+          <Metric icon={<HandHeart className="h-5 w-5" />} label="New joiners" value={counts.joiners} note="joined in the last 30 days" tone="bg-teal-50 text-teal-600" />
         </div>
 
         {status === "loading" && (
@@ -210,16 +226,16 @@ export default function CelebrationsView() {
         )}
 
         {status === "ready" && moments.length === 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+          <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 text-center">
             <Cake className="mx-auto h-8 w-8 text-slate-300" />
             <h2 className="mt-3">No upcoming moments yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-              Add a date of birth and date of joining to your employees&apos; profiles (Employees, then edit a profile) and their birthdays and work anniversaries will appear here. An anniversary shows once a full year is completed.
+              Add a date of birth and date of joining to your employees&apos; profiles (Employees, then edit a profile) and their birthdays and work anniversaries will appear here. An anniversary shows once a full year is completed. Recent joiners get a welcome card for 30 days.
             </p>
           </div>
         )}
 
-        {status === "ready" && moments.length > 0 && selected && (
+        {status === "ready" && (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--wp-card-shadow)]">
               <div className="space-y-3 border-b border-slate-100 p-5">
@@ -231,8 +247,8 @@ export default function CelebrationsView() {
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people, team or role" className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-400" />
                 </div>
-                <div className="flex gap-2">
-                  {([["all", "All"], ["Birthday", "Birthdays"], ["Work anniversary", "Anniversaries"]] as const).map(([id, label]) => (
+                <div className="flex flex-wrap gap-2">
+                  {([["all", "All"], ["Birthday", "Birthdays"], ["Work anniversary", "Anniversaries"], ["New joiner", "New joiners"]] as const).map(([id, label]) => (
                     <button key={id} onClick={() => setFilter(id)} className={`rounded-full px-3 py-1 text-xs font-bold transition ${filter === id ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{label}</button>
                   ))}
                 </div>
@@ -240,7 +256,7 @@ export default function CelebrationsView() {
               <div className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto">
                 {visible.map((m) => (
                   <div key={m.id} className={`flex items-center transition hover:bg-indigo-50/50 ${selected.id === m.id ? "bg-indigo-50/70" : ""}`}>
-                  <button onClick={() => setSelectedId(m.id)} className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
+                  <button onClick={() => pickMoment(m.id)} className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
                     <Avatar moment={m} failed={!!photoFailed[m.id]} onFail={() => setPhotoFailed((p) => ({ ...p, [m.id]: true }))} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -253,13 +269,13 @@ export default function CelebrationsView() {
                     </span>
                     <span className="text-right">
                       <span className={`block text-xs font-bold ${m.daysAway === 0 ? "text-amber-600" : "text-slate-700"}`}>{momentWhen(m)}</span>
-                      <span className="mt-1 block text-[10px] text-slate-400">{m.kind === "Birthday" ? "Birthday" : `${m.years} year${m.years === 1 ? "" : "s"}`}</span>
+                      <span className="mt-1 block text-[10px] text-slate-400">{m.kind === "Birthday" ? "Birthday" : m.kind === "New joiner" ? "New joiner" : `${m.years} year${m.years === 1 ? "" : "s"}`}</span>
                     </span>
                   </button>
                   <button
                     onClick={() => void downloadFor(m, selected.id === m.id ? message : undefined)}
                     disabled={busy}
-                    aria-label={`Download ${m.name}'s ${m.kind === "Birthday" ? "birthday" : "anniversary"} card`}
+                    aria-label={`Download ${m.name}'s ${KIND_NOUN[m.kind]} card`}
                     title="Download card with your default template"
                     className="mr-3 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-indigo-300 hover:bg-white hover:text-indigo-700 disabled:opacity-50"
                   >
@@ -276,9 +292,10 @@ export default function CelebrationsView() {
                 <div>
                   <h2>Card template</h2>
                   <p className="mt-1 text-xs text-slate-500">Your company logo and name are added automatically.</p>
+                  {isSample && <p className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">Sample preview: nobody has this occasion right now. Your template is saved and used when someone does.</p>}
                 </div>
                 {/* Each occasion has its own template: pick which one you are setting up. */}
-                <div role="tablist" aria-label="Template to edit" className="inline-flex rounded-xl bg-slate-100 p-1">
+                <div role="tablist" aria-label="Template to edit" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
                   {KINDS.map(({ kind, label }) => {
                     const target = firstOfKind(kind);
                     const active = editingKind === kind;
@@ -287,10 +304,9 @@ export default function CelebrationsView() {
                         key={kind}
                         role="tab"
                         aria-selected={active}
-                        disabled={!target}
-                        title={target ? undefined : `No upcoming ${kind === "Birthday" ? "birthdays" : "anniversaries"} to preview yet`}
-                        onClick={() => target && setSelectedId(target.id)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${active ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                        title={target ? undefined : "Nobody has this occasion right now. You can still set up the template on a sample card."}
+                        onClick={() => (target ? pickMoment(target.id) : setSampleKind(kind))}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${active ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
                       >
                         {label}
                       </button>
@@ -347,7 +363,7 @@ export default function CelebrationsView() {
               <div className="mt-5 grid gap-5 border-t border-slate-100 pt-5 lg:grid-cols-2">
                 <div>
                   <p className="mb-3 rounded-lg bg-indigo-50 px-3 py-2 text-[11px] font-semibold leading-4 text-indigo-800">
-                    Editing the <strong>{editingKind === "Birthday" ? "birthday" : "work anniversary"}</strong> template. It applies to every {editingKind === "Birthday" ? "birthday" : "anniversary"} card.
+                    Editing the <strong>{editingKind === "Work anniversary" ? "work anniversary" : editingKind === "New joiner" ? "new joiner (welcome)" : "birthday"}</strong> template. It applies to every {KIND_NOUN[editingKind]} card.
                   </p>
                   <p className="mb-2 text-xs font-bold text-slate-700">Card style</p>
                   <div className="flex flex-wrap gap-2">
@@ -411,8 +427,8 @@ export default function CelebrationsView() {
                   <p className="mt-2 text-[11px] leading-4 text-slate-400">
                     {template.background ? "Using your custom background." : "Using the default background."} Remembered in this browser.
                   </p>
-                  <button onClick={useSameForBoth} className="mt-3 text-[11px] font-bold text-indigo-600 hover:underline">
-                    Use this style and background for {editingKind === "Birthday" ? "anniversary" : "birthday"} cards too
+                  <button onClick={useSameForAll} className="mt-3 text-[11px] font-bold text-indigo-600 hover:underline">
+                    Use this style and background for the other card types too
                   </button>
                 </div>
 
@@ -436,8 +452,8 @@ export default function CelebrationsView() {
               </div>
 
               <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
-                <button onClick={() => void share()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Share2 className="h-3.5 w-3.5" /> {typeof navigator !== "undefined" && "share" in navigator ? "Share" : "Copy message"}</button>
-                <button onClick={() => void download()} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download card (PNG)</button>
+                <button onClick={() => void share()} disabled={isSample} className="disabled:opacity-50 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Share2 className="h-3.5 w-3.5" /> {typeof navigator !== "undefined" && "share" in navigator ? "Share" : "Copy message"}</button>
+                <button onClick={() => void download()} disabled={busy || isSample} title={isSample ? "Download is available once a real person has this occasion" : undefined} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download card (PNG)</button>
               </div>
             </section>
           </div>
@@ -463,7 +479,7 @@ function Metric({ icon, label, value, note, tone }: { icon: React.ReactNode; lab
 function Avatar({ moment, failed, onFail }: { moment: Moment; failed: boolean; onFail: () => void }) {
   const photo = !failed ? moment.person.photoUrl : null;
   return (
-    <span className={`grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl text-xs font-black text-white ${moment.kind === "Birthday" ? "bg-pink-500" : "bg-indigo-500"}`}>
+    <span className={`grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl text-xs font-black text-white ${moment.kind === "Birthday" ? "bg-pink-500" : moment.kind === "New joiner" ? "bg-teal-500" : "bg-indigo-500"}`}>
       {photo ? (
         <AuthenticatedImage src={photo} alt="" className="h-full w-full object-cover" onError={onFail} />
       ) : (

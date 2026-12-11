@@ -1414,6 +1414,14 @@ export const onboardingApi = {
     const res = await api.put(`/onboarding/portal/${token}/profile`, payload);
     return res.data;
   },
+  uploadPortalAvatar: async (token: string, file: File) => {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    const res = await api.post(`/onboarding/portal/${token}/avatar`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data;
+  },
   uploadPortalDocument: async (token: string, formData: FormData) => {
     const res = await api.post(`/onboarding/portal/${token}/documents`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
