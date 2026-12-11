@@ -72,6 +72,7 @@ export default function OnboardingView() {
   const [docsFor, setDocsFor] = useState<{ id: string; name: string } | null>(null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneCountryCode, setPhoneCountryCode] = useState<CountryCode>("+91");
@@ -116,19 +117,25 @@ export default function OnboardingView() {
     }
     setIsSubmitting(true);
     try {
-      const res = await onboardingApi.createJoiner({
+      const payload = new FormData();
+      const fields: Record<string, string | undefined> = {
         firstName,
         lastName,
         email,
         phone: toE164(phoneCountryCode, phone),
         designation,
-        offeredSalary: Number(offeredSalary),
-        proposedSalary: Number(offeredSalary),
+        offeredSalary,
+        proposedSalary: offeredSalary,
         departmentId: departmentId || undefined,
         branchId: branchId || undefined,
         joiningDate: joiningDate || undefined,
         expectedJoinDate: joiningDate || undefined,
+      };
+      Object.entries(fields).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") payload.append(key, value);
       });
+      if (avatarFile) payload.append("avatar", avatarFile);
+      const res = await onboardingApi.createJoiner(payload);
 
       if (res?.success) {
         toast.success("Candidate invitation created and portal token generated!");
@@ -137,6 +144,7 @@ export default function OnboardingView() {
         // Reset
         setFirstName("");
         setLastName("");
+        setAvatarFile(null);
         setEmail("");
         setPhone("");
         setPhoneCountryCode("+91");
@@ -362,6 +370,19 @@ export default function OnboardingView() {
             </p>
 
             <form onSubmit={handleCreateJoiner} className="space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Profile photo (optional)</label>
+                <div className="flex items-center gap-3">
+                  {avatarFile && <span className="max-w-40 truncate text-xs text-slate-600">{avatarFile.name}</span>}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={(event) => setAvatarFile(event.target.files?.[0] || null)}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-700"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">JPG, PNG, WebP or GIF · up to 2 MB</p>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[13px] font-medium text-slate-700 mb-1">First Name *</label>

@@ -73,9 +73,12 @@ const history = Array.from({ length: 12 }, (_, i) => {
   return { id: `h${i}`, organizationId: "o1", employeeId: employees[i % 8].id, employee: employees[i % 8], date: `${iso(d).slice(0, 10)}T00:00:00.000Z`, checkIn: iso(ci), checkOut: iso(co), status: i % 5 === 3 ? "LATE" : "PRESENT", workingMinutes: 512 - i * 3, breakMinutes: 30, lateMinutes: i % 5 === 3 ? 17 : 0 };
 });
 
+/** The app talks to its API through /api (dev proxy) or /backend-api (deployed rewrite). */
+const isApiCall = (url) => /^\/(backend-api|api)\//.test(new URL(url).pathname);
+
 /** Lists for collection endpoints, objects for singular ones; anything unknown gets an empty page. */
 function reply(url, method, role) {
-  const p = new URL(url).pathname.replace(/^\/backend-api/, "");
+  const p = new URL(url).pathname.replace(/^\/(backend-api|api)(?=\/)/, "");
   const ok = (data, extra = {}) => ({ success: true, data, ...extra });
   const page = (items) => ok(items, { pagination: { page: 1, limit: 20, total: items.length, totalPages: 1 }, meta: { total: items.length, page: 1, totalPages: 1 } });
   if (p === "/auth/refresh") return ok({ accessToken: "mock-token", token: "mock-token" });
@@ -115,6 +118,56 @@ function inspectPage() {
     if (r.width === 0 || r.right <= vw + 1 || clipped(el)) continue;
     if (getComputedStyle(el).position === "fixed" && r.left >= vw) continue;
     if (cut++ < 2) problems.push(`cut off at ${vw}px: ${describe(el)} (right edge ${Math.round(r.right)}px)`);
+  }
+
+  // Page wider than the screen (sideways scrolling on a phone).
+  const pageWidth = document.documentElement.scrollWidth;
+  if (pageWidth > vw + 1) problems.push(`page scrolls sideways: ${pageWidth}px content in ${vw}px screen`);
+
+  // Text printed on top of other text (tab labels, badges, cards squeezed into one line).
+  const boxes = [];
+  const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const counted = new Set();
+  for (let t = textWalker.nextNode(); t; t = textWalker.nextNode()) {
+    const el = t.parentElement;
+    if (!el || counted.has(el) || !t.textContent.trim() || el.closest("script,style,noscript,svg,[aria-hidden='true']") || (el.closest("details:not([open])") && !el.closest("summary"))) continue; // collapsed FAQ answers
+    counted.add(el);
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    const s = getComputedStyle(el);
+    const own = el.getBoundingClientRect();
+    // Skip hidden and screen-reader-only text.
+    if (own.width <= 2 || own.height <= 2 || s.visibility === "hidden" || Number(s.opacity) === 0 || s.display === "none") continue;
+    // One box per wrapped line, so a link that wraps onto two lines is not read as one wide box.
+    const lines = [...range.getClientRects()].filter((q) => q.width >= 4 && q.height >= 4 && q.bottom > 0 && q.right > 0 && q.left < vw);
+    if (!lines.length) continue;
+    // Ignore text hidden by a scroll/clip container.
+    let hidden = false;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ps = getComputedStyle(p);
+      if (/(hidden|clip|auto|scroll)/.test(ps.overflowX + ps.overflowY)) {
+        const pr = p.getBoundingClientRect();
+        const q = lines[0];
+        if (q.right <= pr.left + 1 || q.left >= pr.right - 1 || q.bottom <= pr.top + 1 || q.top >= pr.bottom - 1) { hidden = true; break; }
+      }
+    }
+    if (hidden) continue;
+    const text = t.textContent.trim().replace(/\s+/g, " ").slice(0, 24);
+    for (const r of lines) boxes.push({ el, r, text });
+  }
+  let overlaps = 0;
+  for (let i = 0; i < boxes.length && overlaps < 4; i++) {
+    for (let j = i + 1; j < boxes.length && overlaps < 4; j++) {
+      const a = boxes[i], b = boxes[j];
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w <= 2 || h <= 2) continue;
+      const smaller = Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
+      if ((w * h) / smaller < 0.6) continue; // tight line-heights on large headings touch their neighbours without clashing
+      if (a.text === b.text) continue; // the same text twice is a stacked animation frame, not a collision
+      overlaps++;
+      problems.push(`text overlaps: "${a.text}" and "${b.text}"`);
+    }
   }
 
   // Contrast: text colour against the nearest solid background (skipped when an
@@ -197,13 +250,21 @@ for (const role of ROLES) {
     for (const width of WIDTHS) {
       const page = await browser.newPage();
       await page.setViewport({ width, height: 900, isMobile: width < 640, hasTouch: width < 640 });
-      await page.evaluateOnNewDocument((theme) => { try { localStorage.setItem("workpulse_theme", theme); } catch {} }, THEME);
+      // Signed in (the app restores a session from the stored refresh token) with the cookie banner dismissed.
+      const signedIn = !["/login", "/register", "/forgot-password", "/verify-email", "/"].includes(route);
+      await page.evaluateOnNewDocument((theme, signed) => {
+        try {
+          localStorage.setItem("workpulse_theme", theme);
+          localStorage.setItem("workpluse-cookie-consent-v1", JSON.stringify({ necessary: true, analytics: false, savedAt: new Date().toISOString() }));
+          if (signed) localStorage.setItem("workpulse_refresh_token", "mock-refresh");
+        } catch {}
+      }, THEME, signedIn);
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e.message).split("\n")[0].slice(0, 140)));
       await page.setRequestInterception(true);
       page.on("request", (req) => {
         const url = req.url();
-        if (url.includes("/backend-api/")) return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify(reply(url, req.method(), role)) });
+        if (isApiCall(url)) return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify(reply(url, req.method(), role)) });
         if (!url.startsWith(BASE) && !url.startsWith("data:")) return req.abort();
         return req.continue();
       });
@@ -215,6 +276,21 @@ for (const role of ROLES) {
       await new Promise((r) => setTimeout(r, 900));
       const result = await page.evaluate(inspectPage);
       const problems = [...errors.map((e) => `runtime error: ${e}`), ...result.problems];
+      // Open every in-page tab in turn and check the view it reveals.
+      const tabCount = await page.evaluate(() => document.querySelectorAll("[role=tablist] button, [role=tab]").length);
+      for (let i = 0; i < Math.min(tabCount, 12); i++) {
+        const label = await page.evaluate((n) => {
+          const tab = [...document.querySelectorAll("[role=tablist] button, [role=tab]")][n];
+          if (!tab || tab.disabled) return null;
+          tab.click();
+          return (tab.innerText || tab.getAttribute("aria-label") || `tab ${n + 1}`).trim().replace(/\s+/g, " ").slice(0, 28);
+        }, i);
+        if (!label) continue;
+        await new Promise((r) => setTimeout(r, 500));
+        if (SHOTS) await page.screenshot({ path: path.join(OUT, `${THEME}-${role}${route.replace(/\//g, "_") || "_root"}@${width}-tab${i + 1}.png`), fullPage: true });
+        const tabResult = await page.evaluate(inspectPage);
+        for (const p of tabResult.problems) if (!problems.includes(p)) problems.push(`[tab "${label}"] ${p}`);
+      }
       if (SHOTS) await page.screenshot({ path: path.join(OUT, `${THEME}-${role}${route.replace(/\//g, "_") || "_root"}@${width}.png`), fullPage: true });
       checks++;
       if (problems.length) {

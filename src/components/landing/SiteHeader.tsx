@@ -58,8 +58,8 @@ export function SiteHeader() {
             : "bg-white/60 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)] ring-1 ring-slate-900/[0.05] backdrop-blur-md"
         }`}
       >
-        <div className="flex h-16 items-center justify-between gap-4 pl-3 pr-2 sm:pl-4">
-          <Brand size="sm" landing subtitle="Workforce, in rhythm" />
+        <div className="flex h-16 items-center justify-between gap-2 pl-3 pr-2 sm:gap-4 sm:pl-4">
+          <Brand size="sm" landing subtitle="Workforce, in rhythm" subtitleClassName="hidden sm:block" />
 
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV_LINKS.map((l) => (
@@ -73,7 +73,7 @@ export function SiteHeader() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Link
               href="/login"
               className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-900/[0.04] hover:text-slate-950 md:inline-flex"
@@ -82,7 +82,7 @@ export function SiteHeader() {
             </Link>
             <Link
               href="/login"
-              className="inline-flex rounded-lg px-1.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-900/[0.04] hover:text-slate-950 md:hidden"
+              className="inline-flex whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-900/[0.04] hover:text-slate-950 md:hidden"
             >
               Sign in
             </Link>
@@ -94,10 +94,10 @@ export function SiteHeader() {
             </Link>
             <Link
               href="/register"
-              className="group relative inline-flex h-9 items-center gap-1.5 overflow-hidden rounded-full bg-slate-950 px-4 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(15,23,42,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all duration-200 hover:bg-slate-800 active:scale-[0.98]"
+              className="group relative inline-flex h-9 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-slate-950 px-2.5 text-xs min-[360px]:px-3 sm:px-4 sm:text-sm font-semibold text-white shadow-[0_4px_14px_rgba(15,23,42,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all duration-200 hover:bg-slate-800 active:scale-[0.98]"
             >
               <span>Get started</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+              <ArrowRight className="hidden h-3.5 w-3.5 transition-transform sm:block duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
             <button
               type="button"
