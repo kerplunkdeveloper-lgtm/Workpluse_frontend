@@ -8,7 +8,7 @@ import { announcementsApi, employeesApi } from "@/lib/api";
 import { todayLocalKey, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
-import CelebrationCardPreview from "@/components/celebrations/CelebrationCardPreview";
+import CelebrationBanner from "@/components/dashboard/CelebrationBanner";
 import { buildMoments, type CelebrationPerson, type Moment, type MomentKind } from "@/lib/celebrations";
 import { emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
 
@@ -171,9 +171,9 @@ export default function AnnouncementsCard() {
             return (
               <li key={item.id} className={`overflow-hidden rounded-2xl ring-1 ${item.pinned ? "bg-indigo-50/60 ring-indigo-200" : "bg-slate-50/70 ring-slate-200/70"} ${item.isExpired ? "opacity-60" : ""}`}>
                 {artwork && (
-                  <div className={`relative w-full overflow-hidden bg-indigo-950 ${moment ? "" : "aspect-[2.35/1]"}`}>
+                  <div className={`relative w-full overflow-hidden ${moment ? "" : "h-40 bg-indigo-950 sm:h-48 lg:h-56"}`}>
                     {moment ? (
-                      <CelebrationCardPreview moment={moment} template={templates[moment.kind]} companyName={companyName} logoUrl={logoUrl} />
+                      <CelebrationBanner moment={moment} template={templates[moment.kind]} companyName={companyName} logoUrl={logoUrl} />
                     ) : (
                       <>
                         <Image src={artwork.src} alt={artwork.alt} fill sizes="(max-width: 640px) 100vw, 760px" className="object-cover" />
@@ -181,7 +181,7 @@ export default function AnnouncementsCard() {
                       </>
                     )}
                     {canPost && mayChange && (
-                      <div className="absolute right-3 top-3 flex items-center gap-1">
+                      <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
                         <button type="button" onClick={() => void togglePin(item)} aria-label={item.pinned ? "Unpin" : "Pin to top"} title={item.pinned ? "Unpin" : "Pin to top"} className="rounded-lg bg-white/85 p-1.5 text-slate-500 backdrop-blur transition hover:bg-white hover:text-indigo-600">
                           {item.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                         </button>
