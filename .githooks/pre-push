@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the same checks as CI before anything is pushed. Install once with: npm run hooks:install
+# Emergency bypass (CI will still run): SKIP_VERIFY=1 git push
+[ "$SKIP_VERIFY" = "1" ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+[ -f package.json ] || cd workpulse-frontend 2>/dev/null || exit 0
+echo "pre-push: running npm run verify (same checks as CI)…"
+npm run verify

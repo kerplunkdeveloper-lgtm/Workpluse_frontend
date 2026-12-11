@@ -208,6 +208,10 @@ export default function SetupChecklist({ organizationId, hasCompanyProfile, isPl
     );
   }
 
+  // On the dashboard the checklist disappears once setup is finished, so show nothing while the
+  // progress loads. A placeholder card here flashes on every visit for workspaces that are already set up.
+  if (counts === null && !persistent) return null;
+
   if (counts === null) {
     return (
       <section aria-busy="true" aria-label="Loading setup checklist" className="rounded-3xl border border-slate-200 bg-white p-6">

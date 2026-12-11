@@ -10,7 +10,9 @@
     "test": "vitest run --exclude e2e/**",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
-    "audit:ui": "node scripts/ui-audit.mjs"
+    "audit:ui": "node scripts/ui-audit.mjs",
+    "verify": "node scripts/verify.mjs",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
