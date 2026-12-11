@@ -82,6 +82,7 @@ export default function OnboardingView() {
   const [branchId, setBranchId] = useState("");
   const [joiningDate, setJoiningDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [templateOpen, setTemplateOpen] = useState(false);
 
@@ -138,7 +139,21 @@ export default function OnboardingView() {
       const res = await onboardingApi.createJoiner(payload);
 
       if (res?.success) {
-        toast.success("Candidate invitation created and portal token generated!");
+        const inviteDelivery = res.data?.inviteDelivery;
+        if (inviteDelivery?.success) {
+          toast.success("Candidate created; Resend accepted the invitation for delivery.");
+        } else {
+          const portalUrl = res.data?.onboardingUrl;
+          toast.error("Candidate created, but the invitation email failed.", {
+            description: "Retry from the Invited stage or copy the portal link to share it manually.",
+            ...(portalUrl ? {
+              action: {
+                label: "Copy portal link",
+                onClick: () => void navigator.clipboard.writeText(portalUrl),
+              },
+            } : {}),
+          });
+        }
         confetti({ particleCount: 50, spread: 60 });
         setModalOpen(false);
         // Reset
@@ -187,13 +202,30 @@ export default function OnboardingView() {
   const handleResendOfferEmail = async (candidateId: string) => {
     toast.loading("Resending the saved offer by email...", { id: "resend-offer" });
     try {
-      const response = await onboardingApi.hrSendOffer(candidateId, { resend: true, deliveryChannel: "EMAIL" });
+      const response = await onboardingApi.hrSendOffer(candidateId, {
+        resend: true,
+        deliveryChannel: "EMAIL",
+        idempotencyKey: crypto.randomUUID(),
+      });
       toast.dismiss("resend-offer");
       if (response?.success) toast.success("Offer email sent again");
       else toast.error(response?.message || "Could not resend offer email");
     } catch (err: any) {
       toast.dismiss("resend-offer");
       toast.error(err.response?.data?.message || err.message || "Could not resend offer email");
+    }
+  };
+
+  const handleResendJoinerInvite = async (candidateId: string) => {
+    setResendingInviteId(candidateId);
+    toast.loading("Sending the onboarding invitation again...", { id: "resend-onboarding-invite" });
+    try {
+      await onboardingApi.resendInvite(candidateId);
+      toast.success("Resend accepted the invitation for delivery.", { id: "resend-onboarding-invite" });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || "The onboarding invitation could not be sent.", { id: "resend-onboarding-invite" });
+    } finally {
+      setResendingInviteId(null);
     }
   };
 
@@ -348,7 +380,7 @@ export default function OnboardingView() {
 
                       <button type="button" onClick={() => setDocsFor({ id: cand.id, name: `${cand.firstName} ${cand.lastName || ""}`.trim() })} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"><span className="flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-slate-400" />Documents</span><span className="rounded-full bg-white px-2 py-0.5 text-[11px] tabular-nums ring-1 ring-slate-200">{((cand as any).documents || []).length}</span></button>
 
-{(cand.token || cand.portalToken) && <div className="space-y-2 border-t border-slate-100 pt-2"><Link href={`/onboarding/portal/${cand.token || cand.portalToken}`} target="_blank" className="flex w-fit items-center gap-1 whitespace-nowrap text-xs font-semibold text-indigo-600 hover:text-indigo-700"><span>Open portal</span><ExternalLink className="h-3 w-3" /></Link>{VERIFY_STATUSES.includes(cand.status) ? <button onClick={() => handleHrVerify(cand.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">Verify</button> : cand.status === "HR_VERIFIED" && canApproveOffer ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Approve & send</button> : ["ADMIN_APPROVED", "OFFER_GENERATED"].includes(cand.status) ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Send offer by email</button> : cand.status === "OFFER_SENT" ? <button onClick={() => handleResendOfferEmail(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"><Mail className="h-3 w-3" />Resend email</button> : ACTIVATE_STATUSES.includes(cand.status) && isAdmin ? <div className="flex flex-wrap items-center justify-end gap-1"><button onClick={() => isAdmin && handleActivateAccount(cand.id)} disabled={!isAdmin} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3 w-3" />Mark as joined</button><button onClick={() => handleRescheduleJoining(cand.id)} className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reschedule</button><button onClick={() => handleNoShow(cand.id)} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">No-show</button></div> : cand.status === "HR_VERIFIED" ? <span className="text-xs font-semibold text-slate-400">Awaiting HR approval</span> : cand.status === "ACTIVATED" || cand.status === "ONBOARDED" ? <span className="flex items-center gap-1 text-xs font-bold text-teal-700"><ShieldCheck className="h-3 w-3" />Active</span> : null}</div>}
+{(cand.token || cand.portalToken) && <div className="space-y-2 border-t border-slate-100 pt-2"><Link href={`/onboarding/portal/${cand.token || cand.portalToken}`} target="_blank" className="flex w-fit items-center gap-1 whitespace-nowrap text-xs font-semibold text-indigo-600 hover:text-indigo-700"><span>Open portal</span><ExternalLink className="h-3 w-3" /></Link>{cand.status === "INVITED" ? <button type="button" disabled={resendingInviteId === cand.id} onClick={() => void handleResendJoinerInvite(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><Mail className="h-3 w-3" />{resendingInviteId === cand.id ? "Sending…" : "Resend invite"}</button> : VERIFY_STATUSES.includes(cand.status) ? <button onClick={() => handleHrVerify(cand.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">Verify</button> : cand.status === "HR_VERIFIED" && canApproveOffer ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Approve & send</button> : ["ADMIN_APPROVED", "OFFER_GENERATED"].includes(cand.status) ? <button onClick={() => handleSendOffer(cand.id, cand.status)} className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"><Send className="h-3 w-3" />Send offer by email</button> : cand.status === "OFFER_SENT" ? <button onClick={() => handleResendOfferEmail(cand.id)} className="flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"><Mail className="h-3 w-3" />Resend email</button> : ACTIVATE_STATUSES.includes(cand.status) && isAdmin ? <div className="flex flex-wrap items-center justify-end gap-1"><button onClick={() => isAdmin && handleActivateAccount(cand.id)} disabled={!isAdmin} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-3 w-3" />Mark as joined</button><button onClick={() => handleRescheduleJoining(cand.id)} className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Reschedule</button><button onClick={() => handleNoShow(cand.id)} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">No-show</button></div> : cand.status === "HR_VERIFIED" ? <span className="text-xs font-semibold text-slate-400">Awaiting HR approval</span> : cand.status === "ACTIVATED" || cand.status === "ONBOARDED" ? <span className="flex items-center gap-1 text-xs font-bold text-teal-700"><ShieldCheck className="h-3 w-3" />Active</span> : null}</div>}
                     </div>
                   ))
                 )}

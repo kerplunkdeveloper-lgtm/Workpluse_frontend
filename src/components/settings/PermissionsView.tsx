@@ -217,7 +217,6 @@ function AccessToggle({ enabled, label, onClick }: { enabled: boolean; label: st
       <span className={`flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm transition-transform ${enabled ? "translate-x-6" : "translate-x-0"}`}>
         {enabled ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />}
       </span>
-      <span className="sr-only">{enabled ? "Enabled" : "Disabled"}</span>
     </button>
   );
 }

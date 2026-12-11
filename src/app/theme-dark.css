@@ -395,6 +395,19 @@ html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .text-lime-600
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-app-shell, html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas {
   background: radial-gradient(850px 420px at 4% -8%, rgba(99, 102, 241, 0.10), transparent 58%), #0b1020 !important;
 }
+/* Keep dark-on-light palette endpoints readable on dark surfaces. Some page
+   components use the 900/950 shades directly instead of the shared 700 tokens. */
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-indigo-950, .text-indigo-900) { color: #c7d2fe !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-violet-950, .text-violet-900) { color: #ddd6fe !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-emerald-950, .text-emerald-900) { color: #a7f3d0 !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-rose-950, .text-rose-900) { color: #fecdd3 !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-amber-950, .text-amber-900) { color: #fde68a !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-orange-950, .text-orange-900) { color: #fed7aa !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-sky-950, .text-sky-900) { color: #bae6fd !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-blue-950, .text-blue-900) { color: #bfdbfe !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-teal-950, .text-teal-900) { color: #99f6e4 !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas :is(.text-slate-950, .text-slate-900, .text-slate-700) { color: #eef0f6 !important; }
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas [aria-label="Attendance status summary"] p { color: #eef0f6 !important; }
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-topbar {
   background: rgba(13, 18, 34, 0.86) !important;
   border-color: #1d2438 !important;

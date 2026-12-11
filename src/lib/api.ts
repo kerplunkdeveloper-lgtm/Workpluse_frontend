@@ -1354,6 +1354,10 @@ export const onboardingApi = {
     });
     return res.data;
   },
+  resendInvite: async (id: string) => {
+    const res = await api.post(`/onboarding/${id}/resend-invite`);
+    return res.data;
+  },
   getCandidateDetails: async (id: string) => {
     const res = await api.get(`/onboarding/${id}`);
     return res.data;

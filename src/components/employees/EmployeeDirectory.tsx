@@ -350,7 +350,11 @@ export default function EmployeeDirectory() {
           }
         }
         if (inviteMode === "INVITE") {
-          toast.success(`Invitation dispatched! Credentials emailed to ${payload.email}.`);
+          if (res.emailDelivery?.success) {
+            toast.success(`Employee created; Resend accepted the credentials for ${payload.email}.`);
+          } else {
+            toast.error(`Employee created, but credentials could not be emailed to ${payload.email}. Retry from the employee row.`);
+          }
         } else {
           toast.success("Employee onboarded and account credentials created!");
         }
