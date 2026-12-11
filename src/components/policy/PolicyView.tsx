@@ -559,9 +559,9 @@ export default function PolicyView() {
           />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold text-slate-600 uppercase">Leave eligibility wait (months)</span>
+          <span className="text-xs font-semibold text-slate-600 uppercase">Probation period (months)</span>
           <input type="number" min={0} max={24} value={form.probationMonths} onChange={(e) => setNum("probationMonths", e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <span className="text-xs text-slate-400">Paid leave and permission unlock after this period.</span>
+          <span className="text-xs text-slate-400">Dashboard probation reviews are due after this period. Paid leave and monthly permissions also unlock then.</span>
         </label>
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-slate-600 uppercase">Monthly permission allowance</span>

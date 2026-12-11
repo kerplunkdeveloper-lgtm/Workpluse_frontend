@@ -60,6 +60,7 @@ import {
   branchesApi,
   departmentsApi,
   offboardingApi,
+  policyApi,
 } from "@/lib/api";
 import UnlockPlanModal from "@/components/auth/UnlockPlanModal";
 import CompanyLogo from "@/components/ui/CompanyLogo";
@@ -69,6 +70,7 @@ import PunchConfirmDialog, {
   PunchConfirmAction,
 } from "@/components/attendance/PunchConfirmDialog";
 import DashboardPermissionCard from "./DashboardPermissionCard";
+import OvertimeQuickActions from "./OvertimeQuickActions";
 import {
   formatHm,
   liveWorkedMs,
@@ -97,6 +99,7 @@ import {
 import { LiveClock } from "./LiveClock";
 import PendingDocumentVerificationCard from "./PendingDocumentVerificationCard";
 import SetupChecklist from "@/components/onboarding/SetupChecklist";
+import { probationReviewsDue as getProbationReviewsDue } from "@/lib/probationReview";
 
 const ABSENT_META = {
   label: "Not Punched",
@@ -218,6 +221,8 @@ export default function DashboardOverview() {
   const canReviewDocuments = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN" || role === "MANAGER" || role === "HR";
   const canPunchForSelf = role !== "COMPANY_ADMIN" && role !== "SUPER_ADMIN";
   const [noticeSummary, setNoticeSummary] = useState<any>(null);
+  const [probationMonths, setProbationMonths] = useState(3);
+  const [probationActionId, setProbationActionId] = useState<string | null>(null);
   const [employeeHolidays, setEmployeeHolidays] = useState<any[]>([]);
   const [employeeLeaves, setEmployeeLeaves] = useState<any[]>([]);
   const [showIncompleteProfiles, setShowIncompleteProfiles] = useState(false);
@@ -228,6 +233,32 @@ export default function DashboardOverview() {
 
   const fullEmployeeName = (employee: any) =>
     String(employee?.name || [employee?.firstName, employee?.lastName].filter(Boolean).join(" ") || employee?.employeeCode || "Employee").trim();
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    void policyApi.get().then((res) => {
+      const policy = unwrapItem<any>(res, ["policy"]) || res?.policy || res?.data?.policy || res?.data || res;
+      const value = Number(policy?.probationMonths);
+      if (!cancelled && Number.isFinite(value) && value >= 0) setProbationMonths(value);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [canManage]);
+
+  const confirmProbationCompletion = async (employee: any) => {
+    if (!employee?.id || probationActionId) return;
+    setProbationActionId(employee.id);
+    try {
+      const response = await employeesApi.update(employee.id, { status: "ACTIVE", employmentType: "FULL_TIME" });
+      if (response?.success === false) throw new Error(response?.message || "Could not confirm this employee.");
+      setAllEmployees((current) => current.map((row) => row.id === employee.id ? { ...row, ...response?.data, status: "ACTIVE", employmentType: "FULL_TIME" } : row));
+      toast.success(`${fullEmployeeName(employee)} confirmed as full-time.`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || "Could not confirm this employee.");
+    } finally {
+      setProbationActionId(null);
+    }
+  };
 
   const loadDashboardData = async (silent = false): Promise<void> => {
     if (silent && !canManage) return;
@@ -580,6 +611,8 @@ export default function DashboardOverview() {
   const pendingLeaves = allLeaves.filter(
     (leave) => leave.status === "PENDING",
   ).length;
+  const todayLocalKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const probationReviewsDue = getProbationReviewsDue(allEmployees, probationMonths, todayLocalKey);
   const employeesOnLeaveToday = useMemo(() => {
     const seen = new Set<string>();
     return (allLeaves
@@ -1393,19 +1426,32 @@ export default function DashboardOverview() {
                 </div>
               )}
 
-              {/* Quick Staff Fast-Links */}
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+              {/* Overtime: start / end / request once the shift is closed */}
+              <OvertimeQuickActions />
+
+              {/* Quick Staff Fast-Links: equal size, same height as the action buttons */}
+              <div className="grid grid-cols-1 gap-2 pt-1 min-[380px]:grid-cols-2">
                 <Link
                   href="/leaves"
-                  className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-2 text-center font-semibold text-slate-100 transition"
+                  className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:bg-white/15"
                 >
-                  Apply leave {pendingLeaves > 0 && `(${pendingLeaves})`}
+                  <CalendarDays className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
+                  <span className="truncate">Apply leave</span>
+                  {pendingLeaves > 0 && (
+                    <span
+                      className="shrink-0 rounded-full bg-amber-400/20 px-1.5 text-[11px] font-bold leading-5 text-amber-200"
+                      aria-label={`${pendingLeaves} pending`}
+                    >
+                      {pendingLeaves}
+                    </span>
+                  )}
                 </Link>
                 <Link
                   href="/payroll"
-                  className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-2 text-center font-semibold text-slate-100 transition"
+                  className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:bg-white/15"
                 >
-                  My payslips
+                  <Receipt className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
+                  <span className="truncate">My payslips</span>
                 </Link>
               </div>
             </div>
@@ -2159,6 +2205,33 @@ export default function DashboardOverview() {
           </div>
         )}
         {canReviewDocuments && !missingDocumentData && <div className="min-w-0 sm:col-span-2"><PendingDocumentVerificationCard /></div>}
+
+        {canManage && probationReviewsDue.length > 0 && (
+          <article className="min-w-0 rounded-3xl border border-amber-200 bg-white p-5 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.35)] sm:col-span-2 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">People operations</p>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">Probation reviews due</h2>
+                <p className="mt-1 text-xs text-slate-500">Review these employees and confirm full-time when approved.</p>
+              </div>
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{probationReviewsDue.length} due</span>
+            </div>
+            <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-100">
+              {probationReviewsDue.map(({ employee, endDate }) => (
+                <li key={employee.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">{fullEmployeeName(employee)}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{employee.employeeCode || "No employee ID"} · Probation ended {formatLeaveDate(endDate)}</p>
+                  </div>
+                  <button type="button" onClick={() => void confirmProbationCompletion(employee)} disabled={probationActionId === employee.id || probationActionId !== null} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+                    {probationActionId === employee.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                    Confirm full-time
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </article>
+        )}
 
         {canManage && noticeSummary && (
           <article className="min-w-0 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.35)] sm:col-span-2 sm:p-6">
