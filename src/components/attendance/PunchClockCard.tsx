@@ -470,7 +470,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 {busy && <span aria-hidden="true" className="absolute inset-0 animate-pulse bg-white/10" />}
                 <span className="relative inline-flex items-center gap-2.5">
                   {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : hasCheckedOut ? <LockKeyhole className="h-4 w-4" /> : hasCheckedIn ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-                  {busy ? (hasCheckedIn ? "Punching out..." : "Punching in...") : hasCheckedOut ? "Shift completed" : hasCheckedIn ? "Punch out" : punchingClosed && !hasApprovedShoot && !hasFlexiblePunching ? "Punching closed" : hasApprovedShoot ? "Shoot punch in" : hasFlexiblePunching ? "Any-time punch in" : "Punch in"}
+                  {busy ? (hasCheckedIn ? "Punching out..." : "Punching in...") : hasCheckedOut ? "Shift completed" : hasCheckedIn ? "Punch out" : punchingClosed && !hasApprovedShoot && !hasFlexiblePunching ? "Punching closed" : hasApprovedShoot ? "Shoot punch in" : "Punch in"}
                 </span>
               </button>}
               {afternoonLeaveActive && (
