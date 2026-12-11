@@ -549,8 +549,10 @@ export const shootSettlementsApi = {
 
 export const travelAllowancesApi = {
   locations: async () => (await api.get("/travel-allowances/locations")).data,
-  saveLocations: async (locations: Array<{ branchId: string; travelHours: number | null }>) => (await api.put("/travel-allowances/locations", { locations })).data,
-  removeLocation: async (branchId: string) => (await api.delete(`/travel-allowances/locations/${branchId}`)).data,
+  createLocation: async (payload: { name: string; address?: string; travelHours: number | null }) => (await api.post("/travel-allowances/locations", payload)).data,
+  updateLocation: async (id: string, payload: { name?: string; address?: string; travelHours?: number | null }) => (await api.patch(`/travel-allowances/locations/${id}`, payload)).data,
+  saveLocations: async (locations: Array<{ locationId: string; travelHours: number | null }>) => (await api.put("/travel-allowances/locations", { locations })).data,
+  removeLocation: async (locationId: string) => (await api.delete(`/travel-allowances/locations/${locationId}`)).data,
   preview: async (branchId: string, travelDate: string) => (await api.get("/travel-allowances/preview", { params: { branchId, travelDate } })).data,
   create: async (payload: { branchId: string; travelDate: string; purpose: string }) => (await api.post("/travel-allowances", payload)).data,
   mine: async () => (await api.get("/travel-allowances/my")).data,
@@ -2021,6 +2023,10 @@ export const assetsApi = {
     condition?: string;
     assignedToId?: string;
     search?: string;
+    branchId?: string;
+    departmentId?: string;
+    page?: number;
+    limit?: number;
   }) => {
     const res = await api.get("/assets", { params });
     return res.data;
