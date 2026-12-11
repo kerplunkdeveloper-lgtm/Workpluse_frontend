@@ -5,7 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { confirmDialog } from "@/components/ui/confirmDialog";
 import { Laptop, MonitorCheck, Tv, Smartphone, Tablet, Headphones, KeyRound, Armchair, CarFront, Box, Plus, Search, RefreshCw, UserCheck, CheckCircle2, Wrench, AlertTriangle, Coins, ArrowRightLeft, Copy, Check, Info, Edit2, ClipboardList, FolderTree } from "lucide-react";
-import { assetsApi, employeesApi } from "@/lib/api";
+import { assetsApi, branchesApi, departmentsApi, employeesApi } from "@/lib/api";
+import Pagination from "@/components/ui/Pagination";
 import { useAuth } from "@/context/AuthContext";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 
@@ -49,6 +50,17 @@ export default function AssetManagementView() {
   const [organizationCategories, setOrganizationCategories] = useState<Array<{ id: string; name: string; parentId?: string | null; active?: boolean; approvalStatus?: string }>>([]);
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedCondition, setSelectedCondition] = useState<string>("ALL");
+  const [selectedBranch, setSelectedBranch] = useState<string>("ALL");
+  const [selectedDepartment, setSelectedDepartment] = useState<string>("ALL");
+  const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
+  const [departments, setDepartments] = useState<Array<{ id: string; name: string }>>([]);
+  // The page belongs to the filters it was chosen under: changing a filter or the search starts again at page 1.
+  const [pageSize, setPageSize] = useState(20);
+  const filterKey = [selectedCategory, selectedStatus, selectedCondition, selectedBranch, selectedDepartment, search.trim(), pageSize].join("|");
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ key: filterKey, page: next });
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
   // Modals & Drawers
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -74,12 +86,22 @@ export default function AssetManagementView() {
         category: selectedCategory !== "ALL" ? selectedCategory : undefined,
         status: selectedStatus !== "ALL" ? selectedStatus : undefined,
         condition: selectedCondition !== "ALL" ? selectedCondition : undefined,
+        branchId: selectedBranch !== "ALL" ? selectedBranch : undefined,
+        departmentId: selectedDepartment !== "ALL" ? selectedDepartment : undefined,
         search: search.trim() || undefined,
+        page,
+        limit: pageSize,
       });
 
       if (res?.success && res.data) {
         setAssets(res.data.assets || []);
         setMetrics(res.data.metrics || null);
+        const info = res.data.pagination;
+        if (info) {
+          setPagination({ total: info.total, totalPages: info.totalPages });
+          // The last item on the last page was removed: step back instead of showing an empty page.
+          if (info.page !== page) setPage(info.page);
+        }
       }
     } catch (err) {
       console.error("Failed to load assets", err);
@@ -105,6 +127,15 @@ export default function AssetManagementView() {
       }
     }
     fetchEmployees();
+
+    const list = (res: unknown) => {
+      const rows = Array.isArray(res) ? res : (res as { data?: unknown } | null)?.data;
+      return Array.isArray(rows) ? (rows as Array<{ id: string; name: string }>) : [];
+    };
+    Promise.allSettled([branchesApi.list(), departmentsApi.list()]).then(([b, d]) => {
+      setBranches(b.status === "fulfilled" ? list(b.value) : []);
+      setDepartments(d.status === "fulfilled" ? list(d.value) : []);
+    });
   }, []);
 
   const categoryFilters = [
@@ -122,7 +153,8 @@ export default function AssetManagementView() {
       loadData();
     }, 250);
     return () => clearTimeout(timeout);
-  }, [selectedCategory, selectedStatus, selectedCondition, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, selectedStatus, selectedCondition, selectedBranch, selectedDepartment, search, page, pageSize]);
 
   // Load Detail Asset for Drawer
   async function openDetail(assetId: string) {
@@ -348,6 +380,30 @@ export default function AssetManagementView() {
             <option value="FAIR">Fair</option>
             <option value="DAMAGED">Damaged</option>
           </Select>
+
+          <Select
+            value={selectedBranch}
+            onChange={(e) => setSelectedBranch(e.target.value)}
+            aria-label="Filter by branch"
+            className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="ALL">All Branches</option>
+            {branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>{branch.name}</option>
+            ))}
+          </Select>
+
+          <Select
+            value={selectedDepartment}
+            onChange={(e) => setSelectedDepartment(e.target.value)}
+            aria-label="Filter by department"
+            className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="ALL">All Departments</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>{department.name}</option>
+            ))}
+          </Select>
         </div>
       </div>
 
@@ -362,7 +418,7 @@ export default function AssetManagementView() {
               No assets found
             </h3>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-              {search || selectedCategory !== "ALL" || selectedStatus !== "ALL"
+              {search || selectedCategory !== "ALL" || selectedStatus !== "ALL" || selectedCondition !== "ALL" || selectedBranch !== "ALL" || selectedDepartment !== "ALL"
                 ? "Try adjusting your search query or filters to find what you're looking for."
                 : "Your organization doesn't have any assets recorded yet. Click 'Add Asset' to start tracking hardware."}
             </p>
@@ -650,6 +706,18 @@ export default function AssetManagementView() {
               </tbody>
             </table>
           </div>
+        )}
+        {!isLoading && assets.length > 0 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 20, 50, 100]}
+            noun="assets"
+          />
         )}
       </div>
 
