@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, Clock3, Timer } from "lucide-react";
 import type { Attendance } from "@/types";
 import { formatDurationMinutes, formatTime, INDIA_TIME_ZONE } from "@/lib/utils";
@@ -18,14 +17,8 @@ const eventLabel = (type: string) => ({
 }[type] || type.replaceAll("_", " ").toLowerCase());
 
 export default function TodayAttendanceLog({ attendance }: { attendance?: Partial<Attendance> | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 15000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const requests = attendance?.overtimeRequests || [];
-  const request = requests[0];
+  const request = requests.find((item) => item.status === "APPROVED") || requests[0];
   const events: LogEvent[] = [...(attendance?.events || [])]
     .filter((event) => ["CHECK_IN", "CHECK_OUT", "BREAK_START", "BREAK_END", "LUNCH_START", "LUNCH_END"].includes(event.type))
     .map((event) => ({ id: event.id, type: event.type, timestamp: event.timestamp }));
@@ -41,10 +34,10 @@ export default function TodayAttendanceLog({ attendance }: { attendance?: Partia
   events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
   const approvedLimit = Number(request?.approvedMinutes ?? request?.requestedMinutes ?? 0);
-  const actualOtMinutes = request?.status === "APPROVED" && request.otCheckIn
+  const actualOtMinutes = request?.status === "APPROVED" && request.otCheckIn && request.otCheckOut
     ? Math.min(
-        Math.max(0, Math.floor(((request.otCheckOut ? new Date(request.otCheckOut).getTime() : now) - new Date(request.otCheckIn).getTime()) / 60000)),
-        approvedLimit || Number.MAX_SAFE_INTEGER,
+        Math.max(0, Math.floor((new Date(request.otCheckOut).getTime() - new Date(request.otCheckIn).getTime()) / 60000)),
+        Math.max(0, approvedLimit),
       )
     : 0;
   const legacyApprovedMinutes = request?.status === "APPROVED" && !request.plannedStartTime
@@ -130,9 +123,9 @@ export default function TodayAttendanceLog({ attendance }: { attendance?: Partia
               {request?.status === "APPROVED" && <CheckCircle2 className="h-4 w-4 text-violet-600" />}
             </div>
             {request?.status === "APPROVED" && request.otCheckIn ? (
-              <><p className="mt-2 text-xl font-bold tracking-tight text-violet-900">{formatDurationMinutes(actualOtMinutes)}</p><p className="mt-1 text-[11px] font-medium text-violet-700">{request.otCheckOut ? "Actual OT · approved" : "OT running · actual time"}</p></>
+              <><p className="mt-2 text-xl font-bold tracking-tight text-violet-900">{formatDurationMinutes(actualOtMinutes)}</p><p className="mt-1 text-[11px] font-medium text-violet-700">{request.otCheckOut ? "Actual OT · approved" : "OT in progress · 0 credited until punch-out"}</p></>
             ) : request?.status === "APPROVED" && request.plannedStartTime ? (
-              <><p className="mt-2 text-sm font-bold text-violet-900">Approved · not started</p><p className="mt-1 text-[11px] text-violet-700">No OT time recorded yet</p></>
+              <><p className="mt-2 text-xl font-bold tracking-tight text-violet-900">{formatDurationMinutes(0)}</p><p className="mt-1 text-[11px] text-violet-700">Approved · not started · 0 credited</p></>
             ) : request?.status === "APPROVED" ? (
               <><p className="mt-2 text-xl font-bold tracking-tight text-violet-900">{formatDurationMinutes(legacyApprovedMinutes)}</p><p className="mt-1 text-[11px] font-medium text-violet-700">Actual OT · approved</p></>
             ) : request?.status === "PENDING" ? (

@@ -555,6 +555,7 @@ export interface OnboardingCandidate {
   token?: string;
   portalToken?: string;
   proposedSalary?: number;
+  proposedGrossMonthly?: number | string | null;
   expectedJoinDate?: string;
   actualJoiningDate?: string;
   joiningConfirmedAt?: string;

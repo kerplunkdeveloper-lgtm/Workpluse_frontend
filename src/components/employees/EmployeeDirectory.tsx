@@ -47,7 +47,7 @@ export default function EmployeeDirectory() {
   const [shifts, setShifts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
-  const { user, role: viewerRole } = useAuth();
+  const { user, role: viewerRole, refreshUser } = useAuth();
   const [hrRolesAccess, setHrRolesAccess] = useState(true);
   useEffect(() => { if (viewerRole === "MANAGER" || viewerRole === "HR") orgApi.get().then((res) => setHrRolesAccess(res?.data?.hrAccess?.ROLES !== false)).catch(() => setHrRolesAccess(true)); }, [viewerRole]);
   const canManageAccess = viewerRole === "SUPER_ADMIN" || viewerRole === "COMPANY_ADMIN" || ((viewerRole === "MANAGER" || viewerRole === "HR") && hrRolesAccess);
@@ -540,14 +540,13 @@ export default function EmployeeDirectory() {
             </button>
           )}
 
-          {/* The invite endpoint is admin-only; HR adds people with "Add manually". */}
           {canManageAccess && (
             <button
               onClick={() => openAddModal("INVITE")}
               className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm flex items-center gap-2 shadow-sm shadow-indigo-600/25 transition"
             >
               <Mail className="w-4 h-4" />
-              Invite employee
+              Invite new joiner
             </button>
           )}
 
@@ -1481,6 +1480,9 @@ export default function EmployeeDirectory() {
           onEmployeeUpdated={(updated) => {
             setSelectedEmployeeForProfile(updated);
             setEmployees((prev) => prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
+            // A manager may edit their own employee record from the directory.
+            // Refresh the session copy so the app header and profile page show the new name.
+            if (updated.id === user?.employee?.id) void refreshUser();
           }}
           onClose={() => {
             setProfileModalOpen(false);
