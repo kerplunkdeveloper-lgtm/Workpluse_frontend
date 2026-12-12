@@ -7,6 +7,8 @@ export const STATUS_META: Record<string, { label: string; dot: string; badge: st
   HALF_DAY: { label: "Half day", dot: "bg-orange-400", badge: "bg-orange-50 text-orange-700 ring-orange-600/20" },
   SHORT_HOURS: { label: "Short hours", dot: "bg-violet-500", badge: "bg-violet-50 text-violet-700 ring-violet-600/20" },
   WORK_FROM_HOME: { label: "Remote", dot: "bg-sky-500", badge: "bg-sky-50 text-sky-700 ring-sky-600/15" },
+  CLIENT_VISIT: { label: "Client visit", dot: "bg-blue-500", badge: "bg-blue-50 text-blue-700 ring-blue-600/15" },
+  TRAVEL: { label: "Travel", dot: "bg-orange-500", badge: "bg-orange-50 text-orange-700 ring-orange-600/15" },
   ON_LEAVE: { label: "On leave", dot: "bg-violet-500", badge: "bg-violet-50 text-violet-700 ring-violet-600/15" },
   ABSENT: { label: "Absent", dot: "bg-rose-500", badge: "bg-rose-50 text-rose-700 ring-rose-600/15" },
   PUNCH_OUT: { label: "Not punched out", dot: "bg-cyan-500", badge: "bg-cyan-50 text-cyan-700 ring-cyan-600/15" },

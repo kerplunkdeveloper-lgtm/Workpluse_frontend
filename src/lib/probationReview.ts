@@ -35,3 +35,11 @@ export const probationReviewsDue = <T extends ProbationEmployee>(
   .map((employee) => ({ employee, endDate: probationReviewDueDate(employee, months) }))
   .filter((row): row is { employee: T; endDate: string } => Boolean(row.endDate && row.endDate <= today))
   .sort((a, b) => a.endDate.localeCompare(b.endDate));
+
+export const employeesOnProbation = <T extends ProbationEmployee>(
+  employees: T[],
+  months: number,
+): { employee: T; endDate: string | null }[] => employees
+  .filter((employee) => employee.status === "PROBATION")
+  .map((employee) => ({ employee, endDate: probationReviewDueDate(employee, months) }))
+  .sort((a, b) => (a.endDate || "9999-12-31").localeCompare(b.endDate || "9999-12-31"));

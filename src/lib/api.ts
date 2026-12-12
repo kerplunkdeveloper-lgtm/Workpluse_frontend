@@ -1097,8 +1097,28 @@ export const orgApi = {
 };
 
 export const loansApi = {
-  list: async () => {
-    const res = await api.get("/loans");
+  /** Every request as a plain array (approvals inbox, payroll). The Loans page uses `page` instead. */
+  list: async (params?: any) => {
+    const res = await api.get("/loans", { params });
+    return res.data;
+  },
+  /** One page of requests plus totals for the whole filtered set. */
+  page: async (params: any) => {
+    const res = await api.get("/loans", { params });
+    return res.data;
+  },
+  /** Yearly totals and a month-by-month breakdown of one year. */
+  overview: async (params?: any) => {
+    const res = await api.get("/loans/overview", { params });
+    return res.data;
+  },
+  /** Reviewers only: one row per employee who has taken a loan or advance. */
+  employees: async (params?: any) => {
+    const res = await api.get("/loans/employees", { params });
+    return res.data;
+  },
+  employeeHistory: async (employeeId: string) => {
+    const res = await api.get(`/loans/employees/${encodeURIComponent(employeeId)}`);
     return res.data;
   },
   apply: async (payload: any) => {

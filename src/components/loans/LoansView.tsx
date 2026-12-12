@@ -1,88 +1,75 @@
 "use client";
 import SubmitButton from "@/components/ui/SubmitButton";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock3, HandCoins, Loader2, Plus, Wallet, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Check, Clock3, HandCoins, Loader2, Plus, Search, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { loansApi, employeesApi } from "@/lib/api";
-import { formatCurrency, unwrapList } from "@/lib/utils";
+import { formatDate, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import PageHeader from "@/components/ui/PageHeader";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
+import Pagination from "@/components/ui/Pagination";
+import { EmployeeView, MonthlyView, YearlyView } from "./LoanInsights";
+import {
+  CARD,
+  DEFAULT_FILTERS,
+  ErrorBanner,
+  FILTER,
+  INPUT,
+  MONTHS,
+  STATUS,
+  SkeletonRows,
+  Tile,
+  errorOf,
+  money,
+  useDebouncedValue,
+  yearChoices,
+  type LoanRow,
+  type LoanTotals,
+  type RequestFilters,
+} from "./loanShared";
 
-interface LoanRow {
-  id: string;
-  type: "ADVANCE" | "LOAN";
-  amount: number | string;
-  monthlyRecovery: number | string;
-  outstanding: number | string;
-  reason?: string | null;
-  reviewNote?: string | null;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "CLOSED";
-  createdAt?: string;
-  employee?: { firstName?: string; lastName?: string; employeeCode?: string } | null;
-}
-
-const CARD = "rounded-2xl bg-white ring-1 ring-slate-900/[0.06] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-20px_rgba(15,23,42,0.18)]";
-const INPUT =
-  "h-11 w-full rounded-xl bg-white px-3 text-sm text-slate-900 ring-1 ring-slate-200 placeholder:text-slate-400 transition hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500";
-
-const STATUS: Record<LoanRow["status"], { label: string; tone: string }> = {
-  PENDING: { label: "Pending review", tone: "bg-amber-50 text-amber-800 ring-amber-600/20" },
-  APPROVED: { label: "Active", tone: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
-  REJECTED: { label: "Rejected", tone: "bg-rose-50 text-rose-700 ring-rose-600/20" },
-  CLOSED: { label: "Fully repaid", tone: "bg-slate-100 text-slate-600 ring-slate-500/15" },
-};
-
-const money = (value: number | string | null | undefined) => formatCurrency(Number(value || 0));
-const errorOf = (err: any, fallback: string) => err?.response?.data?.message || err?.message || fallback;
+type TabId = "requests" | "monthly" | "yearly" | "employees";
 
 export default function LoansView() {
   const { role } = useAuth();
   const isReviewer = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
-  const [rows, setRows] = useState<LoanRow[]>([]);
+  const [tab, setTab] = useState<TabId>("requests");
+  const [filters, setFilters] = useState<RequestFilters>(DEFAULT_FILTERS);
   const [employees, setEmployees] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [reviewing, setReviewing] = useState<LoanRow | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(unwrapList<LoanRow>(await loansApi.list()));
-      if (isReviewer) setEmployees(unwrapList(await employeesApi.list({ page: 1, limit: 500, status: "WORKING" })));
-    } catch (err) {
-      setError(errorOf(err, "Could not load loans and advances."));
-    } finally {
-      setLoading(false);
-    }
-  }, [isReviewer]);
+  // Bumped after a new request so the visible list and totals reload.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  const totals = useMemo(() => {
-    const active = rows.filter((r) => r.status === "APPROVED");
-    return {
-      pending: rows.filter((r) => r.status === "PENDING").length,
-      outstanding: active.reduce((sum, r) => sum + Number(r.outstanding || 0), 0),
-      monthly: active.reduce((sum, r) => sum + Math.min(Number(r.monthlyRecovery || 0), Number(r.outstanding || 0)), 0),
+    if (!isReviewer) return;
+    let cancelled = false;
+    employeesApi
+      .list({ page: 1, limit: 500, status: "WORKING" })
+      .then((res) => {
+        if (!cancelled) setEmployees(unwrapList(res));
+      })
+      .catch(() => {
+        // The request form still works for the signed-in person without this list.
+      });
+    return () => {
+      cancelled = true;
     };
-  }, [rows]);
+  }, [isReviewer]);
 
-  const reject = async (row: LoanRow) => {
-    try {
-      const res = await loansApi.review(row.id, { status: "REJECTED" });
-      if (!res?.success) throw new Error(res?.message);
-      toast.success("Request rejected.");
-      void load();
-    } catch (err) {
-      toast.error(errorOf(err, "Could not reject this request."));
-    }
+  const tabs: Array<{ id: TabId; label: string }> = [
+    { id: "requests", label: "Requests" },
+    { id: "monthly", label: "Monthly" },
+    { id: "yearly", label: "Yearly" },
+    ...(isReviewer ? [{ id: "employees" as TabId, label: "By employee" }] : []),
+  ];
+
+  /** Jump from a month, year or employee row to the matching requests. */
+  const openRequests = (next: Partial<RequestFilters>) => {
+    setFilters({ ...DEFAULT_FILTERS, ...next, page: 1 });
+    setTab("requests");
   };
 
   return (
@@ -102,48 +89,226 @@ export default function LoansView() {
         }
       />
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Loan summary">
-        <Tile icon={Clock3} label="Awaiting review" value={String(totals.pending)} />
-        <Tile icon={HandCoins} label="Outstanding" value={money(totals.outstanding)} />
-        <Tile icon={Wallet} label="Recovered next payroll" value={money(totals.monthly)} />
-      </section>
-
       {formOpen && (
         <RequestForm
           isReviewer={isReviewer}
           employees={employees}
           onDone={() => {
             setFormOpen(false);
-            void load();
+            setRefreshKey((k) => k + 1);
           }}
         />
       )}
 
-      {error && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">
-          <span>{error}</span>
-          <button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button>
+      <div role="tablist" aria-label="Loans and advances views" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`loan-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls="loan-tabpanel"
+            onClick={() => setTab(item.id)}
+            className={`h-9 shrink-0 rounded-lg px-4 text-sm font-semibold transition ${tab === item.id ? "bg-white text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div id="loan-tabpanel" role="tabpanel" aria-labelledby={`loan-tab-${tab}`} className="space-y-6">
+        {tab === "requests" && <RequestsTab isReviewer={isReviewer} filters={filters} setFilters={setFilters} refreshKey={refreshKey} />}
+        {tab === "monthly" && <MonthlyView key={refreshKey} onOpen={openRequests} />}
+        {tab === "yearly" && <YearlyView key={refreshKey} onOpen={openRequests} />}
+        {tab === "employees" && isReviewer && <EmployeeView key={refreshKey} onOpen={openRequests} />}
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- Requests */
+
+function RequestsTab({
+  isReviewer,
+  filters,
+  setFilters,
+  refreshKey,
+}: {
+  isReviewer: boolean;
+  filters: RequestFilters;
+  setFilters: React.Dispatch<React.SetStateAction<RequestFilters>>;
+  refreshKey: number;
+}) {
+  const [rows, setRows] = useState<LoanRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [summary, setSummary] = useState<LoanTotals | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [reviewing, setReviewing] = useState<LoanRow | null>(null);
+
+  const [searchText, setSearchText] = useState(filters.search);
+  const debouncedSearch = useDebouncedValue(searchText.trim(), 300);
+  useEffect(() => {
+    setFilters((f) => (f.search === debouncedSearch ? f : { ...f, search: debouncedSearch, page: 1 }));
+  }, [debouncedSearch, setFilters]);
+
+  const { search, status, type, year, month, employeeId, page, limit } = filters;
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    loansApi
+      .page({
+        page,
+        limit,
+        search: search || undefined,
+        status: status || undefined,
+        type: type || undefined,
+        year: year || undefined,
+        month: month || undefined,
+        employeeId: employeeId || undefined,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setRows(unwrapList<LoanRow>(res));
+        setTotal(res?.total ?? 0);
+        setTotalPages(res?.totalPages ?? 1);
+        setSummary(res?.summary ?? null);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorOf(err, "Could not load loans and advances."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [search, status, type, year, month, employeeId, page, limit, refreshKey, attempt]);
+
+  // Rejecting the last request on a page leaves that page empty: step back.
+  useEffect(() => {
+    if (!loading && page > totalPages) setFilters((f) => ({ ...f, page: totalPages }));
+  }, [loading, page, totalPages, setFilters]);
+
+  const change = (patch: Partial<RequestFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
+  const pickMonth = (value: string) => change({ month: value, year: value && !year ? String(new Date().getFullYear()) : year });
+  const filtering = Boolean(search || status || type || year || month || employeeId);
+  const clear = () => {
+    setSearchText("");
+    setFilters({ ...DEFAULT_FILTERS, limit });
+  };
+
+  const reject = async (row: LoanRow) => {
+    try {
+      const res = await loansApi.review(row.id, { status: "REJECTED" });
+      if (!res?.success) throw new Error(res?.message);
+      toast.success("Request rejected.");
+      setAttempt((a) => a + 1);
+    } catch (err) {
+      toast.error(errorOf(err, "Could not reject this request."));
+    }
+  };
+
+  const periodLabel = month ? `${MONTHS[Number(month) - 1]} ${year}` : year || null;
+
+  return (
+    <>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Loan summary">
+        <Tile icon={Clock3} label="Awaiting review" value={String(summary?.pending ?? 0)} />
+        <Tile icon={HandCoins} label="Outstanding" value={money(summary?.outstanding)} hint={periodLabel ? `Requested ${periodLabel}` : undefined} />
+        <Tile icon={Wallet} label="Recovered next payroll" value={money(summary?.nextRecovery)} />
+        <Tile icon={Check} label="Approved amount" value={money(summary?.taken)} hint={`${summary?.requests ?? 0} request${summary?.requests === 1 ? "" : "s"}`} />
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {isReviewer && (
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Search employee name or code"
+              aria-label="Search by employee"
+              className={`${FILTER} w-full bg-white pl-9 pr-3 ring-1 ring-slate-200 placeholder:text-slate-400 hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+            />
+          </div>
+        )}
+        <Select aria-label="Status" value={status} onChange={(e) => change({ status: e.target.value })} className={FILTER}>
+          <option value="">All statuses</option>
+          <option value="PENDING">Pending review</option>
+          <option value="APPROVED">Active</option>
+          <option value="CLOSED">Fully repaid</option>
+          <option value="REJECTED">Rejected</option>
+        </Select>
+        <Select aria-label="Type" value={type} onChange={(e) => change({ type: e.target.value })} className={FILTER}>
+          <option value="">Loans and advances</option>
+          <option value="ADVANCE">Salary advances</option>
+          <option value="LOAN">Loans</option>
+        </Select>
+        <Select aria-label="Year" value={year} onChange={(e) => change({ year: e.target.value, month: e.target.value ? month : "" })} className={FILTER}>
+          <option value="">All years</option>
+          {yearChoices(year ? [Number(year)] : []).map((y) => <option key={y} value={y}>{y}</option>)}
+        </Select>
+        <Select aria-label="Month" value={month} onChange={(e) => pickMonth(e.target.value)} className={FILTER}>
+          <option value="">All months</option>
+          {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+        </Select>
+        {filtering && (
+          <button type="button" onClick={clear} className="h-10 rounded-xl px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {employeeId && (
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          Showing requests for
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pl-3 pr-1.5 font-semibold text-indigo-800 ring-1 ring-indigo-200">
+            {filters.employeeName || "this employee"}
+            <button type="button" onClick={() => change({ employeeId: "", employeeName: "" })} aria-label="Show everyone" className="rounded-full p-0.5 hover:bg-indigo-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </span>
         </div>
       )}
 
+      {error && <ErrorBanner message={error} onRetry={() => setAttempt((a) => a + 1)} />}
+
       <section className={`${CARD} overflow-hidden`} aria-label="Loans and advances">
-        {loading ? (
-          <div className="space-y-3 p-5" aria-busy="true">
-            {[0, 1, 2].map((i) => <div key={i} className="skeleton-shimmer h-16 rounded-xl" />)}
-          </div>
+        {loading && rows.length === 0 ? (
+          <SkeletonRows count={3} />
         ) : rows.length === 0 && !error ? (
           <div className="px-6 py-14 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Wallet className="h-6 w-6" /></span>
-            <p className="mt-4 text-sm font-semibold text-slate-900">No loans or advances yet</p>
-            <p className="mt-1 text-sm text-slate-500">Use New request to ask for a salary advance.</p>
+            <p className="mt-4 text-sm font-semibold text-slate-900">{filtering ? "No requests match these filters" : "No loans or advances yet"}</p>
+            {filtering ? (
+              <button type="button" onClick={clear} className="mt-2 text-sm font-semibold text-indigo-700 hover:underline">Clear filters</button>
+            ) : (
+              <p className="mt-1 text-sm text-slate-500">Use New request to ask for a salary advance.</p>
+            )}
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className={`divide-y divide-slate-100 ${loading ? "opacity-60" : ""}`}>
             {rows.map((row) => (
               <LoanItem key={row.id} row={row} canReview={isReviewer} onApprove={() => setReviewing(row)} onReject={() => void reject(row)} />
             ))}
           </ul>
         )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          pageSize={limit}
+          onPageChange={(next) => setFilters((f) => ({ ...f, page: next }))}
+          onPageSizeChange={(size) => setFilters((f) => ({ ...f, limit: size, page: 1 }))}
+          noun="requests"
+        />
       </section>
 
       {reviewing && (
@@ -152,20 +317,11 @@ export default function LoansView() {
           onClose={() => setReviewing(null)}
           onDone={() => {
             setReviewing(null);
-            void load();
+            setAttempt((a) => a + 1);
           }}
         />
       )}
-    </div>
-  );
-}
-
-function Tile({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
-  return (
-    <div className={`${CARD} p-4`}>
-      <div className="flex items-center gap-2 text-slate-400"><Icon className="h-4 w-4" /><span className="text-[11px] font-bold uppercase tracking-wider">{label}</span></div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-950">{value}</p>
-    </div>
+    </>
   );
 }
 
@@ -186,6 +342,7 @@ function LoanItem({ row, canReview, onApprove, onReject }: { row: LoanRow; canRe
           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${status.tone}`}>{status.label}</span>
         </div>
         <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-slate-950">{money(amount)}</p>
+        {row.createdAt && <p className="mt-0.5 text-xs text-slate-500">Requested {formatDate(row.createdAt)}</p>}
         {row.reason && <p className="mt-0.5 truncate text-xs text-slate-500" title={row.reason}>{row.reason}</p>}
         {row.reviewNote && row.status === "REJECTED" && <p className="mt-0.5 text-xs text-rose-700">Note: {row.reviewNote}</p>}
       </div>

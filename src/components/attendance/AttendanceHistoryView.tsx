@@ -20,6 +20,9 @@ import CorrectionAuditLog from "./CorrectionAuditLog";
 
 const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const plannedOvertimeRequest = (row: Attendance) =>
+  row.overtimeRequests?.find((request) => request.status === "APPROVED" && Boolean(request.plannedStartTime)) || null;
+const overtimePunchTime = (value?: string | null) => value ? formatTime(value) : "—";
 const sortAttendanceRows = (rows: Attendance[]) => [...rows].sort((a, b) => {
   const dateOrder = recordDateKey(b).localeCompare(recordDateKey(a));
   if (dateOrder) return dateOrder;
@@ -30,10 +33,9 @@ const sortAttendanceRows = (rows: Attendance[]) => [...rows].sort((a, b) => {
 });
 
 const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
+  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
   const records = sortAttendanceRows(rows)
-    .filter((row) => selectedStatus === "ALL"
-      || displayStatus(row) === selectedStatus)
+    .filter((row) => attendanceMatchesFilter(row, selectedStatus))
     .map((row) => {
       const employee = row.employee;
       const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "—";
@@ -47,6 +49,8 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
         attendanceStatusLabel(row),
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
+        overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
+        overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
@@ -72,9 +76,9 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
 };
 
 const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location", "Shoot Name", "Shoot Hours"];
+  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location", "Shoot Name", "Shoot Hours"];
   const records = sortAttendanceRows(rows)
-    .filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus)
+    .filter((row) => attendanceMatchesFilter(row, selectedStatus))
     .map((row) => {
       const employee = row.employee;
       const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-";
@@ -90,6 +94,8 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
         row.holidayName || dash,
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
+        overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
+        overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
         formatHm(workedMinutes(row)),
         formatHm(breakMinutesOf(row)),
         formatHm(lunchMinutesOf(row)),
@@ -117,7 +123,7 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
 };
 
 const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const filtered = sortAttendanceRows(rows).filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus);
+  const filtered = sortAttendanceRows(rows).filter((row) => attendanceMatchesFilter(row, selectedStatus));
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Clocked";
   const sheet = workbook.addWorksheet("Attendance Log", { views: [{ state: "frozen", ySplit: 1 }] });
@@ -126,6 +132,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
     { header: "Employee", key: "employee", width: 26 }, { header: "Department", key: "department", width: 20 },
     { header: "Designation", key: "designation", width: 20 }, { header: "Status", key: "status", width: 16 },
     { header: "Punch In", key: "punchIn", width: 12 }, { header: "Punch Out", key: "punchOut", width: 12 },
+    { header: "OT Punch In", key: "otPunchIn", width: 12 }, { header: "OT Punch Out", key: "otPunchOut", width: 12 },
     { header: "Worked", key: "worked", width: 14 }, { header: "Break", key: "break", width: 12 },
     { header: "Lunch", key: "lunch", width: 12 }, { header: "Total Time Taken", key: "total", width: 17 },
     { header: "Late", key: "late", width: 12 }, { header: "Overtime", key: "overtime", width: 12 },
@@ -142,6 +149,8 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
       status: attendanceStatusLabel(row),
       punchIn: row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
       punchOut: row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+      otPunchIn: overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
+      otPunchOut: overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
       worked: formatHm(workedMinutes(row)), break: formatHm(breakMinutesOf(row)), lunch: formatHm(lunchMinutesOf(row)),
       total: row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "", late: Number(row.lateMinutes || 0) > 0 ? formatHm(Number(row.lateMinutes)) : "-",
       overtime: overtimeDisplay(row).text, mode: workModeDisplay(row).label,
@@ -154,7 +163,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4338CA" } };
   header.alignment = { vertical: "middle", wrapText: true };
   header.height = 24;
-  sheet.autoFilter = { from: "A1", to: `S${Math.max(1, filtered.length + 1)}` };
+  sheet.autoFilter = { from: "A1", to: `U${Math.max(1, filtered.length + 1)}` };
   sheet.eachRow((row, rowNumber) => { if (rowNumber > 1) row.alignment = { vertical: "top", wrapText: true }; });
   const suffix = from && to && from !== to ? `${from}-to-${to}` : from || localDateKey(new Date());
   const buffer = await workbook.xlsx.writeBuffer();
@@ -166,13 +175,14 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
 
 const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
   const esc = (value: unknown) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
-  const filtered = sortAttendanceRows(rows).filter((row) => selectedStatus === "ALL" || displayStatus(row) === selectedStatus);
+  const filtered = sortAttendanceRows(rows).filter((row) => attendanceMatchesFilter(row, selectedStatus));
   const rangeLabel = from && to && from !== to ? `${from} to ${to}` : from || "All dates";
   const body = filtered.map((row, index) => {
     const employee = row.employee;
     const name = `${employee?.firstName || ""} ${employee?.lastName || ""}`.trim() || "-";
     const time = (value?: string) => value ? new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-";
-    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(attendanceStatusLabel(row))}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "")}</td><td>${esc(workModeDisplay(row).label)}</td><td>${esc(shootEntries(row).map((shoot) => `${shoot.shootName} (${shoot.hours})`).join("; ") || "-")}</td></tr>`;
+    const otSession = plannedOvertimeRequest(row);
+    return `<tr><td>${index + 1}</td><td><strong>${esc(name)}</strong><br><span class="muted">${esc(employee?.employeeCode || "-")}</span></td><td>${esc(recordDateKey(row))}</td><td>${esc(attendanceStatusLabel(row))}</td><td>${esc(time(row.checkIn))}</td><td>${esc(time(row.checkOut))}</td><td>${esc(overtimePunchTime(otSession?.otCheckIn))}</td><td>${esc(overtimePunchTime(otSession?.otCheckOut))}</td><td>${esc(overtimeDisplay(row).text)}</td><td>${esc(formatHm(workedMinutes(row)))}</td><td>${esc(formatHm(breakMinutesOf(row)))}</td><td>${esc(formatHm(lunchMinutesOf(row)))}</td><td>${esc(row.checkIn ? formatHm(totalAttendanceMinutes(row)) : "")}</td><td>${esc(workModeDisplay(row).label)}</td><td>${esc(shootEntries(row).map((shoot) => `${shoot.shootName} (${shoot.hours})`).join("; ") || "-")}</td></tr>`;
   }).join("");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -181,7 +191,7 @@ const printAttendanceHistoryPdf = (rows: Attendance[], selectedStatus: string, f
   const doc = frame.contentDocument;
   if (!doc || !frame.contentWindow) { frame.remove(); throw new Error("Could not prepare the PDF report."); }
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:10px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>Worked</th><th>Break</th><th>Lunch</th><th>Total time</th><th>Work mode</th><th>Shoot (hours)</th></tr></thead><tbody>${body || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>Attendance ${esc(rangeLabel)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:10px}header{display:flex;justify-content:space-between;border-bottom:2px solid #4f46e5;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 3px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th{background:#eef2ff;color:#3730a3;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><header><div><h1>Attendance history</h1><div class="muted">${esc(rangeLabel)} · ${esc(statusMeta(selectedStatus).label || "All statuses")}</div></div><div class="muted">${filtered.length} record${filtered.length === 1 ? "" : "s"}<br>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></header><table><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>Status</th><th>Punch in</th><th>Punch out</th><th>OT punch in</th><th>OT punch out</th><th>Overtime</th><th>Worked</th><th>Break</th><th>Lunch</th><th>Total time</th><th>Work mode</th><th>Shoot (hours)</th></tr></thead><tbody>${body || '<tr><td colspan="15" style="text-align:center;padding:24px;color:#64748b">No records match the selected filters.</td></tr>'}</tbody></table></body></html>`);
   doc.close();
   const win = frame.contentWindow;
   win.addEventListener("afterprint", () => window.setTimeout(() => frame.remove(), 1000));
@@ -197,9 +207,18 @@ const workModeDisplay = (row: Attendance) => {
   const note = match ? match[2].trim() : legacyMode ? "" : rawNote;
   const label = mode === "SHOOT" ? "Shoot" : mode === "TRAVEL" ? "Travel" : mode === "CLIENT_VISIT" ? "Client visit" : mode === "WORK_FROM_HOME" ? "WFH" : "Office";
   return {
+    mode,
     label,
     note,
   };
+};
+
+const attendanceMatchesFilter = (row: Attendance, selectedStatus: string) => {
+  if (selectedStatus === "ALL") return true;
+  if (selectedStatus === "CLIENT_VISIT" || selectedStatus === "TRAVEL") {
+    return workModeDisplay(row).mode === selectedStatus;
+  }
+  return displayStatus(row) === selectedStatus;
 };
 
 /** Completed shoots only: a settlement was submitted, or the day was punched
@@ -260,14 +279,15 @@ const pauseSummary = (row: Attendance, kind: "BREAK" | "LUNCH", minutes: number,
 };
 
 /** Only HR-approved overtime is displayed in the attendance table. */
-const overtimeDisplay = (row: Attendance, now = Date.now()) => {
-  const request = row.overtimeRequests?.[0];
+const overtimeDisplay = (row: Attendance) => {
+  const request = row.overtimeRequests?.find((item) => item.status === "APPROVED") || row.overtimeRequests?.[0];
   if (request?.status === "APPROVED") {
     let approved = Number(request.approvedMinutes ?? row.overtimeMinutes ?? 0);
     if (request.plannedStartTime) {
-      if (!request.otCheckIn) return { text: "—", pending: false };
-      const end = request.otCheckOut ? new Date(request.otCheckOut).getTime() : now;
-      const actualMinutes = Math.max(0, Math.floor((end - new Date(request.otCheckIn).getTime()) / 60000));
+      // A planned approval is only a cap. Credit actual minutes after both OT
+      // punches are recorded; an open session or a missing punch-out earns 0.
+      if (!request.otCheckIn || !request.otCheckOut) return { text: formatHm(0), pending: false };
+      const actualMinutes = Math.max(0, Math.floor((new Date(request.otCheckOut).getTime() - new Date(request.otCheckIn).getTime()) / 60000));
       const approvedLimit = Number(request.approvedMinutes ?? request.requestedMinutes ?? actualMinutes);
       approved = Math.min(actualMinutes, approvedLimit);
     }
@@ -351,6 +371,8 @@ const STATUS_FILTERS = [
   { value: "PRESENT", label: "Present" },
   { value: "LATE", label: "Late" },
   { value: "WORK_FROM_HOME", label: "WFH" },
+  { value: "CLIENT_VISIT", label: "Client visit" },
+  { value: "TRAVEL", label: "Travel" },
   { value: "HALF_DAY", label: "Half day" },
   { value: "SHORT_HOURS", label: "Short hours" },
   { value: "ABSENT", label: "Absent" },
@@ -994,6 +1016,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                   const late = Number(row.lateMinutes || 0);
                   const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
                   const workMode = workModeDisplay(row);
+                  const otSession = plannedOvertimeRequest(row);
                   return (
                     <tr key={row.id} className="group transition hover:bg-slate-50/70">
                       {isTeamView && (
@@ -1014,12 +1037,14 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                         {timeOrDash(row.checkIn)}
+                        {otSession && <p className="mt-1 text-xs font-medium text-violet-700">OT in · {overtimePunchTime(otSession.otCheckIn)}</p>}
                         {late > 0 && <p className="text-xs font-medium text-amber-700">{formatHm(late)} late</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                         {row.checkIn && !row.checkOut ? <span className="text-xs font-medium text-emerald-700">Working</span> : timeOrDash(row.checkOut)}
+                        {otSession && <p className="mt-1 text-xs font-medium text-violet-700">OT out · {overtimePunchTime(otSession.otCheckOut)}</p>}
                         {(() => {
-                          const overtime = overtimeDisplay(row, now);
+                          const overtime = overtimeDisplay(row);
                           return overtime.text !== "—" ? <p className="mt-1 text-xs font-semibold text-indigo-700">Overtime · {overtime.text}</p> : null;
                         })()}
                       </td>
@@ -1073,6 +1098,7 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
               const late = Number(row.lateMinutes || 0);
               const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
               const workMode = workModeDisplay(row);
+              const otSession = plannedOvertimeRequest(row);
               return (
                 <li key={row.id} className="p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -1089,12 +1115,12 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                     </div>
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
-                    <div><dt className="text-slate-500">In</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{timeOrDash(row.checkIn)}</dd></div>
-                    <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd></div>
+                    <div><dt className="text-slate-500">In</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{timeOrDash(row.checkIn)}</dd>{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT in · {overtimePunchTime(otSession.otCheckIn)}</dd>}</div>
+                    <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd>{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT out · {overtimePunchTime(otSession.otCheckOut)}</dd>}</div>
                     <div><dt className="text-slate-500">Worked</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</dd></div>
                   </dl>
                   {(() => {
-                    const overtime = overtimeDisplay(row, now);
+                    const overtime = overtimeDisplay(row);
                     return overtime.text !== "—" ? <p className="mt-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-800">Overtime · {overtime.text}</p> : null;
                   })()}
                   <dl className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-indigo-50/60 px-3 py-2.5 text-xs">

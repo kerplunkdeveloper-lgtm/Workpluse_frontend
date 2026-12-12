@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { OnboardingCandidate } from "@/types";
 import { onboardingApi, branchesApi, departmentsApi } from "@/lib/api";
 import { formatCurrency, formatDate, unwrapList } from "@/lib/utils";
@@ -19,6 +19,8 @@ import {
   Search,
   BriefcaseBusiness,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
@@ -61,6 +63,11 @@ const ACTIVATE_STATUSES = ["PRE_JOINING", "JOINING_RESCHEDULED", "OFFER_ACCEPTED
 
 export default function OnboardingView() {
   const { role } = useAuth();
+  const pipelineRef = useRef<HTMLDivElement>(null);
+  const scrollPipeline = (direction: -1 | 1) => {
+    const pipeline = pipelineRef.current;
+    if (pipeline) pipeline.scrollBy({ left: pipeline.clientWidth * 0.8 * direction, behavior: "smooth" });
+  };
   const isAdmin = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
   const canApproveOffer = isAdmin || role === "HR";
   // Same people the server allows to confirm a joining, move the date or record a no-show.
@@ -80,7 +87,7 @@ export default function OnboardingView() {
   const [phone, setPhone] = useState("");
   const [phoneCountryCode, setPhoneCountryCode] = useState<CountryCode>("+91");
   const [designation, setDesignation] = useState("");
-  const [offeredSalary, setOfferedSalary] = useState("");
+  const [grossMonthlySalary, setGrossMonthlySalary] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [joiningDate, setJoiningDate] = useState("");
@@ -138,8 +145,7 @@ export default function OnboardingView() {
         email,
         phone: toE164(phoneCountryCode, phone),
         designation,
-        offeredSalary,
-        proposedSalary: offeredSalary,
+        proposedGrossMonthly: grossMonthlySalary,
         departmentId: departmentId || undefined,
         branchId: branchId || undefined,
         joiningDate: joiningDate || undefined,
@@ -177,7 +183,7 @@ export default function OnboardingView() {
         setPhone("");
         setPhoneCountryCode("+91");
         setDesignation("");
-        setOfferedSalary("");
+        setGrossMonthlySalary("");
         loadPipeline();
       } else {
         toast.error(res?.message || "Failed to create candidate");
@@ -313,16 +319,23 @@ export default function OnboardingView() {
       <section className="rounded-[2rem] border border-slate-200 bg-white p-3 shadow-[0_18px_50px_-34px_rgba(15,23,42,.3)] sm:p-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
           <div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-indigo-600">Live workflow</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-950">Candidate pipeline</h2><p className="mt-1 text-xs text-slate-500">Open a card, complete the highlighted action, and move the candidate forward.</p></div>
-          {loading && <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Syncing pipeline</span>}
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-medium text-slate-500 sm:text-[11px]">Swipe or scroll to see all {STAGES.length} stages</span>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={() => scrollPipeline(-1)} aria-label="Scroll to earlier onboarding stages" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"><ChevronLeft className="h-4 w-4" /></button>
+              <button type="button" onClick={() => scrollPipeline(1)} aria-label="Scroll to later onboarding stages" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"><ChevronRight className="h-4 w-4" /></button>
+            </div>
+            {loading && <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Syncing pipeline</span>}
+          </div>
         </div>
-        <div>
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div ref={pipelineRef} role="region" aria-label="Candidate pipeline stages" tabIndex={0} className="min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth pb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2">
+          <div className="flex w-max snap-x snap-mandatory items-start gap-3">
         {STAGES.map((stage, stageIndex) => {
           const stageCandidates = visibleCandidates.filter((c) => stage.statuses.includes(c.status));
           return (
             <div
               key={stage.id}
-              className={`flex min-w-0 flex-col rounded-2xl border p-3.5 ${stage.color}`}
+              className={`flex w-[min(86vw,320px)] shrink-0 snap-start flex-col rounded-2xl border p-3.5 ${stage.color}`}
             >
               <div className="mb-3 border-b border-slate-200/80 pb-3">
                 <div className="flex items-center justify-between gap-2">
@@ -353,7 +366,7 @@ export default function OnboardingView() {
                       <div className="space-y-1.5 text-[11px] text-slate-600">
                         <div className="flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{cand.email}</span></div>
                         <div className="flex items-center gap-1.5"><BriefcaseBusiness className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{(cand as any).department?.name || "Department not assigned"}</span></div>
-                        <div className="flex items-center gap-1.5"><DollarSign className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="font-semibold text-slate-700">{formatCurrency(cand.proposedSalary ?? cand.offeredSalary)}</span></div>
+                        <div className="flex items-center gap-1.5"><DollarSign className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="font-semibold text-slate-700">{formatCurrency(cand.proposedGrossMonthly ?? (cand.proposedSalary != null ? Number(cand.proposedSalary) / 12 : cand.offeredSalary != null ? Number(cand.offeredSalary) / 12 : null))} gross / month</span></div>
                         {(cand.expectedJoinDate || cand.joiningDate) && <div className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span>Join {formatDate(cand.expectedJoinDate || cand.joiningDate)}</span></div>}
                       </div>
 
@@ -446,15 +459,18 @@ export default function OnboardingView() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-slate-700 mb-1">Annual CTC (INR) *</label>
+                  <label className="block text-[13px] font-medium text-slate-700 mb-1">Gross monthly salary (INR) *</label>
                   <input
                     type="number"
-                    value={offeredSalary}
-                    onChange={(e) => setOfferedSalary(e.target.value)}
-                    placeholder="e.g. 1200000"
+                    min="1"
+                    step="0.01"
+                    value={grossMonthlySalary}
+                    onChange={(e) => setGrossMonthlySalary(e.target.value)}
+                    placeholder="e.g. 50000"
                     className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                     required
                   />
+                  <p className="mt-1 text-[11px] text-slate-500">Annual CTC is calculated automatically as gross monthly salary × 12. No salary split is needed.</p>
                 </div>
               </div>
 

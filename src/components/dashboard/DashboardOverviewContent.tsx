@@ -99,7 +99,7 @@ import {
 import { LiveClock } from "./LiveClock";
 import PendingDocumentVerificationCard from "./PendingDocumentVerificationCard";
 import SetupChecklist from "@/components/onboarding/SetupChecklist";
-import { probationReviewsDue as getProbationReviewsDue } from "@/lib/probationReview";
+import { employeesOnProbation as getEmployeesOnProbation } from "@/lib/probationReview";
 
 const ABSENT_META = {
   label: "Not Punched",
@@ -612,7 +612,7 @@ export default function DashboardOverview() {
     (leave) => leave.status === "PENDING",
   ).length;
   const todayLocalKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-  const probationReviewsDue = getProbationReviewsDue(allEmployees, probationMonths, todayLocalKey);
+  const employeesOnProbation = getEmployeesOnProbation(allEmployees, probationMonths);
   const employeesOnLeaveToday = useMemo(() => {
     const seen = new Set<string>();
     return (allLeaves
@@ -2206,29 +2206,50 @@ export default function DashboardOverview() {
         )}
         {canReviewDocuments && !missingDocumentData && <div className="min-w-0 sm:col-span-2"><PendingDocumentVerificationCard /></div>}
 
-        {canManage && probationReviewsDue.length > 0 && (
-          <article className="min-w-0 rounded-3xl border border-amber-200 bg-white p-5 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.35)] sm:col-span-2 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">People operations</p>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">Probation reviews due</h2>
-                <p className="mt-1 text-xs text-slate-500">Review these employees and confirm full-time when approved.</p>
+        {canManage && employeesOnProbation.length > 0 && (
+          <article className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_20px_60px_-38px_rgba(15,23,42,0.4)] sm:col-span-2">
+            <div className="flex flex-col gap-4 border-b border-slate-100 bg-gradient-to-br from-slate-50 via-white to-amber-50/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="flex min-w-0 items-start gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 ring-1 ring-amber-200/70"><Users className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-700">People operations workflow</p>
+                  <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950">Probation tracker</h2>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">Monitor progress and complete reviews when each period ends.</p>
+                </div>
               </div>
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{probationReviewsDue.length} due</span>
+              <div className="flex items-center gap-2 self-start rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 shadow-sm sm:self-center">
+                <span className="h-2 w-2 rounded-full bg-amber-500" />
+                <span className="text-xs font-bold tabular-nums text-slate-800">{employeesOnProbation.length}</span>
+                <span className="text-xs font-medium text-slate-500">in progress</span>
+              </div>
             </div>
-            <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-100">
-              {probationReviewsDue.map(({ employee, endDate }) => (
-                <li key={employee.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{fullEmployeeName(employee)}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{employee.employeeCode || "No employee ID"} · Probation ended {formatLeaveDate(endDate)}</p>
-                  </div>
-                  <button type="button" onClick={() => void confirmProbationCompletion(employee)} disabled={probationActionId === employee.id || probationActionId !== null} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
-                    {probationActionId === employee.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                    Confirm full-time
-                  </button>
-                </li>
-              ))}
+            <ul className="grid gap-3 p-3 sm:p-5 lg:grid-cols-2">
+              {employeesOnProbation.map(({ employee, endDate }) => {
+                const reviewIsDue = Boolean(endDate && endDate <= todayLocalKey);
+                return (
+                  <li key={employee.id} className={`min-w-0 rounded-2xl border p-4 transition-colors ${reviewIsDue ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50/70"}`}>
+                    <div className="flex min-w-0 items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-900">{fullEmployeeName(employee)}</p>
+                        <p className="mt-1 truncate text-[11px] font-medium text-slate-500">{employee.employeeCode || "No employee ID"}</p>
+                      </div>
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${reviewIsDue ? "bg-amber-100 text-amber-800" : "bg-indigo-50 text-indigo-700"}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${reviewIsDue ? "bg-amber-500" : "bg-indigo-500"}`} />
+                        {reviewIsDue ? "Review due" : "In progress"}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex flex-col gap-3 border-t border-slate-200/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2 text-xs">
+                        <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
+                        <span className="text-slate-500">{endDate ? `${reviewIsDue ? "Ended" : "Ends"} ${formatLeaveDate(endDate)}` : "End date unavailable"}</span>
+                      </div>
+                      {reviewIsDue && <button type="button" onClick={() => void confirmProbationCompletion(employee)} disabled={probationActionId === employee.id || probationActionId !== null} className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto sm:py-2">
+                        {probationActionId === employee.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                        Confirm full-time
+                      </button>}
+                    </div>
+                  </li>
+                );})}
             </ul>
           </article>
         )}
