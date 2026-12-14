@@ -870,9 +870,17 @@ export default function OffboardingView() {
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-10">
                 <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white font-bold text-2xl flex items-center justify-center shadow-md">
-                    {selectedExit.employee?.firstName?.[0] || "E"}
-                  </div>
+                  <AuthenticatedImage
+                    key={selectedExit.id}
+                    src={selectedExit.employee?.avatarUrl}
+                    alt={`${selectedExit.employee?.firstName || "Employee"} ${selectedExit.employee?.lastName || ""}`.trim()}
+                    className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-md"
+                    fallback={(
+                      <div className="w-14 h-14 shrink-0 rounded-2xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white font-bold text-2xl flex items-center justify-center shadow-md">
+                        {selectedExit.employee?.firstName?.[0] || "E"}
+                      </div>
+                    )}
+                  />
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <h2 className="text-xl font-semibold text-slate-900">

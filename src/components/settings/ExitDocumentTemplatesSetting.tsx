@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { FileText, Loader2, RotateCcw, Save, Upload, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { orgApi } from "@/lib/api";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import { useAuth } from "@/context/AuthContext";
 
 type Templates = Record<string, any>;
 const TYPES = [
@@ -42,6 +44,19 @@ export default function ExitDocumentTemplatesSetting() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploadingAsset, setUploadingAsset] = useState<"signature" | "stamp" | "background" | null>(null);
+  const [company, setCompany] = useState<{ name?: string; address?: string | null; email?: string | null; phone?: string | null } | null>(null);
+  const { role } = useAuth();
+  const companyName = company?.name || "Your Company";
+  const contactLine = [company?.email, company?.phone].filter(Boolean).join(" · ");
+  const missing = company ? [!company.address && "address", !company.phone && "phone", !company.email && "email"].filter(Boolean) : [];
+
+  // The letterhead comes from the company profile. Re-read it on focus so an edit made in another tab shows up.
+  useEffect(() => {
+    const loadCompany = () => orgApi.get().then((res) => setCompany(res?.data || null)).catch(() => undefined);
+    void loadCompany();
+    window.addEventListener("focus", loadCompany);
+    return () => window.removeEventListener("focus", loadCompany);
+  }, []);
 
   useEffect(() => {
     orgApi.getExitDocumentTemplates()
@@ -122,12 +137,20 @@ export default function ExitDocumentTemplatesSetting() {
           <div className="relative mx-auto max-w-2xl overflow-hidden rounded-xl border-t-4 p-5 shadow-lg" style={{ borderTopColor: templates.branding.primaryColor, backgroundColor: templates.branding.backgroundColor || "#ffffff" }}>
             <AuthenticatedImage src={templates.branding.backgroundImageUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
             <div className="relative z-10">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div><p className="text-sm font-black text-slate-900">Your Company</p><p className="mt-0.5 text-[10px] text-slate-400">Corporate address · email · phone</p></div><span className="rounded-lg px-2 py-1 text-[9px] font-bold text-white" style={{ backgroundColor: templates.branding.primaryColor }}>OFFICIAL</span></div>
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div className="min-w-0"><p className="text-sm font-black text-slate-900">{companyName}</p>{company?.address && <p className="mt-0.5 break-words text-[10px] text-slate-500">{company.address}</p>}{contactLine && <p className="mt-0.5 break-words text-[10px] text-slate-500">{contactLine}</p>}</div><span className="rounded-lg px-2 py-1 text-[9px] font-bold text-white" style={{ backgroundColor: templates.branding.primaryColor }}>OFFICIAL</span></div>
             <div className="py-5 text-center"><h3 className="text-base font-black uppercase tracking-wide text-slate-900">{templates[selected]?.title}</h3><p className="mt-1 text-[10px] text-slate-400">{templates[selected]?.subtitle}</p></div>
-            <div className="space-y-3 text-xs leading-5 text-slate-600"><p>Dear <strong className="text-slate-900">Employee Name</strong>,</p><p>{String(templates[selected]?.introduction || templates[selected]?.paragraph1 || templates[selected]?.closing || "Your customized document content will appear here.").replaceAll("{{employeeName}}", "Employee Name").replaceAll("{{companyName}}", "Your Company").replaceAll("{{employeeCode}}", "EMP-001")}</p><p className="text-slate-400">Additional employee and settlement details appear automatically in the final document.</p></div>
+            <div className="space-y-3 text-xs leading-5 text-slate-600"><p>Dear <strong className="text-slate-900">Employee Name</strong>,</p><p>{String(templates[selected]?.introduction || templates[selected]?.paragraph1 || templates[selected]?.closing || "Your customized document content will appear here.").replaceAll("{{employeeName}}", "Employee Name").replaceAll("{{companyName}}", companyName).replaceAll("{{employeeCode}}", "EMP-001")}</p><p className="text-slate-400">Additional employee and settlement details appear automatically in the final document.</p></div>
             <div className="mt-8 flex items-end justify-between border-t border-slate-100 pt-4"><div className="flex items-end gap-3">{templates.branding.signatureImageUrl && <AuthenticatedImage src={templates.branding.signatureImageUrl} alt="Authorized signature preview" className="h-12 max-w-32 object-contain" />}{templates.branding.stampImageUrl && <AuthenticatedImage src={templates.branding.stampImageUrl} alt="Company stamp preview" className="h-14 w-14 object-contain" />}<span className="text-[10px] text-slate-500">{templates.branding.signatoryName}</span></div><span className="text-right text-[10px] text-slate-400">{templates.branding.footer}</span></div>
             </div>
           </div>
+        </div>
+        <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[11px] leading-5 ${missing.length ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-600"}`}>
+          <p>{missing.length ? `Company ${missing.join(", ")} not set, so letters are printed without it.` : "Company name, address, email and phone on the letterhead come from your company profile."}</p>
+          {role === "COMPANY_ADMIN" ? (
+            <Link href="/settings#company" target="_blank" className="shrink-0 font-semibold text-indigo-600 hover:underline">Edit company details</Link>
+          ) : (
+            <span className="shrink-0 font-semibold">Only your Company Admin can change these.</span>
+          )}
         </div>
         <p className="mt-4 rounded-xl bg-indigo-50 px-3 py-2.5 text-[11px] leading-5 text-indigo-800">{placeholderHelp}</p>
         <div className="mt-5 border-t border-slate-100 pt-5"><h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Shared PDF branding</h3><div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><label className="space-y-1.5"><span className="text-xs font-semibold text-slate-700">Accent color</span><input type="color" value={templates.branding.primaryColor} onChange={(e) => setTemplates((c) => c ? ({ ...c, branding: { ...c.branding, primaryColor: e.target.value } }) : c)} className="h-10 w-full rounded-xl border border-slate-200 bg-white p-1" /></label><label className="space-y-1.5"><span className="text-xs font-semibold text-slate-700">PDF page background</span><input type="color" value={templates.branding.backgroundColor || "#ffffff"} onChange={(e) => setTemplates((c) => c ? ({ ...c, branding: { ...c.branding, backgroundColor: e.target.value } }) : c)} className="h-10 w-full rounded-xl border border-slate-200 bg-white p-1" /></label><label className="space-y-1.5"><span className="text-xs font-semibold text-slate-700">Signatory name</span><input value={templates.branding.signatoryName} onChange={(e) => setTemplates((c) => c ? ({ ...c, branding: { ...c.branding, signatoryName: e.target.value } }) : c)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-indigo-500 focus:bg-white" /></label><label className="space-y-1.5"><span className="text-xs font-semibold text-slate-700">Footer</span><input value={templates.branding.footer} onChange={(e) => setTemplates((c) => c ? ({ ...c, branding: { ...c.branding, footer: e.target.value } }) : c)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-indigo-500 focus:bg-white" /></label></div>

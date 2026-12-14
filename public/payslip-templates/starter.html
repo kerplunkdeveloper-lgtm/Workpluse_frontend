@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payslip {{periodLabel}} - {{employeeName}}</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px;
+    background: #f3f4f6;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    color: #202124;
+}
+
+.payslip {
+    width: 210mm;
+    min-height: 297mm;
+    max-width: 100%;
+    margin: auto;
+    padding: 10mm;
+    background: #ffffff;
+    border-top: 5px solid #20252b;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+}
+
+/* Company Header */
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #d1d5db;
+}
+
+.company {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 48px;
+    height: 48px;
+    background: #172c43;
+    color: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.company-name {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.company-address {
+    font-size: 11px;
+    color: #6b7280;
+}
+
+.pay-period {
+    text-align: right;
+    color: #6b7280;
+}
+
+.pay-period strong {
+    display: block;
+    color: #111827;
+    font-size: 16px;
+    margin-top: 5px;
+}
+
+/* Employee Summary */
+
+.section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin: 18px 0 12px;
+}
+
+.employee-summary {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 30px;
+    align-items: start;
+}
+
+.employee-details {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.employee-details td {
+    padding: 7px 0;
+    vertical-align: top;
+}
+
+.employee-details td:first-child {
+    color: #6b7280;
+    width: 44%;
+}
+
+.employee-details td:nth-child(2) {
+    width: 15px;
+}
+
+/* Net Salary Card */
+
+.salary-card {
+    border: 1px solid #dce5df;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.salary-highlight {
+    background: #e9f8ee;
+    padding: 20px;
+    position: relative;
+}
+
+.salary-highlight::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 18px;
+    bottom: 18px;
+    width: 4px;
+    background: #24894f;
+    border-radius: 0 3px 3px 0;
+}
+
+.salary-amount {
+    font-size: 28px;
+    font-weight: 700;
+    color: #155c36;
+    margin-bottom: 5px;
+}
+
+.salary-label {
+    color: #527460;
+    font-size: 12px;
+}
+
+.attendance {
+    padding: 14px 20px;
+}
+
+.attendance-row {
+    display: flex;
+    justify-content: space-between;
+    margin: 8px 0;
+    color: #6b7280;
+}
+
+.attendance-row strong {
+    color: #202124;
+}
+
+/* Statutory Details */
+
+.statutory-details {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    border-top: 1px solid #d1d5db;
+    margin-top: 20px;
+    padding: 16px 0;
+    font-size: 11px;
+}
+
+.statutory-details span {
+    color: #6b7280;
+}
+
+/* Earnings and Deductions */
+
+.payroll-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid #dfe3e8;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.payroll-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.payroll-section:first-child {
+    border-right: 1px solid #dfe3e8;
+}
+
+.payroll-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.payroll-table th {
+    background: #fafafa;
+    padding: 13px 10px;
+    font-size: 10px;
+    text-align: left;
+    border-bottom: 1px solid #dfe3e8;
+}
+
+.payroll-table td {
+    padding: 12px 10px;
+    vertical-align: top;
+}
+
+.payroll-table th:not(:first-child),
+.payroll-table td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.payroll-table td:nth-child(2) {
+    font-weight: 600;
+}
+
+.total-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    background: #f3f4f6;
+    padding: 13px 10px;
+    font-weight: 700;
+    margin-top: auto;
+}
+
+/* Total Net Payable */
+
+.net-payable {
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    border: 1px solid #dfe3e8;
+    border-radius: 7px;
+    overflow: hidden;
+    margin-top: 24px;
+}
+
+.net-payable-label {
+    padding: 14px;
+}
+
+.net-payable-label strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.net-payable-label span {
+    font-size: 11px;
+    color: #6b7280;
+}
+
+.net-payable-amount {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px 24px;
+    background: #e9f8ee;
+    color: #155c36;
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.amount-words {
+    text-align: right;
+    font-size: 11px;
+    margin: 16px 0;
+    line-height: 1.6;
+}
+
+/* Footer */
+
+.footer {
+    border-top: 1px solid #d1d5db;
+    padding-top: 16px;
+    text-align: center;
+    color: #80868b;
+    font-size: 10px;
+}
+
+/* Print Button */
+
+.actions {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.print-btn {
+    background: #172c43;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 12px 24px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+/* Mobile Responsive */
+
+@media screen and (max-width: 600px) {
+    body {
+        padding: 8px;
+    }
+
+    .payslip {
+        padding: 16px;
+        min-height: auto;
+    }
+
+    .employee-summary,
+    .payroll-container {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .payroll-container {
+        gap: 0;
+    }
+
+    .payroll-section:first-child {
+        border-right: none;
+        border-bottom: 1px solid #dfe3e8;
+    }
+
+    .statutory-details {
+        flex-direction: column;
+    }
+
+    .company-name {
+        font-size: 15px;
+    }
+
+    .net-payable-amount {
+        font-size: 15px;
+        padding: 12px;
+    }
+}
+
+/* A4 PDF Print Settings */
+
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+@media print {
+    body {
+        background: #ffffff;
+        padding: 0;
+        margin: 0;
+    }
+
+    .payslip {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0;
+        box-shadow: none;
+    }
+
+    .actions {
+        display: none;
+    }
+
+    .salary-card,
+    .payroll-container,
+    .net-payable {
+        break-inside: avoid;
+    }
+
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+
+.logo-img { width: 48px; height: 48px; object-fit: contain; }
+</style>
+</head>
+
+<body>
+
+<main class="payslip">
+
+    <header class="header">
+        <div class="company">
+            {{#logoUrl}}<img class="logo-img" src="{{logoUrl}}" alt="">{{/logoUrl}}
+            {{^logoUrl}}<div class="logo">{{companyInitial}}</div>{{/logoUrl}}
+            <div>
+                <div class="company-name">{{companyName}}</div>
+                <div class="company-address">{{companyAddress}}</div>
+            </div>
+        </div>
+        <div class="pay-period">
+            Payslip for the Month
+            <strong>{{periodLabel}}</strong>
+        </div>
+    </header>
+
+    <h2 class="section-title">EMPLOYEE SUMMARY</h2>
+
+    <section class="employee-summary">
+        <table class="employee-details">
+            <tr><td>Employee Name</td><td>:</td><td>{{employeeName}}</td></tr>
+            <tr><td>Designation</td><td>:</td><td>{{designation}}</td></tr>
+            <tr><td>Employee ID</td><td>:</td><td>{{employeeCode}}</td></tr>
+            <tr><td>Date of Joining</td><td>:</td><td>{{dateOfJoining}}</td></tr>
+            <tr><td>Pay Period</td><td>:</td><td>{{periodLabel}}</td></tr>
+            <tr><td>Pay Date</td><td>:</td><td>{{payDate}}</td></tr>
+        </table>
+
+        <div class="salary-card">
+            <div class="salary-highlight">
+                <div class="salary-amount">{{netSalary}}</div>
+                <div class="salary-label">Employee Net Pay</div>
+            </div>
+            <div class="attendance">
+                <div class="attendance-row"><span>Paid Days</span><strong>{{paidDays}}</strong></div>
+                <div class="attendance-row"><span>LOP Days</span><strong>{{lopDays}}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="statutory-details">
+        {{#panNumber}}<div><span>PAN :</span> {{panNumber}}</div>{{/panNumber}}
+        {{#uanNumber}}<div><span>UAN :</span> {{uanNumber}}</div>{{/uanNumber}}
+    </section>
+
+    <section class="payroll-container">
+        <div class="payroll-section">
+            <table class="payroll-table">
+                <thead><tr><th>EARNINGS</th><th>AMOUNT</th><th>YTD</th></tr></thead>
+                <tbody>
+                    {{#earnings}}<tr><td>{{label}}</td><td>{{amount}}</td><td>{{ytd}}</td></tr>{{/earnings}}
+                </tbody>
+            </table>
+            <div class="total-row"><span>Gross Earnings</span><span>{{grossSalary}}</span></div>
+        </div>
+
+        <div class="payroll-section">
+            <table class="payroll-table">
+                <thead><tr><th>DEDUCTIONS</th><th>AMOUNT</th><th>YTD</th></tr></thead>
+                <tbody>
+                    {{#deductions}}<tr><td>{{label}}</td><td>{{amount}}</td><td>{{ytd}}</td></tr>{{/deductions}}
+                </tbody>
+            </table>
+            <div class="total-row"><span>Total Deductions</span><span>{{totalDeductions}}</span></div>
+        </div>
+    </section>
+
+    <section class="net-payable">
+        <div class="net-payable-label">
+            <strong>TOTAL NET PAYABLE</strong>
+            <span>Gross Earnings - Total Deductions</span>
+        </div>
+        <div class="net-payable-amount">{{netSalary}}</div>
+    </section>
+
+    <div class="amount-words">Amount in Words: <strong>{{netSalaryWords}}</strong></div>
+
+    <footer class="footer">{{declaration}}</footer>
+
+</main>
+
+</body>
+</html>

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Activity, ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, Clock3, Timer } from "lucide-react";
 import type { Attendance } from "@/types";
 import { formatDurationMinutes, formatTime, INDIA_TIME_ZONE } from "@/lib/utils";
+import PunchMethodBadge from "./PunchMethodBadge";
 
-type LogEvent = { id: string; type: string; timestamp: string };
+type LogEvent = { id: string; type: string; timestamp: string; method?: string | null };
 
 const eventLabel = (type: string) => ({
   CHECK_IN: "Shift started",
@@ -21,7 +22,7 @@ export default function TodayAttendanceLog({ attendance }: { attendance?: Partia
   const request = requests.find((item) => item.status === "APPROVED") || requests[0];
   const events: LogEvent[] = [...(attendance?.events || [])]
     .filter((event) => ["CHECK_IN", "CHECK_OUT", "BREAK_START", "BREAK_END", "LUNCH_START", "LUNCH_END"].includes(event.type))
-    .map((event) => ({ id: event.id, type: event.type, timestamp: event.timestamp }));
+    .map((event) => ({ id: event.id, type: event.type, timestamp: event.timestamp, method: event.method }));
 
   if (!events.some((event) => event.type === "CHECK_IN") && attendance?.checkIn) {
     events.push({ id: "shift-check-in", type: "CHECK_IN", timestamp: attendance.checkIn });
@@ -93,6 +94,7 @@ export default function TodayAttendanceLog({ attendance }: { attendance?: Partia
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-800">{title}</p>
+                      {event.method && <div className="mt-1"><PunchMethodBadge method={event.method} /></div>}
                       {isOvertime && request?.plannedStartTime && <p className="mt-0.5 text-[11px] text-slate-500">Approved OT session</p>}
                     </div>
                     <time className="shrink-0 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-bold tabular-nums text-slate-700 ring-1 ring-slate-100">{formatTime(event.timestamp)}</time>

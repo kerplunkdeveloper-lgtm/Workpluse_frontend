@@ -597,6 +597,11 @@ export const correctionsApi = {
 };
 
 export const leavesApi = {
+  /** Week offs, holidays and company leave between two dates (YYYY-MM-DD) for the signed-in person. */
+  getDayOffCalendar: async (from: string, to: string) => {
+    const res = await api.get("/leaves/calendar", { params: { from, to }, skipGlobalError: true });
+    return res.data;
+  },
   getTypes: async () => {
     const res = await api.get("/leaves/types", { skipGlobalError: true });
     return res.data;
@@ -908,9 +913,9 @@ export const payrollApi = {
     const res = await api.get("/payroll/form-16", { params, responseType: "blob" });
     return res.data;
   },
-  downloadExport: async (kind: "pf-ecr" | "esi" | "neft", month: number, year: number) => {
+  downloadExport: async (kind: "pf-ecr" | "esi" | "neft", month: number, year: number, scope?: { branchId?: string; departmentId?: string }) => {
     const res = await api.get(`/payroll/exports/${kind}`, {
-      params: { month, year },
+      params: { month, year, ...scope },
       responseType: "blob",
     });
     return res;

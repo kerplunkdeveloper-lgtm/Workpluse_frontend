@@ -13,7 +13,7 @@ export interface LoanRow {
   reviewNote?: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED" | "CLOSED";
   createdAt?: string;
-  employee?: { id?: string; firstName?: string; lastName?: string; employeeCode?: string } | null;
+  employee?: { id?: string; firstName?: string; lastName?: string; employeeCode?: string; branchId?: string | null; departmentId?: string | null; branch?: { id?: string; name?: string } | null; department?: { id?: string; name?: string } | null } | null;
 }
 
 /** Totals the backend computes for any set of requests. */
@@ -42,6 +42,8 @@ export interface RequestFilters {
   year: string;
   month: string;
   employeeId: string;
+  branchId: string;
+  departmentId: string;
   /** Shown on the employee chip; not sent to the server. */
   employeeName: string;
   page: number;
@@ -55,6 +57,8 @@ export const DEFAULT_FILTERS: RequestFilters = {
   year: "",
   month: "",
   employeeId: "",
+  branchId: "",
+  departmentId: "",
   employeeName: "",
   page: 1,
   limit: 10,

@@ -133,6 +133,9 @@ export default function AssistantWidget() {
         <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex items-end gap-2 p-3"><textarea value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 4000))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={1} placeholder="Ask about your HRMS..." className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /><button disabled={busy || !draft.trim()} className="rounded-xl bg-indigo-600 p-3 text-white disabled:opacity-40"><Send className="h-4 w-4" /></button></form>
       </div>
     </section>}
-    {!fullScreen && <button aria-label="Open Clocked AI Assistant" onClick={() => setOpen((v) => !v)} className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xl shadow-indigo-600/30 transition hover:scale-105 hover:bg-indigo-500">{open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}</button>}
+    {!fullScreen && <button aria-label={open ? "Close Clocked AI Assistant" : "Open Clocked AI Assistant"} onClick={() => setOpen((v) => !v)} className="fixed bottom-5 right-5 z-50 inline-flex h-14 items-center gap-3 rounded-full bg-[#334b6b] px-6 text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-[#293e5b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300">
+      {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+      <span className="text-sm font-semibold">{open ? "Close AI Assistant" : "AI Assistant"}</span>
+    </button>}
   </>;
 }

@@ -18,6 +18,8 @@ interface DialogProps {
   /** Shown to the left of the title, e.g. a coloured icon tile. */
   icon?: React.ReactNode;
   size?: keyof typeof SIZES;
+  /** "right" opens a full-height side panel (a bottom sheet on phones). */
+  placement?: "center" | "right";
   /** Buttons pinned to the bottom of the dialog. */
   footer?: React.ReactNode;
   /** While true the dialog cannot be dismissed (a save is in flight). */
@@ -97,12 +99,13 @@ function Backdrop({ onClose, z = 50, children }: BackdropProps) {
   );
 }
 
-function Dialog({ onClose, title, description, icon, size = "md", footer, busy = false, onSubmit, children }: DialogProps) {
+function Dialog({ onClose, title, description, icon, size = "md", placement = "center", footer, busy = false, onSubmit, children }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   useDialogBehaviour(onClose, busy, panelRef, true);
 
-  const panelClass = `flex max-h-[92dvh] w-full ${SIZES[size]} flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl outline-none sm:max-h-[min(88dvh,calc(100dvh-3rem))] sm:rounded-3xl`;
+  const side = placement === "right";
+  const panelClass = `flex max-h-[92dvh] w-full ${SIZES[size]} flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl outline-none ${side ? "sm:h-full sm:max-h-none sm:rounded-l-3xl sm:rounded-tr-none" : "sm:max-h-[min(88dvh,calc(100dvh-3rem))] sm:rounded-3xl"}`;
   const content = (
     <>
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
@@ -132,7 +135,7 @@ function Dialog({ onClose, title, description, icon, size = "md", footer, busy =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm ${side ? "sm:items-stretch sm:justify-end" : "sm:items-center sm:p-4"}`}
       onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}
     >
       {onSubmit ? (
