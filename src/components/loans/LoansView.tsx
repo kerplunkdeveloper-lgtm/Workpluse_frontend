@@ -6,6 +6,7 @@ import { Check, Clock3, HandCoins, Loader2, Plus, Search, Wallet, X } from "luci
 import { toast } from "sonner";
 import { loansApi, employeesApi } from "@/lib/api";
 import { formatDate, unwrapList } from "@/lib/utils";
+import type { Employee } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import PageHeader from "@/components/ui/PageHeader";
 import Select from "@/components/ui/Select";
@@ -38,7 +39,7 @@ export default function LoansView() {
   const isReviewer = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN" || role === "FINANCE_PAYROLL_ADMIN" || role === "MANAGER" || role === "HR";
   const [tab, setTab] = useState<TabId>("requests");
   const [filters, setFilters] = useState<RequestFilters>(DEFAULT_FILTERS);
-  const [employees, setEmployees] = useState<any[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   // Bumped after a new request so the visible list and totals reload.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -118,7 +119,7 @@ export default function LoansView() {
       </div>
 
       <div id="loan-tabpanel" role="tabpanel" aria-labelledby={`loan-tab-${tab}`} className="space-y-6">
-        {tab === "requests" && <RequestsTab isReviewer={isReviewer} filters={filters} setFilters={setFilters} refreshKey={refreshKey} />}
+        {tab === "requests" && <RequestsTab isReviewer={isReviewer} employees={employees} filters={filters} setFilters={setFilters} refreshKey={refreshKey} />}
         {tab === "monthly" && <MonthlyView key={refreshKey} onOpen={openRequests} />}
         {tab === "yearly" && <YearlyView key={refreshKey} onOpen={openRequests} />}
         {tab === "employees" && isReviewer && <EmployeeView key={refreshKey} onOpen={openRequests} />}
@@ -131,11 +132,13 @@ export default function LoansView() {
 
 function RequestsTab({
   isReviewer,
+  employees,
   filters,
   setFilters,
   refreshKey,
 }: {
   isReviewer: boolean;
+  employees: Employee[];
   filters: RequestFilters;
   setFilters: React.Dispatch<React.SetStateAction<RequestFilters>>;
   refreshKey: number;
@@ -200,6 +203,14 @@ function RequestsTab({
   const change = (patch: Partial<RequestFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const pickMonth = (value: string) => change({ month: value, year: value && !year ? String(new Date().getFullYear()) : year });
   const filtering = Boolean(search || status || type || year || month || employeeId || branchId || departmentId);
+  const branchOptions = Array.from(employees.reduce((options, emp) => {
+    if (emp.branchId && emp.branch?.name) options.set(emp.branchId, emp.branch.name);
+    return options;
+  }, new Map<string, string>()).entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  const departmentOptions = Array.from(employees.reduce((options, emp) => {
+    if (emp.departmentId && emp.department?.name) options.set(emp.departmentId, emp.department.name);
+    return options;
+  }, new Map<string, string>()).entries()).sort((a, b) => a[1].localeCompare(b[1]));
   const clear = () => {
     setSearchText("");
     setFilters({ ...DEFAULT_FILTERS, limit });
@@ -271,11 +282,11 @@ function RequestsTab({
         </Select>
         {isReviewer && <Select aria-label="Branch" value={branchId} onChange={(e) => change({ branchId: e.target.value })} className={`${FILTER} w-full`}>
           <option value="">All branches</option>
-          {[...new Map(employees.filter((emp) => emp.branchId && emp.branch?.name).map((emp) => [emp.branchId, emp.branch.name])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {branchOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </Select>}
         {isReviewer && <Select aria-label="Department" value={departmentId} onChange={(e) => change({ departmentId: e.target.value })} className={`${FILTER} w-full`}>
           <option value="">All departments</option>
-          {[...new Map(employees.filter((emp) => emp.departmentId && emp.department?.name).map((emp) => [emp.departmentId, emp.department.name])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {departmentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </Select>}
       </div>
       </section>
