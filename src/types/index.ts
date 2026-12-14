@@ -237,7 +237,7 @@ export interface Attendance {
   totalBreakMinutes?: number;
   totalLunchMinutes?: number;
   shift?: Pick<Shift, "id" | "name" | "startTime" | "endTime" | "overtimeStartTime" | "flexiblePunching"> | null;
-  events?: { id: string; type: string; timestamp: string }[];
+  events?: { id: string; type: string; timestamp: string; method?: string | null }[];
   breaks?: BreakRecord[];
   checkInLatitude?: number;
   checkInLongitude?: number;
@@ -450,6 +450,7 @@ export interface Payslip {
   allowances?: number;
   allowancesTotal?: number;
   overtimePay: number;
+  weeklyOffWorkPay?: number;
   travelAllowance?: number;
   travelAllowanceBreakdown?: Array<{ id: string; date: string; location: string; hours: number; amount: number; source?: "LOCATION_REQUEST" | "SHOOT_SETTLEMENT" }>;
   overtimePayOverride?: number;

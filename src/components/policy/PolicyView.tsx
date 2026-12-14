@@ -30,6 +30,7 @@ const DEFAULTS = {
   payrollCycleStartDay: 1,
   payrollCycleEndDay: 31,
   payrollDayBasis: "ACTUAL_DAYS",
+  weeklyOffWorkMultiplier: 1,
   workingDaysPerMonth: 26,
   probationMonths: 3,
   monthlyPaidLeaveDays: 1,
@@ -275,6 +276,7 @@ export default function PolicyView() {
             payrollCycleStartDay: Number(policy.payrollCycleStartDay ?? DEFAULTS.payrollCycleStartDay),
             payrollCycleEndDay: Number(policy.payrollCycleEndDay ?? DEFAULTS.payrollCycleEndDay),
             payrollDayBasis: String(policy.payrollDayBasis ?? DEFAULTS.payrollDayBasis),
+            weeklyOffWorkMultiplier: Number(policy.weeklyOffWorkMultiplier ?? DEFAULTS.weeklyOffWorkMultiplier),
           });
           setWeeklyOff(String(policy.weeklyOffDays ?? "0"));
           setIsDefault(Boolean(policy.isDefault));
@@ -368,7 +370,7 @@ export default function PolicyView() {
 
       <PolicyOverview form={form} weeklyOff={weeklyOff} />
       <nav className={`${PANEL} flex gap-2 overflow-x-auto p-2`} aria-label="Policy sections">
-        {[['late-coming-policy', 'Late coming'], ['short-hours-policy', 'Short hours'], ['weekly-off-policy', 'Weekly off'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime'], ['travel-allowance-policy', 'Travel allowance']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
+        {[['late-coming-policy', 'Late coming'], ['short-hours-policy', 'Short hours'], ['weekly-off-policy', 'Weekly off'], ['weekly-off-work-policy', 'Weekly off pay'], ['checkin-location-heading', 'Punch location'], ['device-security-heading', 'Device security'], ['payroll-cycle-policy', 'Payroll'], ['leave-policy', 'Leave & permissions'], ['pause-deduction-heading', 'Break & lunch'], ['overtime-policy', 'Overtime'], ['travel-allowance-policy', 'Travel allowance']].map(([id, title]) => <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">{title}</a>)}
       </nav>
 
       <section id="late-coming-policy" className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(260px,0.34fr)_minmax(0,1fr)] items-start">
@@ -402,6 +404,21 @@ export default function PolicyView() {
       <ShortHoursPolicyCard />
 
       <section id="weekly-off-policy"><WeeklyOffCard saved={weeklyOff} onSaved={(days) => { setWeeklyOff(days); setIsDefault(false); }} /></section>
+
+      <section id="weekly-off-work-policy" className={PANEL + " space-y-4"} aria-labelledby="weekly-off-work-heading">
+        <div>
+          <h2 id="weekly-off-work-heading" className="text-lg font-semibold text-slate-950">Weekly-off work pay</h2>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Pay recorded work hours on a weekly off as a separate earning, in addition to the regular weekly-off salary. The calculation uses the employee hourly rate and completed attendance hours.</p>
+        </div>
+        <label className="block max-w-sm space-y-1.5">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Work-hour pay multiplier</span>
+          <Select value={String(form.weeklyOffWorkMultiplier)} onChange={(e) => setForm((p) => ({ ...p, weeklyOffWorkMultiplier: Number(e.target.value) }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+            <option value="1">1× hourly rate</option>
+            <option value="2">2× hourly rate</option>
+          </Select>
+          <span className="block text-xs leading-5 text-slate-500">Example: at 2×, 4 worked hours are paid as 8 hourly-rate units. Save Policy to apply.</span>
+        </label>
+      </section>
 
       <section id="punch-location-policy" className={PANEL + " space-y-4"} aria-labelledby="checkin-location-heading">
         <div className="flex items-start justify-between gap-4">

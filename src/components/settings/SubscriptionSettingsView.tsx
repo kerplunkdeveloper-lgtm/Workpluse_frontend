@@ -157,6 +157,37 @@ export default function SubscriptionSettingsView() {
         if (Number(checkout.data.discountAmountInr || 0) > 0) {
           toast.success(`Offer applied. You save ₹${Number(checkout.data.discountAmountInr).toLocaleString("en-IN")}.`);
         }
+        let paymentConfirmed = false;
+        let reconcileTimer: ReturnType<typeof setTimeout> | undefined;
+        const reconcileDeadline = Date.now() + 2 * 60 * 1000;
+        const stopReconciliation = () => {
+          paymentConfirmed = true;
+          if (reconcileTimer) clearTimeout(reconcileTimer);
+        };
+        const reconcilePayment = async () => {
+          if (paymentConfirmed || Date.now() >= reconcileDeadline) return;
+          try {
+            const res = await billingApi.orders();
+            const latestOrders = unwrapList(res).length ? unwrapList(res) : res?.data || [];
+            setOrders(latestOrders);
+            const currentOrder = latestOrders.find((order: any) => order.id === checkout.data.orderId);
+            if (currentOrder?.status === "PAID") {
+              stopReconciliation();
+              razorpayCheckout?.close();
+              toast.success("Payment received. Plan activated.");
+              await refreshUser();
+              return;
+            }
+            if (currentOrder?.status === "FAILED") {
+              stopReconciliation();
+              toast.error("Payment was not completed. If your account was charged, contact support before trying again.");
+              return;
+            }
+          } catch {
+            // The signed Razorpay callback or the next poll can still confirm payment.
+          }
+          reconcileTimer = setTimeout(() => void reconcilePayment(), 3000);
+        };
         const options: any = {
           key: checkout.data.keyId,
           currency: "INR",
@@ -176,6 +207,7 @@ export default function SubscriptionSettingsView() {
           handler: async (response: any) => {
             const verify = await billingApi.verify(response);
             if (verify?.success) {
+              stopReconciliation();
               toast.success("Payment received. Plan activated.");
               await refreshUser();
             } else toast.error(verify?.message || "Verify failed");
@@ -195,8 +227,11 @@ export default function SubscriptionSettingsView() {
           });
         }
         // @ts-expect-error Razorpay global
-        const rzp = new window.Razorpay(options);
-        rzp.open();
+        const razorpayCheckout: any = new window.Razorpay(options);
+        razorpayCheckout.open();
+        // QR and UPI payments may confirm through the webhook after Checkout.js
+        // has returned. Reconcile the order so the open Settings page updates too.
+        reconcileTimer = setTimeout(() => void reconcilePayment(), 3000);
         return;
       }
       toast.error(checkout?.message || "Checkout could not be started. Payment is required to activate a paid plan.");

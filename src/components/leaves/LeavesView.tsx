@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import DatePicker from "@/components/ui/DatePicker";
 import PermissionRequestsPanel from "./PermissionRequestsPanel";
 import CompanyLeavePanel from "./CompanyLeavePanel";
+import { DAY_OFF_STYLE, dayOffSummary, dayOffText, type DayOff } from "@/lib/dayOffCalendar";
 import WorkFromHomePanel from "./WorkFromHomePanel";
 import ShootRequestsPanel from "./ShootRequestsPanel";
 import ShootSettlementPanel from "./ShootSettlementPanel";
@@ -214,6 +215,24 @@ export default function LeavesView() {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
+  const [dayOffs, setDayOffs] = useState<Map<string, DayOff>>(() => new Map());
+  // Re-read when the tab is reopened, so a company leave just announced shows up.
+  useEffect(() => {
+    if (activeTab !== "MY_LEAVES") return;
+    let cancelled = false;
+    const last = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
+    leavesApi
+      .getDayOffCalendar(dateKey(calendarMonth), dateKey(last))
+      .then((response) => {
+        if (!cancelled) setDayOffs(new Map((response?.data || []).map((item: DayOff) => [item.date, item])));
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Week offs and holidays could not be loaded.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarMonth, activeTab]);
   const [teamCalendarMonth, setTeamCalendarMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
@@ -1176,7 +1195,7 @@ export default function LeavesView() {
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Personal planner</p>
                   <h2 id="leave-calendar-title" className="mt-1 text-lg font-bold text-slate-900">My leave calendar</h2>
-                  <p className="mt-1 text-xs text-slate-500">See all your leave applications month by month.</p>
+                  <p className="mt-1 text-xs text-slate-500">Your leave, week offs, holidays and company leave, month by month.</p>
                 </div>
                 <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
                   <button type="button" onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-slate-900" aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
@@ -1191,13 +1210,17 @@ export default function LeavesView() {
                   <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" />Approved</span>
                   <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" />Pending</span>
                   <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-400" />Rejected</span>
+                  {(["WEEK_OFF", "HOLIDAY", "COMPANY_LEAVE"] as const).map((kind) => (
+                    <span key={kind} className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-sm ${DAY_OFF_STYLE[kind].dot}`} />{DAY_OFF_STYLE[kind].label}</span>
+                  ))}
                 </div>
               </div>
+              {dayOffs.size > 0 && <p className="mt-1 text-[11px] font-medium text-slate-500">{dayOffSummary([...dayOffs.values()], dateKey(calendarMonth).slice(0, 7))}</p>}
 
-              <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:gap-2">
+              <div className="mt-3 wp-calendar-grid grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:gap-2">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day.slice(0, 2)}</div>)}
               </div>
-              <div className="grid grid-cols-7 gap-1 sm:gap-2">
+              <div className="wp-calendar-grid grid grid-cols-7 gap-1 sm:gap-2">
                 {calendarDays.map((day) => {
                   const currentMonthDay = isInCalendarMonth(day, calendarMonth);
                   const dayRequests = currentMonthDay ? myRequests.filter((request) => requestCoversDate(request, day)) : [];
@@ -1205,6 +1228,11 @@ export default function LeavesView() {
                     new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime(),
                   )[0];
                   const today = dateKey(day) === dateKey(new Date());
+                  const dayOff = currentMonthDay ? dayOffs.get(dateKey(day)) : undefined;
+                  const closed = Boolean(dayOff && dayOff.kind !== "OPTIONAL_HOLIDAY");
+                  const dayOffStyle = dayOff ? DAY_OFF_STYLE[dayOff.kind] : null;
+                  // A longer request that runs across a week off or holiday is not charged for it, so no chip there.
+                  const hideRequest = (dayOff?.kind === "WEEK_OFF" || dayOff?.kind === "HOLIDAY") && latestDayRequest && String(latestDayRequest.startDate).slice(0, 10) !== String(latestDayRequest.endDate).slice(0, 10);
                   return (
                     <div
                       key={dateKey(day)}
@@ -1213,6 +1241,10 @@ export default function LeavesView() {
                       tabIndex={currentMonthDay ? 0 : undefined}
                       onClick={() => {
                         if (!currentMonthDay || !canApplyLeave) return;
+                        if (closed && dayOff) {
+                          toast.info(`${formatDate(dateKey(day))} is ${dayOffText(dayOff)}. You do not need to apply for leave.`);
+                          return;
+                        }
                         const selectedDay = dateKey(day);
                         setSelectedTypeId(selectableLeaveTypes[0]?.id || "");
                         setStartDate(selectedDay);
@@ -1242,13 +1274,14 @@ export default function LeavesView() {
                         if (currentMonthDay && request) openDateChangeFromDrop(request, day);
                         setDraggedLeaveId(null);
                       }}
-                      className={`min-h-[72px] rounded-xl border p-1.5 sm:min-h-[86px] sm:p-2 ${currentMonthDay ? "cursor-pointer border-slate-100 bg-slate-50/60 transition hover:border-indigo-200 hover:bg-indigo-50/50" : "border-slate-100/70 bg-slate-50/30"} ${today ? "ring-2 ring-indigo-200" : ""} ${dragOverDate === dateKey(day) ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300" : ""} ${currentMonthDay && !canApplyLeave ? "cursor-not-allowed opacity-70" : ""}`}
-                      title={currentMonthDay && canApplyLeave ? "Click to apply for leave on this date" : undefined}
+                      className={`min-h-[72px] rounded-xl border p-1.5 sm:min-h-[86px] sm:p-2 ${currentMonthDay ? (closed && dayOffStyle ? `cursor-default ${dayOffStyle.cell}` : "cursor-pointer border-slate-100 bg-slate-50/60 transition hover:border-indigo-200 hover:bg-indigo-50/50") : "border-slate-100/70 bg-slate-50/30"} ${today ? "ring-2 ring-indigo-200" : ""} ${dragOverDate === dateKey(day) ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300" : ""} ${currentMonthDay && !canApplyLeave ? "cursor-not-allowed opacity-70" : ""}`}
+                      title={dayOff ? dayOffText(dayOff) : currentMonthDay && canApplyLeave ? "Click to apply for leave on this date" : undefined}
                     >
                       <>
                         <div className={`text-right text-xs font-bold ${today ? "text-indigo-600" : currentMonthDay ? "text-slate-500" : "text-slate-300"}`}>{day.getDate()}</div>
                         <div className="mt-1 space-y-1">
-                          {latestDayRequest && (() => {
+                          {dayOff && dayOffStyle && <div className={`truncate rounded-md px-1 py-0.5 text-[9px] font-semibold ${dayOffStyle.chip}`}>{dayOff.kind === "WEEK_OFF" ? <><span className="sm:hidden">Off</span><span className="hidden sm:inline">{dayOff.title}</span></> : dayOff.title}</div>}
+                          {latestDayRequest && !hideRequest && (() => {
                             const request = latestDayRequest;
                             const tone = leaveCalendarTone(request);
                             const label = <><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} /><span className="truncate">{leaveCalendarCode(request)}</span></>;
@@ -1412,8 +1445,8 @@ export default function LeavesView() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <p><span className="font-bold">Same-day leave activity:</span> {filteredTeamLeave.length} leave request{filteredTeamLeave.length === 1 ? "" : "s"} {teamCalendarDepartment === "ALL" ? "match" : "from the selected department match"} {formatDate(teamCalendarDate)}. Review coverage before approving another request.</p>
             </div>}
-            <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:gap-2">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day.slice(0, 2)}</div>)}</div>
-            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+            <div className="mt-3 wp-calendar-grid grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:gap-2">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="py-2">{day.slice(0, 2)}</div>)}</div>
+            <div className="wp-calendar-grid grid grid-cols-7 gap-1 sm:gap-2">
               {teamCalendarDays.map((day) => {
                 const currentMonthDay = isInCalendarMonth(day, teamCalendarMonth);
                 const dayRequests = currentMonthDay ? filteredTeamLeave.filter((request) => requestCoversDate(request, day)) : [];

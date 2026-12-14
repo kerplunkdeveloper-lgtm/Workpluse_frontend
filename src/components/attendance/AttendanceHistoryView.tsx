@@ -17,12 +17,17 @@ import AttendanceDateFilter, { ATTENDANCE_RANGES, type AttendanceRangeValue } fr
 import { breakMinutesOf, formatClock, formatHm, localDateKey, lunchMinutesOf, recordDateKey, statusMeta, totalAttendanceMinutes, workedMinutes } from "./attendanceUtils";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import CorrectionAuditLog from "./CorrectionAuditLog";
+import PunchMethodBadge, { punchMethodName } from "./PunchMethodBadge";
 
 const TEAM_ROLES = ["SUPER_ADMIN", "COMPANY_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR"];
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 const plannedOvertimeRequest = (row: Attendance) =>
   row.overtimeRequests?.find((request) => request.status === "APPROVED" && Boolean(request.plannedStartTime)) || null;
 const overtimePunchTime = (value?: string | null) => value ? formatTime(value) : "—";
+const punchMethodLabel = (row: Attendance, type: "CHECK_IN" | "CHECK_OUT") => {
+  const method = row.events?.find((event) => event.type === type)?.method;
+  return punchMethodName(method);
+};
 const sortAttendanceRows = (rows: Attendance[]) => [...rows].sort((a, b) => {
   const dateOrder = recordDateKey(b).localeCompare(recordDateKey(a));
   if (dateOrder) return dateOrder;
@@ -33,7 +38,7 @@ const sortAttendanceRows = (rows: Attendance[]) => [...rows].sort((a, b) => {
 });
 
 const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch Out", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
+  const headers = ["Employee Code", "Employee", "Department", "Designation", "Date", "Status", "Punch In", "Punch In Method", "Punch Out", "Punch Out Method", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location"];
   const records = sortAttendanceRows(rows)
     .filter((row) => attendanceMatchesFilter(row, selectedStatus))
     .map((row) => {
@@ -48,7 +53,9 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
         recordDateKey(row),
         attendanceStatusLabel(row),
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
+        punchMethodLabel(row, "CHECK_IN") || "—",
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
+        punchMethodLabel(row, "CHECK_OUT") || "—",
         overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
         overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
         formatHm(workedMinutes(row)),
@@ -76,7 +83,7 @@ const downloadAttendanceCsv = (rows: Attendance[], selectedStatus: string, from?
 };
 
 const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, from?: string, to?: string) => {
-  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch Out", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location", "Shoot Name", "Shoot Hours"];
+  const headers = ["Date", "Employee Code", "Employee", "Department", "Designation", "Status", "Holiday / Company Leave", "Punch In", "Punch In Method", "Punch Out", "Punch Out Method", "OT Punch In", "OT Punch Out", "Worked", "Break", "Lunch", "Total Hours Taken", "Late", "Overtime", "Work Mode", "Punch In Location", "Punch Out Location", "Shoot Name", "Shoot Hours"];
   const records = sortAttendanceRows(rows)
     .filter((row) => attendanceMatchesFilter(row, selectedStatus))
     .map((row) => {
@@ -93,7 +100,9 @@ const downloadAttendanceCsvFixed = (rows: Attendance[], selectedStatus: string, 
         attendanceStatusLabel(row),
         row.holidayName || dash,
         row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
+        punchMethodLabel(row, "CHECK_IN") || dash,
         row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dash,
+        punchMethodLabel(row, "CHECK_OUT") || dash,
         overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
         overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
         formatHm(workedMinutes(row)),
@@ -131,7 +140,8 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
     { header: "Date", key: "date", width: 14 }, { header: "Employee Code", key: "code", width: 16 },
     { header: "Employee", key: "employee", width: 26 }, { header: "Department", key: "department", width: 20 },
     { header: "Designation", key: "designation", width: 20 }, { header: "Status", key: "status", width: 16 },
-    { header: "Punch In", key: "punchIn", width: 12 }, { header: "Punch Out", key: "punchOut", width: 12 },
+    { header: "Punch In", key: "punchIn", width: 12 }, { header: "Punch In Method", key: "punchInMethod", width: 18 },
+    { header: "Punch Out", key: "punchOut", width: 12 }, { header: "Punch Out Method", key: "punchOutMethod", width: 18 },
     { header: "OT Punch In", key: "otPunchIn", width: 12 }, { header: "OT Punch Out", key: "otPunchOut", width: 12 },
     { header: "Worked", key: "worked", width: 14 }, { header: "Break", key: "break", width: 12 },
     { header: "Lunch", key: "lunch", width: 12 }, { header: "Total Time Taken", key: "total", width: 17 },
@@ -148,7 +158,9 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
       department: employee?.department?.name || "General", designation: employee?.designation || "-",
       status: attendanceStatusLabel(row),
       punchIn: row.checkIn ? new Date(row.checkIn).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+      punchInMethod: punchMethodLabel(row, "CHECK_IN") || "-",
       punchOut: row.checkOut ? new Date(row.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+      punchOutMethod: punchMethodLabel(row, "CHECK_OUT") || "-",
       otPunchIn: overtimePunchTime(plannedOvertimeRequest(row)?.otCheckIn),
       otPunchOut: overtimePunchTime(plannedOvertimeRequest(row)?.otCheckOut),
       worked: formatHm(workedMinutes(row)), break: formatHm(breakMinutesOf(row)), lunch: formatHm(lunchMinutesOf(row)),
@@ -163,7 +175,7 @@ const downloadAttendanceExcel = async (rows: Attendance[], selectedStatus: strin
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4338CA" } };
   header.alignment = { vertical: "middle", wrapText: true };
   header.height = 24;
-  sheet.autoFilter = { from: "A1", to: `U${Math.max(1, filtered.length + 1)}` };
+  sheet.autoFilter = { from: "A1", to: `W${Math.max(1, filtered.length + 1)}` };
   sheet.eachRow((row, rowNumber) => { if (rowNumber > 1) row.alignment = { vertical: "top", wrapText: true }; });
   const suffix = from && to && from !== to ? `${from}-to-${to}` : from || localDateKey(new Date());
   const buffer = await workbook.xlsx.writeBuffer();
@@ -1037,11 +1049,13 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                         {timeOrDash(row.checkIn)}
+                        {row.checkIn && <div className="mt-1"><PunchMethodBadge method={row.events?.find((event) => event.type === "CHECK_IN")?.method} /></div>}
                         {otSession && <p className="mt-1 text-xs font-medium text-violet-700">OT in · {overtimePunchTime(otSession.otCheckIn)}</p>}
                         {late > 0 && <p className="text-xs font-medium text-amber-700">{formatHm(late)} late</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                         {row.checkIn && !row.checkOut ? <span className="text-xs font-medium text-emerald-700">Working</span> : timeOrDash(row.checkOut)}
+                        {row.checkOut && <div className="mt-1"><PunchMethodBadge method={row.events?.find((event) => event.type === "CHECK_OUT")?.method} /></div>}
                         {otSession && <p className="mt-1 text-xs font-medium text-violet-700">OT out · {overtimePunchTime(otSession.otCheckOut)}</p>}
                         {(() => {
                           const overtime = overtimeDisplay(row);
@@ -1115,8 +1129,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                     </div>
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
-                    <div><dt className="text-slate-500">In</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{timeOrDash(row.checkIn)}</dd>{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT in · {overtimePunchTime(otSession.otCheckIn)}</dd>}</div>
-                    <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd>{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT out · {overtimePunchTime(otSession.otCheckOut)}</dd>}</div>
+                    <div><dt className="text-slate-500">In</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{timeOrDash(row.checkIn)}</dd>{row.checkIn && <dd className="mt-1"><PunchMethodBadge method={row.events?.find((event) => event.type === "CHECK_IN")?.method} compact /></dd>}{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT in · {overtimePunchTime(otSession.otCheckIn)}</dd>}</div>
+                    <div><dt className="text-slate-500">Out</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{row.checkIn && !row.checkOut ? "Working" : timeOrDash(row.checkOut)}</dd>{row.checkOut && <dd className="mt-1"><PunchMethodBadge method={row.events?.find((event) => event.type === "CHECK_OUT")?.method} compact /></dd>}{otSession && <dd className="mt-1 text-[11px] font-medium text-violet-700">OT out · {overtimePunchTime(otSession.otCheckOut)}</dd>}</div>
                     <div><dt className="text-slate-500">Worked</dt><dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{mins ? formatHm(mins) : "—"}</dd></div>
                   </dl>
                   {(() => {

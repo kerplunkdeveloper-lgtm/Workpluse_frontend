@@ -155,7 +155,7 @@ function RequestsTab({
     setFilters((f) => (f.search === debouncedSearch ? f : { ...f, search: debouncedSearch, page: 1 }));
   }, [debouncedSearch, setFilters]);
 
-  const { search, status, type, year, month, employeeId, page, limit } = filters;
+  const { search, status, type, year, month, employeeId, branchId, departmentId, page, limit } = filters;
 
   useEffect(() => {
     let cancelled = false;
@@ -171,6 +171,8 @@ function RequestsTab({
         year: year || undefined,
         month: month || undefined,
         employeeId: employeeId || undefined,
+        branchId: branchId || undefined,
+        departmentId: departmentId || undefined,
       })
       .then((res) => {
         if (cancelled) return;
@@ -188,7 +190,7 @@ function RequestsTab({
     return () => {
       cancelled = true;
     };
-  }, [search, status, type, year, month, employeeId, page, limit, refreshKey, attempt]);
+  }, [search, status, type, year, month, employeeId, branchId, departmentId, page, limit, refreshKey, attempt]);
 
   // Rejecting the last request on a page leaves that page empty: step back.
   useEffect(() => {
@@ -197,7 +199,7 @@ function RequestsTab({
 
   const change = (patch: Partial<RequestFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const pickMonth = (value: string) => change({ month: value, year: value && !year ? String(new Date().getFullYear()) : year });
-  const filtering = Boolean(search || status || type || year || month || employeeId);
+  const filtering = Boolean(search || status || type || year || month || employeeId || branchId || departmentId);
   const clear = () => {
     setSearchText("");
     setFilters({ ...DEFAULT_FILTERS, limit });
@@ -225,9 +227,17 @@ function RequestsTab({
         <Tile icon={Check} label="Approved amount" value={money(summary?.taken)} hint={`${summary?.requests ?? 0} request${summary?.requests === 1 ? "" : "s"}`} />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <section aria-label="Filter loan requests" className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-indigo-50/40 p-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)] sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-600">Find requests</h2>
+            <p className="mt-0.5 text-xs text-slate-400">Narrow results by employee, branch, or department</p>
+          </div>
+          {filtering && <button type="button" onClick={clear} className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">Clear all</button>}
+        </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-6">
         {isReviewer && (
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+          <div className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="search"
@@ -259,12 +269,16 @@ function RequestsTab({
           <option value="">All months</option>
           {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
         </Select>
-        {filtering && (
-          <button type="button" onClick={clear} className="h-10 rounded-xl px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
-            Clear filters
-          </button>
-        )}
+        {isReviewer && <Select aria-label="Branch" value={branchId} onChange={(e) => change({ branchId: e.target.value })} className={`${FILTER} w-full`}>
+          <option value="">All branches</option>
+          {[...new Map(employees.filter((emp) => emp.branchId && emp.branch?.name).map((emp) => [emp.branchId, emp.branch.name])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </Select>}
+        {isReviewer && <Select aria-label="Department" value={departmentId} onChange={(e) => change({ departmentId: e.target.value })} className={`${FILTER} w-full`}>
+          <option value="">All departments</option>
+          {[...new Map(employees.filter((emp) => emp.departmentId && emp.department?.name).map((emp) => [emp.departmentId, emp.department.name])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </Select>}
       </div>
+      </section>
 
       {employeeId && (
         <div className="flex items-center gap-2 text-sm text-slate-600">

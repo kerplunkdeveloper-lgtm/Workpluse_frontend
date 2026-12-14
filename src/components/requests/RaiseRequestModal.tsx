@@ -6,7 +6,7 @@ import { Minus, PackagePlus, Paperclip, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
 import { companyRequestsApi } from "@/lib/api";
-import { CATEGORIES, ITEM_SUGGESTIONS, categoryLabel, errorMessage } from "./requestMeta";
+import { CATEGORIES, CompanyRequest, ITEM_SUGGESTIONS, categoryLabel, errorMessage } from "./requestMeta";
 
 const PRIORITIES = [
   { value: "LOW", label: "Low", hint: "Can wait" },
@@ -52,17 +52,18 @@ function Chips({ options, value, onChange, label }: { options: { value: string; 
   );
 }
 
-export default function RaiseRequestModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [category, setCategory] = useState("");
-  const [particulars, setParticulars] = useState("");
-  const [quantity, setQuantity] = useState(1);
+/** `initial` pre-fills the form from a rejected or cancelled request. The date and photo are chosen again. */
+export default function RaiseRequestModal({ onClose, onCreated, initial }: { onClose: () => void; onCreated: () => void; initial?: CompanyRequest | null }) {
+  const [category, setCategory] = useState(initial?.category ?? "");
+  const [particulars, setParticulars] = useState(initial?.particulars ?? "");
+  const [quantity, setQuantity] = useState(initial?.quantity ?? 1);
   const [requiredBy, setRequiredBy] = useState("");
-  const [priority, setPriority] = useState("NORMAL");
-  const [requestType, setRequestType] = useState("NEW");
-  const [specification, setSpecification] = useState("");
-  const [justification, setJustification] = useState("");
-  const [indicativePrice, setIndicativePrice] = useState("");
-  const [referenceUrl, setReferenceUrl] = useState("");
+  const [priority, setPriority] = useState<string>(initial?.priority ?? "NORMAL");
+  const [requestType, setRequestType] = useState<string>(initial?.requestType ?? "NEW");
+  const [specification, setSpecification] = useState(initial?.specification ?? "");
+  const [justification, setJustification] = useState(initial?.justification ?? "");
+  const [indicativePrice, setIndicativePrice] = useState(String(initial?.indicativePrice ?? ""));
+  const [referenceUrl, setReferenceUrl] = useState(initial?.referenceUrl ?? "");
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});

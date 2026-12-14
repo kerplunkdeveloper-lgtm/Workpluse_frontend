@@ -1,3 +1,5 @@
+import { AppWindow, Armchair, Camera, Coffee, HardDrive, Laptop, Lightbulb, Mouse, Package, Printer, Smartphone, Wifi, type LucideIcon } from "lucide-react";
+
 export type RequestStatus = "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "SCHEDULED" | "ORDERED" | "DELIVERED" | "REJECTED" | "CANCELLED";
 
 export interface RequestEvent {
@@ -121,3 +123,9 @@ export const fmtWhen = (value?: string | null) =>
 export const inr = (value?: number | null) => (value === null || value === undefined ? "—" : `₹${Math.round(value).toLocaleString("en-IN")}`);
 export const dayInput = (value?: string | null) => (value ? value.slice(0, 10) : "");
 export const errorMessage = (error: any, fallback: string) => error?.response?.data?.message || error?.message || fallback;
+
+export const CATEGORY_ICON: Record<string, LucideIcon> = {
+  HARDWARE: Laptop, STORAGE_MEDIA: HardDrive, MOBILE_DEVICE: Smartphone, ACCESSORY: Mouse, SOFTWARE: AppWindow,
+  FURNITURE: Armchair, CAMERA_VIDEO: Camera, AUDIO_LIGHTING: Lightbulb, NETWORK: Wifi, STATIONERY: Printer,
+  PANTRY: Coffee, OTHER: Package,
+};

@@ -64,12 +64,7 @@ export default function ExitDocumentsModal({
     window.print();
   };
 
-  const org = docData?.organization || {
-    name: "Clocked Enterprise Technologies Pvt Ltd",
-    address: "Global Tech Park, Outer Ring Road, Bellandur, Bengaluru, KA 560103",
-    email: "hr@clocked.work",
-    phone: "+91 80 4911 2000",
-  };
+  const org = docData?.organization || { name: "", address: "", email: "", phone: "" };
 
   const emp = docData?.employee || {};
   const settlement = docData?.settlement;
@@ -205,9 +200,9 @@ export default function ExitDocumentsModal({
                     <CompanyLogo name={org.name} logoUrl={org.logoUrl} size="md" className="print:[print-color-adjust:exact]" />
                     <h1 className="text-xl font-bold text-indigo-950 tracking-tight">{org.name}</h1>
                   </div>
-                  <p className="text-slate-500 text-xs mt-1 max-w-sm">{org.address}</p>
+                  {org.address && <p className="text-slate-500 text-xs mt-1 max-w-sm">{org.address}</p>}
                   <p className="text-slate-500 text-xs">
-                    Email: {org.email} • Tel: {org.phone}
+                    {[org.email && `Email: ${org.email}`, org.phone && `Tel: ${org.phone}`].filter(Boolean).join(" • ")}
                   </p>
                 </div>
                 <div className="text-right">

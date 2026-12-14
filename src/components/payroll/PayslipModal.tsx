@@ -8,6 +8,8 @@ import { Printer, Download, X, QrCode, Loader2, HelpCircle, ArrowDownCircle, Arr
 import { toast } from "sonner";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import StatementPayslip from "./StatementPayslip";
+import PayslipHtmlFrame from "./PayslipHtmlFrame";
+import { missingPayslipFields, payslipHtmlData } from "@/lib/payslipHtml";
 
 interface PayslipModalProps {
   payslip: Payslip | null;
@@ -17,6 +19,7 @@ interface PayslipModalProps {
 
 export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const htmlFrameRef = useRef<HTMLIFrameElement>(null);
   const [details, setDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -53,7 +56,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   if (!isOpen || !payslip) return null;
 
   const handlePrint = () => {
-    window.print();
+    if (htmlFrameRef.current) htmlFrameRef.current.contentWindow?.print();
+    else window.print();
   };
 
   const handleDownloadPdf = async () => {
@@ -99,7 +103,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const companyAddress =
     details?.organization?.address ||
     (template?.addressLine1 ? `${template.addressLine1}${template.addressLine2 ? ", " + template.addressLine2 : ""}` : "") ||
-    "Corporate Headquarters, Cyber City, Phase II";
+    "";
 
   const logoUrl = details?.organization?.logoUrl || template?.logoUrl || "/clocked-attendance-logo.png";
   const taxLabel = details?.organization?.taxIdentifierLabel || template?.taxIdentifierLabel || "CIN / GSTIN";
@@ -108,6 +112,9 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const headerLayout = template?.headerLayout || "SPLIT";
   // The statement layout needs the full details payload; until it loads, show the default view.
   const useStatementLayout = (template?.templateKey === "STATEMENT_CLASSIC" || template?.templateKey === "STATEMENT_YTD") && Boolean(details);
+
+  // The company's own HTML. A file without the required fields falls back to the standard layout.
+  const useHtmlLayout = template?.templateKey === "CUSTOM_HTML" && Boolean(details) && missingPayslipFields(template.customHtml).length === 0;
 
   // Section Visibility Toggles (default true if not configured)
   const showBank = template?.showBankDetails ?? true;
@@ -133,6 +140,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
   const otherAllowance = Number(details?.earnings?.find((item: any) => item.label === "Other Allowance")?.amount ?? payslip.otherAllowance ?? 0);
   const overtimeHours = Number(details?.attendance?.overtimeHours ?? (payslip as any).overtimeHours ?? 0);
   const overtimePay = Number(details?.attendance?.overtimePay ?? payslip.overtimePay ?? 0);
+  const weeklyOffWorkPay = Number((payslip as any).weeklyOffWorkPay ?? details?.earnings?.find((item: any) => item.category === "WEEKLY_OFF_WORK")?.amount ?? 0);
   const travelAllowance = Number((payslip as any).travelAllowance ?? details?.earnings?.find((item: any) => item.category === "TRAVEL_ALLOWANCE")?.amount ?? 0);
   const reimbursements = Number(details?.totals?.reimbursements ?? (payslip as any).reimbursements ?? 0);
   const shootSettlements = Array.isArray(details?.shootSettlements) ? details.shootSettlements : [];
@@ -154,7 +162,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ? details.attendance.companyLeaveList
     : (Array.isArray((payslip as any).companyLeaveList) ? (payslip as any).companyLeaveList : derivedCompanyLeaveList);
 
-  const grossSalary = Number(details?.totals?.grossSalary ?? payslip.grossSalary ?? (basicSalary + hra + transport + special + otherAllowance + overtimePay + travelAllowance));
+  const grossSalary = Number(details?.totals?.grossSalary ?? payslip.grossSalary ?? (basicSalary + hra + transport + special + otherAllowance + overtimePay + weeklyOffWorkPay + travelAllowance));
   const totalDeductions = Number(details?.totals?.totalDeductions ?? payslip.deductionsTotal ?? payslip.totalDeductions ?? 0);
   const netSalary = Number(details?.totals?.netSalary ?? payslip.netSalary ?? 0);
 
@@ -219,6 +227,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
     ...(special > 0 ? [{ label: "Special Allowance", amount: special }] : []),
     ...(otherAllowance > 0 ? [{ label: "Other Allowance", amount: otherAllowance }] : []),
     ...(overtimePay > 0 ? [{ label: `Overtime Pay (${overtimeHours} hrs)`, amount: overtimePay }] : []),
+    ...(weeklyOffWorkPay > 0 ? [{ label: "Weekly-off Work Pay", amount: weeklyOffWorkPay }] : []),
     ...(travelAllowance > 0 ? [{ label: "Location-based Travel Allowance", amount: travelAllowance }] : []),
     ...(reimbursements > 0 ? [{ label: "Approved Expense Reimbursements", amount: reimbursements }] : []),
   ];
@@ -334,8 +343,8 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Download Official PDF */}
-            <button
+            {/* Download Official PDF. The server PDF cannot draw custom HTML, so that layout saves through Print. */}
+            {!useHtmlLayout && <button
               onClick={handleDownloadPdf}
               disabled={downloadingPdf}
               className="px-3.5 py-2 rounded-xl text-white font-semibold text-xs flex items-center gap-2 shadow-sm transition hover:opacity-90 disabled:opacity-60"
@@ -348,7 +357,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 <Download className="w-4 h-4 text-white" />
               )}
               <span>{downloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
-            </button>
+            </button>}
 
             {/* Print / Save PDF via Browser */}
             <button
@@ -357,7 +366,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
               title="Print directly or save as PDF"
             >
               <Printer className="w-4 h-4 text-slate-600" />
-              <span className="hidden sm:inline">Print</span>
+              <span className="hidden sm:inline">{useHtmlLayout ? "Print / Save PDF" : "Print"}</span>
             </button>
 
             <button
@@ -371,7 +380,11 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
         </div>
 
         {/* Printable Payslip Letterhead Document */}
-        {useStatementLayout ? (
+        {useHtmlLayout ? (
+          <div className="min-w-0 overflow-x-auto">
+            <PayslipHtmlFrame frameRef={htmlFrameRef} template={template.customHtml} data={payslipHtmlData(details, { companyName, companyAddress, logoUrl })} />
+          </div>
+        ) : useStatementLayout ? (
           <div ref={printRef} className="min-w-0 text-slate-800">
             <StatementPayslip
               details={details}

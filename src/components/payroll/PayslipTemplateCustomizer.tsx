@@ -7,6 +7,8 @@ import { Palette, Upload, Sparkles, Save, RotateCcw, Printer, Building2, FileCod
 import { toast } from "sonner";
 import { confetti } from "@/lib/confetti";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import PayslipHtmlFrame from "./PayslipHtmlFrame";
+import { missingPayslipFields, PAYSLIP_FIELD_GROUPS, samplePayslipHtmlData, unknownPayslipFields } from "@/lib/payslipHtml";
 import { useAuth } from "@/context/AuthContext";
 
 interface PresetItem {
@@ -85,6 +87,21 @@ export default function PayslipTemplateCustomizer() {
   const [customHtml, setCustomHtml] = useState("");
 
   const previewPrintRef = useRef<HTMLDivElement>(null);
+  const htmlFrameRef = useRef<HTMLIFrameElement>(null);
+  const showHtmlPreview = activeTab === "CODE" && Boolean(customHtml.trim());
+  const missingFields = missingPayslipFields(customHtml);
+  const unknownFields = unknownPayslipFields(customHtml);
+
+  const loadStarterDesign = async () => {
+    try {
+      const response = await fetch("/payslip-templates/starter.html");
+      if (!response.ok) throw new Error();
+      setCustomHtml(await response.text());
+      toast.success("Starter design loaded. Press Save to use it.");
+    } catch {
+      toast.error("Could not load the starter design.");
+    }
+  };
 
   // Neutral placeholders preview layout without inventing employee records.
   const previewPeriod = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
@@ -172,6 +189,7 @@ export default function PayslipTemplateCustomizer() {
             );
             setFooterNotes(t.footerNotes || "");
             setCustomHtml(t.customHtml || "");
+            if (t.templateKey === "CUSTOM_HTML") setActiveTab("CODE");
           }
         }
       } catch (err) {
@@ -258,11 +276,16 @@ export default function PayslipTemplateCustomizer() {
   };
 
   const handleSaveTemplate = async () => {
+    if (activeTab === "CODE" && missingFields.length) {
+      toast.error(`Add ${missingFields.map((field) => `{{${field}}}`).join(" and ")} first, or every employee would get the same payslip.`);
+      return;
+    }
     setIsSaving(true);
     try {
       const payload = {
         name: templateName,
-        templateKey: activeTab === "CODE" ? "CUSTOM_HTML" : templateKey,
+        // Saving from the visual editor switches employees back to the built-in layout.
+        templateKey: activeTab === "CODE" ? "CUSTOM_HTML" : templateKey === "CUSTOM_HTML" ? "MODERN_CORPORATE" : templateKey,
         logoUrl,
         companyName,
         addressLine1,
@@ -292,6 +315,7 @@ export default function PayslipTemplateCustomizer() {
 
       const res = await payslipTemplatesApi.saveTemplate(payload);
       if (res?.success) {
+        setTemplateKey(res.data?.templateKey || payload.templateKey);
         toast.success("Corporate Payslip Template published & saved!");
         confetti({ particleCount: 50, spread: 60 });
       } else {
@@ -320,7 +344,8 @@ export default function PayslipTemplateCustomizer() {
   };
 
   const handlePrintTestPdf = () => {
-    window.print();
+    if (showHtmlPreview) htmlFrameRef.current?.contentWindow?.print();
+    else window.print();
   };
 
   if (loading) {
@@ -761,16 +786,41 @@ export default function PayslipTemplateCustomizer() {
               </h3>
 
               <p className="text-xs text-slate-500">
-                Upload a custom HTML template or edit raw template markup. Dynamic fields use standard mustache syntax:
+                Upload your own HTML or type it below; the preview updates as you go. Write a field such as <code className="font-bold text-indigo-600">{"{{employeeName}}"}</code> wherever each employee&apos;s own detail belongs. Names or amounts typed directly into the file are the same for everyone.
               </p>
 
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-mono space-y-1">
-                <p><span className="text-indigo-600 font-bold">{"{{companyName}}"}</span> - Organization Legal Name</p>
-                <p><span className="text-indigo-600 font-bold">{"{{employeeName}}"}</span> - Employee Full Name</p>
-                <p><span className="text-indigo-600 font-bold">{"{{periodLabel}}"}</span> - payroll period label</p>
-                <p><span className="text-indigo-600 font-bold">{"{{netSalary}}"}</span> - Net Disbursed Pay</p>
-                <p><span className="text-indigo-600 font-bold">{"{{netSalaryWords}}"}</span> - Amount in Words</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void loadStarterDesign()} className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Use starter design</button>
+                <a href="/payslip-templates/starter.html" download="payslip-starter.html" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Download starter file</a>
               </div>
+
+              <details className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <summary className="cursor-pointer font-semibold">All fields you can use</summary>
+                <div className="mt-2 space-y-2">
+                  {PAYSLIP_FIELD_GROUPS.map((group) => (
+                    <div key={group.title}>
+                      <p className="font-semibold text-slate-500">{group.title}</p>
+                      <p className="break-words font-mono leading-5 text-indigo-700">{group.fields.map((field) => `{{${field}}}`).join("  ")}</p>
+                    </div>
+                  ))}
+                  <div>
+                    <p className="font-semibold text-slate-500">Salary lines (repeat one row per item)</p>
+                    <p className="break-words font-mono leading-5 text-indigo-700">{"{{#earnings}} {{label}} {{amount}} {{ytd}} {{/earnings}}"}</p>
+                    <p className="break-words font-mono leading-5 text-indigo-700">{"{{#deductions}} {{label}} {{amount}} {{ytd}} {{/deductions}}"}</p>
+                  </div>
+                </div>
+              </details>
+
+              {customHtml.trim() && missingFields.length > 0 && (
+                <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+                  This file is missing {missingFields.map((field) => `{{${field}}}`).join(" and ")}, so every employee would see the same text. It cannot be saved until you add them, or use the starter design.
+                </p>
+              )}
+              {unknownFields.length > 0 && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+                  These fields do not exist and will print blank: {unknownFields.map((field) => `{{${field}}}`).join(", ")}
+                </p>
+              )}
 
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">Upload Template File (.html)</label>
@@ -779,6 +829,8 @@ export default function PayslipTemplateCustomizer() {
                   accept=".html,.htm,.hbs"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
+                    // Cleared so that choosing the same file again, after editing it, reloads it.
+                    e.target.value = "";
                     if (f) {
                       const text = await f.text();
                       setCustomHtml(text);
@@ -795,6 +847,7 @@ export default function PayslipTemplateCustomizer() {
                   rows={12}
                   value={customHtml}
                   onChange={(e) => setCustomHtml(e.target.value)}
+                  spellCheck={false}
                   placeholder="<!DOCTYPE html><html><body><h1>{{companyName}}</h1>...</body></html>"
                   className="w-full text-xs p-3 font-mono rounded-xl border border-slate-200 bg-slate-900 text-cyan-300 focus:outline-none"
                 />
@@ -814,10 +867,36 @@ export default function PayslipTemplateCustomizer() {
               <span className="text-xs text-slate-400 font-medium">Standard A4 Sheet Format</span>
             </div>
 
+            {showHtmlPreview && (
+              <div className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
+                <PayslipHtmlFrame
+                  frameRef={htmlFrameRef}
+                  template={customHtml}
+                  data={samplePayslipHtmlData(
+                    {
+                      companyName: companyName || user?.organization?.name || "Your company",
+                      companyAddress: user?.organization?.address || [addressLine1, addressLine2].filter(Boolean).join(", "),
+                      logoUrl: logoUrl || user?.organization?.logoUrl,
+                      companyEmail: contactEmail,
+                      companyPhone: contactPhone,
+                      taxLabel: taxIdentifierLabel,
+                      taxNumber: taxIdentifierValue,
+                      declaration: declarationText,
+                      signatoryName,
+                      signatoryTitle,
+                      signatureUrl: signatureImageUrl,
+                    },
+                    previewPeriod,
+                  )}
+                />
+              </div>
+            )}
+
             {/* A4 Paper Frame */}
             <div
+              hidden={showHtmlPreview}
               ref={previewPrintRef}
-              className="min-w-0 bg-white rounded-3xl p-4 sm:p-10 border border-slate-200 shadow-xl print:p-0 print:border-none print:shadow-none min-h-[750px] flex flex-col justify-between"
+              className={`min-w-0 bg-white rounded-3xl p-4 sm:p-10 border border-slate-200 shadow-xl print:p-0 print:border-none print:shadow-none min-h-[750px] flex-col justify-between ${showHtmlPreview ? "hidden" : "flex"}`}
               style={{ fontFamily: fontFamily || "Inter" }}
             >
               <div className="space-y-6">
