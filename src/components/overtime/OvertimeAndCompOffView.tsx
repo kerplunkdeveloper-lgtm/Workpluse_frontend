@@ -11,6 +11,12 @@ import DatePicker from "@/components/ui/DatePicker";
 import Modal from "@/components/ui/Modal";
 import OvertimeAllocationPanel from "@/components/overtime/OvertimeAllocationPanel";
 
+const yesterdayLocalKey = () => {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
 export default function OvertimeAndCompOffView() {
   const [balance, setBalance] = useState<number>(0);
   const [history, setHistory] = useState<any[]>([]);
@@ -395,24 +401,26 @@ export default function OvertimeAndCompOffView() {
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
           <h3 className="font-semibold text-sm text-slate-900">Overtime approval requests</h3>
-          <p className="mt-1 text-xs text-slate-500">Only actual OT punch time counts. Approval sets the maximum payable duration.</p>
+          <p className="mt-1 text-xs text-slate-500">Planned OT is counted from completed OT punches. Yesterday’s request is checked against your recorded punch-out and credited after HR approval.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] text-slate-700">
             <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold"><tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">OT eligible from</th><th className="py-3.5 px-4">Actual OT punches</th><th className="py-3.5 px-4">Requested</th><th className="py-3.5 px-4">Payroll OT</th><th className="py-3.5 px-4">Reason</th><th className="py-3.5 px-4">Status</th></tr></thead>
             <tbody className="divide-y divide-slate-100" aria-busy={loading}>
-              {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT before starting it.</td></tr> : myOvertimes.map((request) => {
+              {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT in advance or request yesterday&apos;s OT for punch verification.</td></tr> : myOvertimes.map((request) => {
+                const pastPlannedDate = Boolean(request.plannedDate && String(request.plannedDate).slice(0, 10) < todayLocalKey());
+                const pastPunchApproved = request.status === "APPROVED" && pastPlannedDate && !request.otCheckIn;
                 const sessionComplete = request.status === "APPROVED" && Boolean(request.otCheckIn && request.otCheckOut);
                 const sessionLabel = request.otCheckIn
                   ? `${formatTime(request.otCheckIn)}${request.otCheckOut ? ` – ${formatTime(request.otCheckOut)}` : " · In progress"}`
-                  : "Not started";
-                const statusLabel = request.status === "APPROVED" ? (sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
+                  : pastPunchApproved ? "Verified against attendance punches" : "Not started";
+                const statusLabel = request.status === "APPROVED" ? (pastPunchApproved ? "APPROVED · VERIFIED" : sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
                 return <tr key={request.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.plannedDate || request.attendance?.date || request.createdAt)}</td>
                   <td className="px-4 py-3.5 font-semibold text-indigo-700">{request.plannedStartTime || (request.otCheckIn ? formatTime(request.otCheckIn) : "—")}</td>
                   <td className="px-4 py-3.5 text-xs">{sessionLabel}</td>
                   <td className="px-4 py-3.5">{overtimeLabel(Number(request.requestedMinutes || 0))}</td>
-                  <td className={`px-4 py-3.5 font-semibold ${request.status === "APPROVED" && (!request.plannedStartTime || sessionComplete) ? "text-emerald-700" : "text-slate-400"}`}>{request.status !== "APPROVED" ? "Not approved yet" : request.plannedStartTime && !request.otCheckIn ? "Not started" : request.plannedStartTime && !sessionComplete ? "Session in progress" : overtimeLabel(overtimeMinutes(request))}</td>
+                  <td className={`px-4 py-3.5 font-semibold ${request.status === "APPROVED" && (!request.plannedStartTime || sessionComplete || pastPunchApproved) ? "text-emerald-700" : "text-slate-400"}`}>{request.status !== "APPROVED" ? "Not approved yet" : request.plannedStartTime && !request.otCheckIn && !pastPunchApproved ? "Not started" : request.plannedStartTime && !sessionComplete && !pastPunchApproved ? "Session in progress" : overtimeLabel(overtimeMinutes(request))}</td>
                   <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.reason || "Planned overtime"}</td>
                   <td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{statusLabel}</span></td>
                 </tr>;
@@ -480,7 +488,9 @@ export default function OvertimeAndCompOffView() {
             <div className="mb-5">
               <h2 id="overtime-request-title" className="text-lg font-bold text-slate-900">Request overtime</h2>
               <p className="mt-1 text-sm leading-5 text-slate-500">
-                Your regular shift must be completed. HR approval is required before you start the OT punch.
+                {overtimeDate < todayLocalKey()
+                  ? "For yesterday, enter the OT end time shown by your attendance punch-out. HR will verify the time and credit it after approval."
+                  : "Your regular shift must be completed. HR approval is required before you start the OT punch."}
               </p>
             </div>
             <form onSubmit={handleRequestOvertime} className="space-y-4">
@@ -491,7 +501,7 @@ export default function OvertimeAndCompOffView() {
                     type="date"
                     value={overtimeDate}
                     onChange={(event) => setOvertimeDate(event.target.value)}
-                    min={todayLocalKey()}
+                    min={yesterdayLocalKey()}
                     required
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
                   />
