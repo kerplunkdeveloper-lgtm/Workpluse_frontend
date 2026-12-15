@@ -259,8 +259,8 @@ export default function OffboardingView() {
               : "Resignation rejected",
         );
         setHrNotesInput("");
-        openExitDetails(selectedExit.id);
-        loadExits();
+        if (res.data?.id) setSelectedExit((current) => current ? { ...current, ...res.data } : res.data);
+        void loadExits();
       }
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Failed to record HR review");
@@ -1072,7 +1072,7 @@ export default function OffboardingView() {
                                 : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                             }`}
                           >
-                            Approve Resignation
+                            Approve
                           </button>
                           <button
                             type="button"
@@ -1083,7 +1083,7 @@ export default function OffboardingView() {
                                 : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                             }`}
                           >
-                            Reject Request
+                            Reject
                           </button>
                         </div>
                       </div>
@@ -1130,12 +1130,17 @@ export default function OffboardingView() {
                       </div>
 
                       <button
+                        type="button"
                         onClick={handleReviewSubmit}
                         disabled={isReviewing}
                         className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
                       >
                         {isReviewing && <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />}
-                        {isAdmin ? "Save Decision" : "Forward to Admin for Approval"}
+                        {isReviewing
+                          ? "Saving decision..."
+                          : isAdmin
+                            ? reviewAction === "APPROVE" ? "Approve Resignation" : "Reject Resignation"
+                            : "Forward to Admin for Approval"}
                       </button>
                     </div>
                     )}
