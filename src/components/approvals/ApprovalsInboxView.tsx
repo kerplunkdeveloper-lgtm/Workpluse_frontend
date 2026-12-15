@@ -152,6 +152,9 @@ const isShootCorrection = (correction: any) =>
     .toUpperCase()
     .startsWith("SHOOT:");
 
+const isPauseCorrection = (correction: any) =>
+  correction?.requestedBreakMinutes != null || correction?.requestedLunchMinutes != null;
+
 const workflowDate = (row: any, category: ApprovalCategory) => {
   const value =
     category === "CORRECTIONS"
@@ -258,6 +261,16 @@ const approvalDetail = (row: any, category: ApprovalCategory) => {
   if (category === "WORK_FROM_HOME") return `${row.reason || "No reason"}`;
   if (category === "LOANS") return `${row.type === "LOAN" ? "Loan" : "Advance"} - ${formatCurrency(Number(row.amount || 0))} - recovery ${formatCurrency(Number(row.monthlyRecovery || 0))}/month`;
   if (category === "DAYOFF") return `${DAY_KIND_LABEL[row.dayKind] || "Day off"} · ${DAY_REASON_LABEL[row.reasonType] || row.reasonType || ""} · ${row.note || "No details"}`;
+  if (isPauseCorrection(row)) {
+    const pauses = [
+      row.requestedBreakMinutes != null ? `Break ${row.requestedBreakMinutes} min` : null,
+      row.requestedLunchMinutes != null ? `Lunch ${row.requestedLunchMinutes} min` : null,
+    ].filter(Boolean).join(" · ");
+    const punches = row.requestedCheckIn || row.requestedCheckOut
+      ? ` · In ${row.requestedCheckIn ? formatTime(row.requestedCheckIn) : "—"} / Out ${row.requestedCheckOut ? formatTime(row.requestedCheckOut) : "—"}`
+      : "";
+    return `${pauses}${punches} · ${row.reason || "No reason"}`;
+  }
   return `${row.requestedCheckIn ? formatTime(row.requestedCheckIn) : "—"} / ${row.requestedCheckOut ? formatTime(row.requestedCheckOut) : "—"} · ${row.reason || "No reason"}`;
 };
 
@@ -1304,12 +1317,43 @@ export default function ApprovalsInboxView() {
                     : "No requests found for this filter.",
               )
             ) : (
+              <>
+              <section className="space-y-3 lg:hidden" aria-label="Attendance correction requests">
+                {pagedCorrections.map((corr) => (
+                  <article key={corr.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-slate-900">{personName(corr.employee)}</h3>
+                        <p className="mt-0.5 text-xs text-slate-500">{corr.employee?.employeeCode || corr.employee?.department?.name || "Employee"} · {dayOf(corr.date || corr.attendance?.date)}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${isPauseCorrection(corr) ? "bg-orange-50 text-orange-800" : isShootCorrection(corr) ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
+                        {isShootCorrection(corr) ? "Shoot time" : isPauseCorrection(corr) ? "Break correction" : "Attendance"}
+                      </span>
+                    </div>
+                    <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-700">
+                      {isPauseCorrection(corr) ? <div className="space-y-0.5">
+                        {corr.requestedBreakMinutes != null && <p><span className="font-semibold text-slate-900">Break:</span> {corr.status === "APPROVED" ? `${corr.requestedBreakMinutes} min approved` : `${corr.attendance?.breakMinutes ?? 0} → ${corr.requestedBreakMinutes} min`}</p>}
+                        {corr.requestedLunchMinutes != null && <p><span className="font-semibold text-slate-900">Lunch:</span> {corr.status === "APPROVED" ? `${corr.requestedLunchMinutes} min approved` : `${corr.attendance?.lunchMinutes ?? 0} → ${corr.requestedLunchMinutes} min`}</p>}
+                        {(corr.requestedCheckIn || corr.requestedCheckOut) && <p>In {corr.requestedCheckIn ? formatTime(corr.requestedCheckIn) : "—"} / Out {corr.requestedCheckOut ? formatTime(corr.requestedCheckOut) : "—"}</p>}
+                      </div> : <p>In {corr.requestedCheckIn ? formatTime(corr.requestedCheckIn) : "—"} / Out {corr.requestedCheckOut ? formatTime(corr.requestedCheckOut) : "—"}</p>}
+                    </div>
+                    <p className="mt-3 break-words text-xs leading-5 text-slate-600">{corr.reason || "No reason provided"}</p>
+                    <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                      {corr.status === "PENDING" ? <div className="flex w-full gap-2">
+                        <button type="button" onClick={() => handleReviewCorrection(corr.id, "APPROVED")} className="min-h-11 flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40">Approve</button>
+                        <button type="button" onClick={() => handleReviewCorrection(corr.id, "REJECTED")} className="min-h-11 flex-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30">Reject</button>
+                      </div> : <StatusBadge status={corr.status} />}
+                    </div>
+                  </article>
+                ))}
+              </section>
+              <div className="hidden lg:block">
               <TableShell
                 heads={[
                   "Employee",
                   "Date",
                   "Request type",
-                  "Requested time",
+                  "Requested change",
                   "Reason",
                   corrFilter === "PENDING" ? "Action" : "Status",
                 ]}
@@ -1323,12 +1367,17 @@ export default function ApprovalsInboxView() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-4">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${isShootCorrection(corr) ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200" : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"}`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${isShootCorrection(corr) ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200" : isPauseCorrection(corr) ? "bg-orange-50 text-orange-800 ring-1 ring-orange-200" : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"}`}
                       >
-                        {isShootCorrection(corr) ? "Shoot time" : "Attendance"}
+                        {isShootCorrection(corr) ? "Shoot time" : isPauseCorrection(corr) ? "Break correction" : "Attendance"}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                      {isPauseCorrection(corr) ? <>
+                        {corr.requestedBreakMinutes != null && <span className="mr-2"><span className="font-medium text-slate-900">Break</span> {corr.status === "APPROVED" ? `${corr.requestedBreakMinutes} min approved` : `${corr.attendance?.breakMinutes ?? 0} → ${corr.requestedBreakMinutes} min`}</span>}
+                        {corr.requestedLunchMinutes != null && <span className="mr-2"><span className="font-medium text-slate-900">Lunch</span> {corr.status === "APPROVED" ? `${corr.requestedLunchMinutes} min approved` : `${corr.attendance?.lunchMinutes ?? 0} → ${corr.requestedLunchMinutes} min`}</span>}
+                        {(corr.requestedCheckIn || corr.requestedCheckOut) && <span className="block"><span className="font-medium text-slate-900">In</span> {corr.requestedCheckIn ? formatTime(corr.requestedCheckIn) : "—"} / <span className="font-medium text-slate-900">Out</span> {corr.requestedCheckOut ? formatTime(corr.requestedCheckOut) : "—"}</span>}
+                      </> : <>
                       <span className="font-medium text-slate-900">In</span>{" "}
                       {corr.requestedCheckIn
                         ? formatTime(corr.requestedCheckIn)
@@ -1340,6 +1389,7 @@ export default function ApprovalsInboxView() {
                       {corr.requestedCheckOut
                         ? formatTime(corr.requestedCheckOut)
                         : "—"}
+                      </>}
                     </td>
                     <ReasonCell text={corr.reason} />
                     {corr.status === "PENDING" ? (
@@ -1359,6 +1409,8 @@ export default function ApprovalsInboxView() {
                   </tr>
                 ))}
               </TableShell>
+              </div>
+              </>
             )}
           </div>
         ) : activeTab === "LEAVES" ? (

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { reportsApi } from "@/lib/api";
 import { formatDate, formatTime, formatDurationMinutes, todayLocalKey } from "@/lib/utils";
-import { BarChart3, Download, Calendar, CheckCircle2, Clock, Home, XCircle, CalendarDays, Printer, Search, RefreshCw, TrendingUp } from "lucide-react";
+import { BarChart3, Download, Calendar, CheckCircle2, Clock, Home, XCircle, CalendarDays, Printer, Search, RefreshCw, TrendingUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import AttendanceReportPdfModal from "./AttendanceReportPdfModal";
 import PauseOverrunReport from "./PauseOverrunReport";
@@ -27,6 +27,8 @@ export default function ReportsView() {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [dailyStatusFilter, setDailyStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [dailyPage, setDailyPage] = useState(1);
+  const [dailyPageSize, setDailyPageSize] = useState(10);
 
   const [dailyReport, setDailyReport] = useState<any>(null);
   const [monthlyReport, setMonthlyReport] = useState<any>(null);
@@ -79,6 +81,10 @@ export default function ReportsView() {
     void loadMonthly();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    setDailyPage(1);
+  }, [selectedDate, dailyStatusFilter, searchQuery, dailyPageSize]);
 
   const handleExportDailyCSV = () => {
     const records = dailyReport?.records || dailyReport?.attendances || [];
@@ -156,6 +162,13 @@ export default function ReportsView() {
     const matchesSearch = fullName.includes(searchQuery.toLowerCase()) || code.includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
   }).sort((a: any, b: any) => byEmployeeCode(a.employee?.employeeCode, b.employee?.employeeCode));
+  const dailyPageCount = Math.ceil(dailyRecords.length / dailyPageSize);
+  const currentDailyPage = Math.min(dailyPage, Math.max(1, dailyPageCount));
+  const pageWindowStart = Math.max(1, Math.min(currentDailyPage - 2, dailyPageCount - 4));
+  const dailyPageButtons = Array.from({ length: Math.min(dailyPageCount, 5) }, (_, index) => pageWindowStart + index);
+  const dailyPageRecords = dailyRecords.slice((currentDailyPage - 1) * dailyPageSize, currentDailyPage * dailyPageSize);
+  const dailyRangeStart = dailyRecords.length ? (currentDailyPage - 1) * dailyPageSize + 1 : 0;
+  const dailyRangeEnd = Math.min(currentDailyPage * dailyPageSize, dailyRecords.length);
 
   // Filter monthly records by search
   const monthlyRecords = (monthlyReport?.report || []).filter((m: any) => {
@@ -440,7 +453,7 @@ export default function ReportsView() {
             )}
           </div>
           <span className="text-xs text-slate-500">
-            {activeTab === "DAILY" ? `${dailyRecords.length} records displayed` : `${monthlyRecords.length} staff entries`}
+            {activeTab === "DAILY" ? `Showing ${dailyRangeStart}–${dailyRangeEnd} of ${dailyRecords.length} records` : `${monthlyRecords.length} staff entries`}
           </span>
         </div>
 
@@ -476,7 +489,7 @@ export default function ReportsView() {
                     </td>
                   </tr>
                 ) : (
-                  dailyRecords.map((a: any, idx: number) => {
+                  dailyPageRecords.map((a: any, idx: number) => {
                     const empName = `${a.employee?.firstName || ""} ${a.employee?.lastName || ""}`.trim() || "Employee";
                     const isLate = a.status === "LATE";
                     const isAbsent = a.status === "ABSENT";
@@ -605,6 +618,44 @@ export default function ReportsView() {
             </table>
           )}
         </div>
+        {activeTab === "DAILY" && !loadingDaily && dailyRecords.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
+            <label className="flex items-center gap-2 text-xs text-slate-500">
+              Rows per page
+              <select
+                value={dailyPageSize}
+                onChange={(event) => setDailyPageSize(Number(event.target.value))}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-400"
+                aria-label="Rows per page"
+              >
+                {[10, 20, 40].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center gap-1.5" aria-label="Daily attendance pagination">
+              <button
+                type="button"
+                onClick={() => setDailyPage((page) => Math.max(1, page - 1))}
+                disabled={currentDailyPage <= 1}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              ><ChevronLeft className="h-3.5 w-3.5" />Previous</button>
+              {dailyPageButtons.map((page) => (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => setDailyPage(page)}
+                  aria-current={page === currentDailyPage ? "page" : undefined}
+                  className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold ${page === currentDailyPage ? "bg-indigo-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                >{page}</button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setDailyPage((page) => Math.min(dailyPageCount, page + 1))}
+                disabled={currentDailyPage >= dailyPageCount}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >Next<ChevronRight className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Printable PDF Modal ─────────────────────────────────────────── */}

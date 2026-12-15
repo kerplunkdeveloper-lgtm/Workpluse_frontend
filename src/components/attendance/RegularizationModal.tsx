@@ -5,8 +5,7 @@ import SubmitButton from "@/components/ui/SubmitButton";
 import { correctionsApi } from "@/lib/api";
 import { Attendance } from "@/types";
 import { toast } from "sonner";
-import { AlertCircle, ArrowRight, Clock, LogIn, LogOut, X } from "lucide-react";
-import { motion } from "framer-motion";
+import { AlertCircle, Clock, LogIn, LogOut, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import Modal from "@/components/ui/Modal";
 
@@ -22,6 +21,12 @@ const QUICK_REASONS = [
   "Biometric / device issue",
   "Network or app issue",
   "Client / site visit",
+];
+const PAUSE_REASONS = [
+  "Extra break taken",
+  "Break punch was missed",
+  "Break duration was recorded incorrectly",
+  "Lunch duration was recorded incorrectly",
 ];
 
 function dateKeyOf(attendanceDate: string) {
@@ -89,7 +94,12 @@ function TimeField({
   );
 }
 
-export default function RegularizationModal({
+// Keyed by record so a half-filled form never carries over to another day.
+export default function RegularizationModal(props: RegularizationModalProps) {
+  return <RegularizationForm key={props.attendance?.id || "closed"} {...props} />;
+}
+
+function RegularizationForm({
   attendance,
   isOpen,
   onClose,
@@ -97,19 +107,19 @@ export default function RegularizationModal({
 }: RegularizationModalProps) {
   const [requestedCheckIn, setRequestedCheckIn] = useState("");
   const [requestedCheckOut, setRequestedCheckOut] = useState("");
+  const [requestedBreakMinutes, setRequestedBreakMinutes] = useState("");
+  const [requestedLunchMinutes, setRequestedLunchMinutes] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
+  const hasPauseChange = requestedBreakMinutes !== "" || requestedLunchMinutes !== "";
+  const quickReasons = hasPauseChange ? PAUSE_REASONS : QUICK_REASONS;
 
   if (!isOpen || !attendance) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!requestedCheckIn && !requestedCheckOut) {
-      toast.error("Enter a corrected Punch In or Punch Out time");
-      return;
-    }
-    if (requestedCheckIn && requestedCheckOut && requestedCheckOut <= requestedCheckIn) {
-      toast.error("Punch Out must be later than Punch In");
+    if (!requestedCheckIn && !requestedCheckOut && requestedBreakMinutes === "" && requestedLunchMinutes === "") {
+      toast.error("Enter a corrected punch time or break/lunch duration");
       return;
     }
     if (!reason.trim()) {
@@ -124,6 +134,8 @@ export default function RegularizationModal({
         date: attendance.date,
         requestedCheckIn: toRequestedTimestamp(attendance.date, requestedCheckIn),
         requestedCheckOut: toRequestedTimestamp(attendance.date, requestedCheckOut),
+        requestedBreakMinutes: requestedBreakMinutes === "" ? undefined : Number(requestedBreakMinutes),
+        requestedLunchMinutes: requestedLunchMinutes === "" ? undefined : Number(requestedLunchMinutes),
         reason: reason.trim(),
       });
 
@@ -131,6 +143,8 @@ export default function RegularizationModal({
         toast.success("Regularization sent to your manager for approval");
         setRequestedCheckIn("");
         setRequestedCheckOut("");
+        setRequestedBreakMinutes("");
+        setRequestedLunchMinutes("");
         setReason("");
         onSuccess();
         onClose();
@@ -145,49 +159,34 @@ export default function RegularizationModal({
   };
 
   return (
-    <Modal>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-8"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-6 right-6 p-2 rounded-xl text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
-        >
-          <X className="w-4 h-4" />
-        </button>
+    <Modal
+      title="Fix attendance"
+      description={<>For date: <span className="font-semibold text-slate-700">{formatDate(attendance.date)}</span></>}
+      icon={<span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600"><Clock className="h-5 w-5" /></span>}
+      size="lg"
+      onClose={onClose}
+      busy={loading}
+      onSubmit={handleSubmit}
+      footer={<>
+        <button type="button" onClick={onClose} disabled={loading} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50">Cancel</button>
+        <SubmitButton className="w-full sm:w-auto" loading={loading} loadingText="Submitting…">Submit for approval</SubmitButton>
+      </>}
+    >
+      <div className="space-y-4 text-slate-900">
 
-        <div className="flex items-center gap-3 mb-6 pr-12">
-          <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200">
-            <Clock className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Fix Attendance</h3>
-            <p className="text-xs text-slate-500">
-              For date: <span className="font-semibold text-slate-700">{formatDate(attendance.date)}</span>
-            </p>
-          </div>
-        </div>
-
-        <ol className="mb-5 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-          <li className="rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700">1 Correct time</li>
-          <ArrowRight className="h-3 w-3" />
-          <li className="rounded-full bg-slate-100 px-2.5 py-1">2 Manager approves</li>
-          <ArrowRight className="h-3 w-3" />
-          <li className="rounded-full bg-slate-100 px-2.5 py-1">3 Attendance updated</li>
+        <ol aria-label="Approval workflow" className="grid grid-cols-3 gap-2 text-center text-[10px] font-semibold leading-4 sm:text-[11px]">
+          <li className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-50 px-2 py-2 text-indigo-700">1. Submit request</li>
+          <li className="flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-2 py-2 text-slate-600">2. Manager reviews</li>
+          <li className="flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-2 py-2 text-slate-600">3. Attendance updates</li>
         </ol>
 
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 mb-5 flex items-start gap-2">
+        <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">
           <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
           <span>
-            Missed a punch or the device was late? Enter only the time(s) that need fixing. Your manager reviews it before attendance changes.
+            {hasPauseChange ? "Enter the actual total pause minutes for the day. Your manager reviews the request before attendance changes." : "Missed a punch or the device recorded it incorrectly? Enter only the time that needs fixing. Your manager reviews the request before attendance changes."}
           </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TimeField
               label="Punch In"
@@ -205,44 +204,47 @@ export default function RegularizationModal({
             />
           </div>
 
+          <section aria-labelledby="pause-correction-title" className="rounded-2xl border border-orange-100 bg-orange-50/60 p-4">
+            <h4 id="pause-correction-title" className="text-sm font-semibold text-slate-900">Correct break time</h4>
+            <p className="mt-1 text-xs leading-5 text-slate-600">Enter the actual total minutes for the day. Leave blank if it does not need correction. Approval updates attendance and worked hours; original break punch timestamps remain in the event history. For today’s open session, punch out first, then request the correction.</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Break minutes <span className="font-normal text-slate-500">(recorded: {Number(attendance.breakMinutes || 0)} min)</span>
+                <input type="number" inputMode="numeric" min={0} max={1440} step={1} value={requestedBreakMinutes} onChange={(event) => setRequestedBreakMinutes(event.target.value)} placeholder="Actual total minutes" className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100" />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">Lunch minutes <span className="font-normal text-slate-500">(recorded: {Number(attendance.lunchMinutes || 0)} min)</span>
+                <input type="number" inputMode="numeric" min={0} max={1440} step={1} value={requestedLunchMinutes} onChange={(event) => setRequestedLunchMinutes(event.target.value)} placeholder="Actual total minutes" className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100" />
+              </label>
+            </div>
+          </section>
+
           <div>
-            <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+            <label htmlFor="attendance-correction-reason" className="mb-1.5 block text-[13px] font-medium text-slate-700">
               Reason <span className="text-rose-500">*</span>
             </label>
             <div className="mb-2 flex flex-wrap gap-1.5">
-              {QUICK_REASONS.map((item) => (
+              {quickReasons.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setReason(item)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${reason === item ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600 hover:border-indigo-300"}`}
+                  className={`min-h-8 rounded-full border px-2.5 py-1 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${reason === item ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600 hover:border-indigo-300"}`}
                 >
                   {item}
                 </button>
               ))}
             </div>
             <textarea
+              id="attendance-correction-reason"
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Add details for your manager..."
-              className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs resize-none text-slate-900 placeholder:text-slate-400"
+              className="w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
               required
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900"
-            >
-              Cancel
-            </button>
-            <SubmitButton loading={loading} loadingText="Submitting…">Submit for Approval</SubmitButton>
-          </div>
-        </form>
-      </motion.div>
+      </div>
     </Modal>
   );
 }

@@ -316,6 +316,8 @@ export interface AttendanceCorrection {
   employeeId: string;
   requestedCheckIn?: string;
   requestedCheckOut?: string;
+  requestedBreakMinutes?: number | null;
+  requestedLunchMinutes?: number | null;
   reason: string;
   status: RequestStatus;
   reviewNote?: string;

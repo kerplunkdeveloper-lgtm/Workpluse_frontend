@@ -569,7 +569,7 @@ export const correctionsApi = {
     const res = await api.delete(`/attendance/corrections/audit-log/${id}`);
     return res.data;
   },
-  request: async (payload: { attendanceId?: string; date?: string; requestedCheckIn?: string; requestedCheckOut?: string; reason: string }) => {
+  request: async (payload: { attendanceId?: string; date?: string; requestedCheckIn?: string; requestedCheckOut?: string; requestedBreakMinutes?: number; requestedLunchMinutes?: number; reason: string }) => {
     const res = await api.post("/attendance/corrections/request", payload);
     return res.data;
   },

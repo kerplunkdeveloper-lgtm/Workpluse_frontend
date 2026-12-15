@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { reportsApi } from "@/lib/api";
 import MonthYearPicker from "@/components/ui/MonthYearPicker";
 
-type Pause = { type: "BREAK" | "LUNCH"; startTime: string; endTime: string | null; durationMinutes: number | null };
+type Pause = { type: "BREAK" | "LUNCH"; startTime: string | null; endTime: string | null; durationMinutes: number | null; corrected?: boolean };
 type OverDay = {
   date: string;
   branchId: string | null;
@@ -124,6 +124,9 @@ export default function PauseOverrunReport() {
   const formatTime = (value: string | null) => value
     ? new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: result?.timezone || "Asia/Kolkata" }).format(new Date(value))
     : "In progress";
+  const pauseLabel = (pause: Pause) => pause.corrected
+    ? `Approved duration correction: ${(Number(pause.durationMinutes) > 0 ? "+" : "")}${pause.durationMinutes || 0} min; original punch timestamps unchanged`
+    : `${formatTime(pause.startTime)}–${formatTime(pause.endTime)}${pause.durationMinutes != null ? ` (${pause.durationMinutes} min)` : ""}`;
   const formatDate = (value: string) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 
   const resetPage = () => setPage(1);
@@ -219,7 +222,7 @@ export default function PauseOverrunReport() {
                               <td className="px-3 py-3 text-right font-semibold tabular-nums text-amber-700">{day.extraBreakMinutes} min</td>
                               <td className="whitespace-nowrap px-3 py-3 text-slate-700">{day.lunchMinutes} / {day.lunchAllowanceMinutes} + {day.lunchGraceMinutes} min</td>
                               <td className="px-3 py-3 text-right font-semibold tabular-nums text-amber-700">{day.extraLunchMinutes} min</td>
-                              <td className="min-w-56 px-3 py-2 text-slate-600">{day.pauses.length ? <ul className="space-y-1">{day.pauses.map((pause, index) => <li key={`${pause.type}-${pause.startTime}-${index}`}><span className="font-semibold">{pause.type === "BREAK" ? "Break" : "Lunch"}:</span> {formatTime(pause.startTime)}–{formatTime(pause.endTime)}{pause.durationMinutes != null ? ` (${pause.durationMinutes} min)` : ""}</li>)}</ul> : <span className="text-slate-400">No pause timestamps recorded</span>}</td>
+                              <td className="min-w-56 px-3 py-2 text-slate-600">{day.pauses.length ? <ul className="space-y-1">{day.pauses.map((pause, index) => <li key={`${pause.type}-${pause.startTime}-${index}`}><span className="font-semibold">{pause.type === "BREAK" ? "Break" : "Lunch"}:</span> {pauseLabel(pause)}</li>)}</ul> : <span className="text-slate-400">No pause timestamps recorded</span>}</td>
                             </tr>)}</tbody>
                           </table>
                         </div>
@@ -256,7 +259,7 @@ export default function PauseOverrunReport() {
                             <td className="px-3 py-3 text-right font-semibold tabular-nums text-amber-700">{day.extraBreakMinutes} min</td>
                             <td className="whitespace-nowrap px-3 py-3 text-slate-700">{day.lunchMinutes} / {day.lunchAllowanceMinutes} + {day.lunchGraceMinutes} min</td>
                             <td className="px-3 py-3 text-right font-semibold tabular-nums text-amber-700">{day.extraLunchMinutes} min</td>
-                            <td className="min-w-56 px-3 py-2 text-slate-600">{day.pauses.length ? <ul className="space-y-1">{day.pauses.map((pause, index) => <li key={`${pause.type}-${pause.startTime}-${index}`}><span className="font-semibold">{pause.type === "BREAK" ? "Break" : "Lunch"}:</span> {formatTime(pause.startTime)}–{formatTime(pause.endTime)}{pause.durationMinutes != null ? ` (${pause.durationMinutes} min)` : ""}</li>)}</ul> : <span className="text-slate-400">No pause timestamps recorded</span>}</td>
+                            <td className="min-w-56 px-3 py-2 text-slate-600">{day.pauses.length ? <ul className="space-y-1">{day.pauses.map((pause, index) => <li key={`${pause.type}-${pause.startTime}-${index}`}><span className="font-semibold">{pause.type === "BREAK" ? "Break" : "Lunch"}:</span> {pauseLabel(pause)}</li>)}</ul> : <span className="text-slate-400">No pause timestamps recorded</span>}</td>
                           </tr>)}</tbody>
                         </table>
                       </div>
