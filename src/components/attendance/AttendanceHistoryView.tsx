@@ -284,7 +284,7 @@ const attendanceStatusLabel = (row: Attendance) => {
 const pauseSummary = (row: Attendance, kind: "BREAK" | "LUNCH", minutes: number, now = Date.now()) => {
   const starts = row.events?.filter((event) => event.type === `${kind}_START`) || [];
   const start = starts[starts.length - 1];
-  if (!start) return "—";
+  if (!start) return minutes > 0 ? `${formatHm(minutes)} · Corrected total` : "—";
   const ends = row.events?.filter((event) => event.type === `${kind}_END` && new Date(event.timestamp) >= new Date(start.timestamp)) || [];
   if (ends.length) return `${formatTime(start.timestamp)} · ${formatHm(minutes)}`;
   return `${formatTime(start.timestamp)} · Active ${formatClock(Math.max(0, now - new Date(start.timestamp).getTime()))}`;
@@ -695,7 +695,7 @@ useEffect(() => {
                 aria-selected={selected}
                 onClick={() => setFilters({ status: s.value })}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selected ? "keep-white bg-slate-900 shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  selected ? "!bg-slate-900 !text-white shadow-sm" : "!text-slate-700 hover:bg-slate-100 hover:!text-slate-900"
                 }`}
               >
                 {s.value !== "ALL" && <span className={`h-1.5 w-1.5 rounded-full ${statusMeta(s.value).dot}`} />}
@@ -807,7 +807,7 @@ useEffect(() => {
                 <thead className="bg-slate-50/90 text-[10px] uppercase tracking-[0.14em] text-slate-500">
                   <tr>
                     <th className="w-[16%] px-5 py-3 font-semibold">Date</th>
-                    <th className="w-[21%] px-4 py-3 font-semibold">Requested time</th>
+                    <th className="w-[21%] px-4 py-3 font-semibold">Requested change</th>
                     <th className="w-[39%] px-4 py-3 font-semibold">Reason</th>
                     <th className="w-[24%] px-4 py-3 font-semibold">Status</th>
                   </tr>
@@ -820,7 +820,7 @@ useEffect(() => {
                     return (
                       <tr key={request.id} className="align-middle hover:bg-slate-50/70">
                         <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-700">{prettyRange(recordDateKey({ date: request.attendance?.date || request.date || request.createdAt }), undefined)}</td>
-                        <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600"><span className="font-medium text-slate-900">In</span> {formatTime(request.requestedCheckIn)} <span className="mx-1 text-slate-300">/</span> <span className="font-medium text-slate-900">Out</span> {formatTime(request.requestedCheckOut)}</td>
+                        <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">{request.requestedCheckIn || request.requestedCheckOut ? <><span className="font-medium text-slate-900">In</span> {formatTime(request.requestedCheckIn)} <span className="mx-1 text-slate-300">/</span> <span className="font-medium text-slate-900">Out</span> {formatTime(request.requestedCheckOut)}</> : null}{request.requestedBreakMinutes != null && <span className="block"><span className="font-medium text-orange-800">Break</span> {request.requestedBreakMinutes} min</span>}{request.requestedLunchMinutes != null && <span className="block"><span className="font-medium text-orange-800">Lunch</span> {request.requestedLunchMinutes} min</span>}</td>
                         <td className="px-4 py-4"><ReasonCell text={reason} maxW="max-w-[320px]" /></td>
                         <td className="px-4 py-4"><span className={`inline-flex rounded-lg px-2.5 py-1 text-[11px] font-semibold ring-1 ${statusClass}`}>{requestStatus.replace(/_/g, " ")}</span>{request.reviewNote && <p className="mt-1 max-w-[180px] truncate text-[11px] text-slate-500" title={request.reviewNote}>Review: {request.reviewNote}</p>}</td>
                       </tr>

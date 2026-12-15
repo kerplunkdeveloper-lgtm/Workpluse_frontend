@@ -52,11 +52,11 @@ export default function CompanyLogoSetting() {
   };
 
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
       <CompanyLogo name={name} logoUrl={logoUrl} size="lg" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-900">Company logo</p>
-        <p className="text-xs text-slate-500">Shown on the dashboard, sidebar and payslips. PNG, JPG or WEBP, up to 1 MB. A square image works best.</p>
+        <p className="text-xs text-slate-500">PNG, JPG or WEBP, up to 1 MB. A square image works best.</p>
       </div>
       <div className="flex gap-2">
         <button

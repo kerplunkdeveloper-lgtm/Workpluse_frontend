@@ -1,18 +1,23 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { authApi, billingApi, orgApi, employeesApi } from "@/lib/api";
 import {
-  Settings,
+  Building2,
   Check,
-  Loader2,
-  FileText,
-  Save,
-  Building,
-  Shield,
+  CreditCard,
   Download,
+  FileText,
   Globe,
+  KeyRound,
+  Loader2,
+  Lock,
+  Plug,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import PhoneInput, { getCountryCodeFromPhone, sanitizePhone, toE164, validatePhone, type CountryCode } from "@/components/ui/PhoneInput";
@@ -24,6 +29,8 @@ import AdminTwoFactorPolicy from "@/components/settings/AdminTwoFactorPolicy";
 import { confirmDialog } from "@/components/ui/confirmDialog";
 import CompanyLogoSetting from "@/components/settings/CompanyLogoSetting";
 import Select from "@/components/ui/Select";
+import CompanyLogo from "@/components/ui/CompanyLogo";
+import { Field, SettingsCard, Switch, inputClass, primaryButtonClass } from "@/components/settings/SettingsUI";
 import BiometricSettings from "@/components/settings/BiometricSettings";
 import EmployeeDocumentRequirementsSetting from "@/components/settings/EmployeeDocumentRequirementsSetting";
 
@@ -39,8 +46,45 @@ const COMMON_TIMEZONES: [string, string][] = [
   ["UTC", "UTC"],
 ];
 
-export default function SubscriptionSettingsView() {
+type TabId = "general" | "people" | "security" | "integrations" | "billing";
+
+// Older links point at individual sections; each one opens the tab that now holds it.
+const TAB_FOR_HASH: Record<string, TabId> = {
+  general: "general", company: "general", timezone: "general",
+  people: "people", documents: "people",
+  security: "security", sso: "security",
+  integrations: "integrations", biometric: "integrations", webhooks: "integrations",
+  billing: "billing", plans: "billing", overview: "billing",
+};
+
+export default function SubscriptionSettingsView({ setupChecklist, onUnlock }: { setupChecklist?: ReactNode; onUnlock?: () => void }) {
   const { user, refreshUser } = useAuth();
+  const isLocked = Boolean(user?.planLocked || user?.organization?.planLocked);
+  // A workspace that cannot be used until it is paid for opens straight on billing.
+  const [tab, setTab] = useState<TabId>(isLocked || user?.entitlement?.allowApp === false ? "billing" : "general");
+
+  useEffect(() => {
+    const fromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const target = params.has("checkout") || params.has("billing") ? "billing" : TAB_FOR_HASH[window.location.hash.slice(1)];
+      if (target) setTab(target);
+    };
+    queueMicrotask(fromUrl);
+    window.addEventListener("hashchange", fromUrl);
+    return () => window.removeEventListener("hashchange", fromUrl);
+  }, []);
+
+  // On phones the tab bar scrolls sideways; keep the open tab visible.
+  useEffect(() => {
+    const active = document.getElementById(`settings-tab-${tab}`);
+    const bar = active?.parentElement;
+    if (active && bar) bar.scrollTo({ left: active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2 });
+  }, [tab]);
+
+  const openTab = (next: TabId) => {
+    setTab(next);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}#${next}`);
+  };
   const [plans, setPlans] = useState<SubscriptionPlanOption[]>([]);
   const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
   const [couponCode, setCouponCode] = useState("");
@@ -362,390 +406,343 @@ export default function SubscriptionSettingsView() {
     }
   };
 
-  return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-12">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-          <Settings className="w-7 h-7 text-indigo-600" />
-          Settings
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Manage your SaaS license tier, employee quota, enterprise security features, and company profile.
-        </p>
-      </div>
+  const hasApiAccess = Boolean(user?.features?.hasApiAccess);
+  const isAdmin = user?.role === "COMPANY_ADMIN" || user?.role === "SUPER_ADMIN";
+  const tabs: { id: TabId; label: string; icon: typeof Building2 }[] = [
+    { id: "general", label: "General", icon: Building2 },
+    { id: "people", label: "People", icon: Users },
+    { id: "security", label: "Security", icon: ShieldCheck },
+    ...(hasApiAccess ? [{ id: "integrations" as TabId, label: "Integrations", icon: Plug }] : []),
+    { id: "billing", label: "Plan & billing", icon: CreditCard },
+  ];
+  const panel = (id: TabId) => ({ role: "tabpanel", id: `settings-panel-${id}`, "aria-labelledby": `settings-tab-${id}`, hidden: tab !== id });
 
-      <div className="space-y-6">
-        <div className="min-w-0 space-y-8">
-      {/* Current Active Plan Overview Card */}
-      <div id="overview" className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-indigo-50 to-sky-50 rounded-bl-full opacity-60 pointer-events-none" />
-        <div className="flex flex-wrap items-center justify-between gap-6 relative">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wide">
-                {currentPlan.replace(/_/g, " ")}
-              </span>
-              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1.5 ${
-                entitlement?.allowApp === false
-                  ? "text-rose-700 bg-rose-50 border-rose-200"
-                  : statusLabel === "Trial" || statusLabel === "Grace period" || statusLabel === "Canceled"
-                    ? "text-amber-800 bg-amber-50 border-amber-200"
-                    : "text-emerald-700 bg-emerald-50 border-emerald-200"
-              }`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-current inline-block" />
-                {statusLabel}
+  const statusTone =
+    entitlement?.allowApp === false
+      ? "bg-rose-400"
+      : ["Trial", "Grace period", "Canceled", "Payment due"].includes(statusLabel)
+        ? "bg-amber-300"
+        : "bg-emerald-400";
+  const seatsFree = Math.max(0, maxEmployees - activeEmployeesCount);
+  const orgName = user?.organization?.name || "Your company";
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+      {/* Workspace header */}
+      <header className="hero-timekeeper relative overflow-hidden rounded-3xl p-6 shadow-lg sm:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <CompanyLogo name={orgName} logoUrl={user?.organization?.logoUrl} size="lg" className="ring-2 ring-white/20" />
+            <div className="min-w-0">
+              <p className="keep-white text-[11px] font-semibold uppercase tracking-[0.2em] opacity-70">Workspace settings</p>
+              <h1 className="keep-white mt-1 truncate text-2xl font-bold tracking-tight">{orgName}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="keep-white inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  {planLabel(currentPlan)}
+                </span>
+                <span className="keep-white inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1">
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusTone}`} aria-hidden="true" />
+                  {statusLabel}
+                </span>
+                {isLocked && onUnlock && (
+                  <button type="button" onClick={onUnlock} className="keep-white inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-1">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Unlock workspace
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full rounded-2xl border border-white/15 bg-white/10 p-4 lg:w-80">
+            <div className="keep-white flex items-baseline justify-between">
+              <span className="text-xs font-medium opacity-80">Employee seats</span>
+              <span className="text-lg font-bold tabular-nums">
+                {activeEmployeesCount}
+                <span className="text-sm font-medium opacity-60"> / {maxEmployees}</span>
               </span>
             </div>
-            <h2 className="text-xl font-semibold text-slate-900">
-              {user?.organization?.name || "Clocked Global Technologies"}
-            </h2>
-            <p className="text-xs text-slate-500 max-w-lg leading-relaxed">
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-label="Seats used" aria-valuenow={usagePercentage} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300 transition-all duration-500" style={{ width: `${usagePercentage}%` }} />
+            </div>
+            <p className="keep-white mt-2 text-xs opacity-70">{seatsFree} {seatsFree === 1 ? "seat" : "seats"} available</p>
+          </div>
+        </div>
+      </header>
+
+      {/* Section tabs */}
+      <div role="tablist" aria-label="Settings sections" className="relative flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-100 p-1">
+        {tabs.map(({ id, label, icon: Icon }) => {
+          const selected = tab === id;
+          return (
+            <button
+              key={id}
+              id={`settings-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`settings-panel-${id}`}
+              onClick={() => openTab(id)}
+              className={`inline-flex min-h-11 flex-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${selected ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900"}`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* General */}
+      <div {...panel("general")} className="space-y-6">
+        {setupChecklist}
+        <form onSubmit={handleOrgSubmit}>
+          <SettingsCard
+            id="company"
+            icon={<Building2 className="h-5 w-5" />}
+            title="Company profile"
+            description="Your official company name, logo, billing contact and address. These appear across the app and on payslips."
+            footer={
+              <button type="submit" disabled={isSavingOrg} className={primaryButtonClass}>
+                {isSavingOrg ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {isSavingOrg ? "Saving..." : "Save company profile"}
+              </button>
+            }
+          >
+            <CompanyLogoSetting />
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Organization name" htmlFor="org-name">
+                <input id="org-name" type="text" required value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} className={inputClass} placeholder="Clocked Global Technologies" />
+              </Field>
+              <Field label="Billing email" htmlFor="org-email">
+                <input id="org-email" type="email" value={orgForm.email} onChange={(e) => setOrgForm({ ...orgForm, email: e.target.value })} className={inputClass} placeholder="billing@company.com" />
+              </Field>
+              <Field label="Phone number">
+                <PhoneInput value={orgForm.phone} onChange={(digits) => setOrgForm({ ...orgForm, phone: digits })} countryCode={orgPhoneCountryCode} onCountryCodeChange={setOrgPhoneCountryCode} />
+              </Field>
+              <Field label="Tax ID / VAT number" htmlFor="org-tax">
+                <input id="org-tax" type="text" value={orgForm.taxId} onChange={(e) => setOrgForm({ ...orgForm, taxId: e.target.value })} className={inputClass} placeholder="US-123456789" />
+              </Field>
+              <Field label="Office address" htmlFor="org-address" className="md:col-span-2">
+                <input id="org-address" type="text" value={orgForm.address} onChange={(e) => setOrgForm({ ...orgForm, address: e.target.value })} className={inputClass} placeholder="100 Innovation Drive, Suite 400, San Francisco, CA 94103" />
+              </Field>
+            </div>
+          </SettingsCard>
+        </form>
+
+        <form onSubmit={handleOrgSubmit}>
+          <SettingsCard
+            id="timezone"
+            icon={<Globe className="h-5 w-5" />}
+            title="Timezone & region"
+            description="Sets the clock your attendance, late marks and dashboard charts run on."
+            footer={
+              <button type="submit" disabled={isSavingOrg} className={primaryButtonClass}>
+                {isSavingOrg ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {isSavingOrg ? "Saving..." : "Save timezone"}
+              </button>
+            }
+          >
+            <Field label="Company timezone" htmlFor="org-timezone" className="max-w-md" hint="Attendance days, punch-in times, late marks and the dashboard punch-in chart all use this timezone. Changes can take a few minutes to apply. Past attendance keeps the date it was recorded with.">
+              <Select id="org-timezone" value={orgForm.timezone} onChange={(e) => setOrgForm({ ...orgForm, timezone: e.target.value })} className={inputClass}>
+                {COMMON_TIMEZONES.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+                {!COMMON_TIMEZONES.some(([value]) => value === orgForm.timezone) && <option value={orgForm.timezone}>{orgForm.timezone}</option>}
+              </Select>
+            </Field>
+          </SettingsCard>
+        </form>
+      </div>
+
+      {/* People */}
+      <div {...panel("people")} className="space-y-6">
+        <EmployeeDocumentRequirementsSetting />
+      </div>
+
+      {/* Security */}
+      <div {...panel("security")} className="space-y-6">
+        {user?.role === "COMPANY_ADMIN" && (
+          <div id="security" className="scroll-mt-24">
+            <AdminTwoFactorPolicy />
+          </div>
+        )}
+        {isAdmin && (
+          <form onSubmit={handleSsoSubmit}>
+            <SettingsCard
+              id="sso"
+              icon={<KeyRound className="h-5 w-5" />}
+              title="Enterprise single sign-on"
+              description="Connect any OpenID Connect provider. Client secrets are encrypted on the server."
+              footer={
+                <button type="submit" disabled={isSavingSso} className={primaryButtonClass}>
+                  {isSavingSso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Save SSO settings
+                </button>
+              }
+            >
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Company SSO</p>
+                  <p className="text-xs text-slate-500">Let people sign in with your identity provider.</p>
+                </div>
+                <Switch label="Enable company SSO for this workspace" checked={ssoForm.enabled} onChange={(enabled) => setSsoForm({ ...ssoForm, enabled })} />
+              </div>
+              <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="Issuer URL" htmlFor="sso-issuer" hint="Use your identity provider URL, not your company website.">
+                  <input id="sso-issuer" type="url" required={ssoForm.enabled} value={ssoForm.issuer} onChange={(e) => setSsoForm({ ...ssoForm, issuer: e.target.value })} placeholder="https://idp.example.com" className={inputClass} />
+                </Field>
+                <Field label="OIDC client ID" htmlFor="sso-client">
+                  <input id="sso-client" required={ssoForm.enabled} value={ssoForm.clientId} onChange={(e) => setSsoForm({ ...ssoForm, clientId: e.target.value })} placeholder="OIDC client ID" className={inputClass} />
+                </Field>
+                <Field label="OIDC client secret" htmlFor="sso-secret">
+                  <input id="sso-secret" type="password" value={ssoForm.clientSecret} onChange={(e) => setSsoForm({ ...ssoForm, clientSecret: e.target.value })} placeholder="Leave blank to keep the saved secret" className={inputClass} autoComplete="new-password" />
+                </Field>
+                <Field label="Allowed email domain" htmlFor="sso-domain" hint="Example: company.com (without @).">
+                  <input id="sso-domain" required={ssoForm.enabled} value={ssoForm.emailDomain} onChange={(e) => setSsoForm({ ...ssoForm, emailDomain: e.target.value })} placeholder="company.com" className={inputClass} />
+                </Field>
+              </div>
+              <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+                <p className="text-xs font-semibold text-indigo-900">Add this callback URL to your provider&apos;s allowed redirect URLs</p>
+                <code className="mt-2 block break-all rounded-lg border border-indigo-100 bg-white px-3 py-2 font-mono text-xs text-slate-800">{ssoCallbackUrl || "Configure BACKEND_PUBLIC_URL on the API"}</code>
+              </div>
+            </SettingsCard>
+          </form>
+        )}
+      </div>
+
+      {/* Integrations */}
+      {hasApiAccess && (
+        <div {...panel("integrations")} className="space-y-6">
+          <BiometricSettings />
+          <div id="webhooks" className="scroll-mt-24">
+            <WebhooksSettings />
+          </div>
+        </div>
+      )}
+
+      {/* Plan & billing */}
+      <div {...panel("billing")} className="space-y-6">
+        <section id="overview" aria-label="Current plan" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Current plan</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">{planLabel(currentPlan)}</p>
+            <p className="mt-1 max-w-xl text-[13px] leading-6 text-slate-500">
               {entitlement?.message ||
                 (statusLabel === "Trial"
                   ? `${trialDaysLabel(trialDaysRemaining(entitlement, user?.organization))}. Paid plans unlock after checkout.`
                   : "GPS attendance, payroll, and people operations for this workspace.")}
             </p>
-            {["STARTER", "PROFESSIONAL", "ENTERPRISE"].includes(currentPlan) && statusLabel !== "Canceled" && entitlement?.allowApp !== false && (
+          </div>
+          {["STARTER", "PROFESSIONAL", "ENTERPRISE"].includes(currentPlan) && statusLabel !== "Canceled" && entitlement?.allowApp !== false && (
+            <button type="button" onClick={handleCancel} disabled={cancelling} className="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50">
+              {cancelling ? "Canceling…" : "Cancel subscription at period end"}
+            </button>
+          )}
+        </section>
+
+        <div id="plans" className="flex scroll-mt-24 flex-col items-center space-y-4 pt-4 text-center">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Choose your plan</h2>
+            <p className="mt-1 text-[13px] text-slate-500">Scale as your team grows. Save 20% with annual billing.</p>
+          </div>
+          <div className="inline-flex gap-1 rounded-full border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Billing cycle">
+            {(["MONTHLY", "ANNUAL"] as const).map((cycle) => (
               <button
+                key={cycle}
                 type="button"
-                onClick={handleCancel}
-                disabled={cancelling}
-                className="mt-2 text-xs font-semibold text-rose-600 hover:text-rose-800 disabled:opacity-50"
+                aria-pressed={billingCycle === cycle}
+                onClick={() => setBillingCycle(cycle)}
+                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${billingCycle === cycle ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900"}`}
               >
-                {cancelling ? "Canceling…" : "Cancel subscription at period end"}
+                {cycle === "MONTHLY" ? "Monthly" : "Annual · save 20%"}
               </button>
-            )}
-          </div>
-
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs min-w-[260px]">
-            <div className="flex justify-between font-medium">
-              <span className="text-slate-500">Employee Capacity:</span>
-              <span className="font-bold text-slate-900">{activeEmployeesCount} / {maxEmployees}</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
-                style={{ width: `${usagePercentage}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>{activeEmployeesCount} Active Employees</span>
-              <span>{Math.max(0, maxEmployees - activeEmployeesCount)} Seats Free</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Organization Profile */}
-      <div id="company" className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
-            <Building className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Company & Organization Profile</h3>
-            <p className="text-xs text-slate-500">Update your official company name, billing contact email, and address</p>
-          </div>
-        </div>
-
-        <CompanyLogoSetting />
-        <EmployeeDocumentRequirementsSetting />
-
-        <form onSubmit={handleOrgSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[13px] font-medium text-slate-700">Organization Name</label>
-              <input
-                type="text"
-                required
-                value={orgForm.name}
-                onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900 placeholder-slate-400"
-              placeholder="Clocked Global Technologies"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[13px] font-medium text-slate-700">Billing Email Address</label>
-              <input
-                type="email"
-                value={orgForm.email}
-                onChange={(e) => setOrgForm({ ...orgForm, email: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900 placeholder-slate-400"
-                placeholder="billing@company.com"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[13px] font-medium text-slate-700">Phone Number</label>
-              <PhoneInput value={orgForm.phone} onChange={(digits) => setOrgForm({ ...orgForm, phone: digits })} countryCode={orgPhoneCountryCode} onCountryCodeChange={setOrgPhoneCountryCode} />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[13px] font-medium text-slate-700">Tax ID / VAT Number</label>
-              <input
-                type="text"
-                value={orgForm.taxId}
-                onChange={(e) => setOrgForm({ ...orgForm, taxId: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900 placeholder-slate-400"
-                placeholder="US-123456789"
-              />
-            </div>
-            <div className="md:col-span-2 space-y-1.5">
-              <label className="text-[13px] font-medium text-slate-700">Official Office Address</label>
-              <input
-                type="text"
-                value={orgForm.address}
-                onChange={(e) => setOrgForm({ ...orgForm, address: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900 placeholder-slate-400"
-                placeholder="100 Innovation Drive, Suite 400, San Francisco, CA 94103"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSavingOrg}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-xs flex items-center gap-2 transition disabled:opacity-60"
-            >
-              {isSavingOrg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {isSavingOrg ? "Saving..." : "Save Organization Profile"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Timezone & region */}
-      <div id="timezone" className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-2xl bg-sky-50 text-sky-600">
-            <Globe className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Timezone & region</h3>
-            <p className="text-xs text-slate-500">Sets the clock your attendance, late marks and dashboard charts run on</p>
-          </div>
-        </div>
-        <form onSubmit={handleOrgSubmit} className="space-y-4">
-          <div className="space-y-1.5 max-w-md">
-            <label htmlFor="org-timezone" className="text-[13px] font-medium text-slate-700">Company timezone</label>
-            <Select
-              id="org-timezone"
-              value={orgForm.timezone}
-              onChange={(e) => setOrgForm({ ...orgForm, timezone: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900"
-            >
-              {COMMON_TIMEZONES.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-              {!COMMON_TIMEZONES.some(([value]) => value === orgForm.timezone) && (
-                <option value={orgForm.timezone}>{orgForm.timezone}</option>
-              )}
-            </Select>
-            <p className="text-[11px] text-slate-500">
-              Attendance days, punch-in times, late marks and the dashboard punch-in chart all use this timezone. Changes can take a few minutes to apply. Past attendance keeps the date it was recorded with.
-            </p>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={isSavingOrg}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-xs flex items-center gap-2 transition disabled:opacity-60"
-            >
-              {isSavingOrg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {isSavingOrg ? "Saving..." : "Save timezone"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {user?.role === "COMPANY_ADMIN" || user?.role === "SUPER_ADMIN" ? (
-        <div id="sso" className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-            <div className="p-2.5 rounded-2xl bg-violet-50 text-violet-600"><Shield className="w-5 h-5" /></div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">Enterprise single sign-on</h3>
-              <p className="text-xs text-slate-500">Connect any OpenID Connect provider. Client secrets are encrypted on the server.</p>
-            </div>
-          </div>
-          <form onSubmit={handleSsoSubmit} className="space-y-4">
-            <label className="flex items-center gap-3 text-sm font-semibold text-slate-700">
-              <input type="checkbox" checked={ssoForm.enabled} onChange={(e) => setSsoForm({ ...ssoForm, enabled: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
-              Enable company SSO for this workspace
-            </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="space-y-1.5 text-[13px] font-medium text-slate-700">
-                Issuer URL
-                <input type="url" required={ssoForm.enabled} value={ssoForm.issuer} onChange={(e) => setSsoForm({ ...ssoForm, issuer: e.target.value })} placeholder="https://idp.example.com" className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900" />
-                <span className="block text-[11px] font-normal text-slate-500">Use your identity provider URL, not your company website.</span>
-              </label>
-              <label className="space-y-1.5 text-[13px] font-medium text-slate-700">
-                OIDC client ID
-                <input required={ssoForm.enabled} value={ssoForm.clientId} onChange={(e) => setSsoForm({ ...ssoForm, clientId: e.target.value })} placeholder="OIDC client ID" className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900" />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-medium text-slate-700">
-                OIDC client secret
-                <input type="password" value={ssoForm.clientSecret} onChange={(e) => setSsoForm({ ...ssoForm, clientSecret: e.target.value })} placeholder="Leave blank to keep the saved secret" className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900" autoComplete="new-password" />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-medium text-slate-700">
-                Allowed email domain
-                <input required={ssoForm.enabled} value={ssoForm.emailDomain} onChange={(e) => setSsoForm({ ...ssoForm, emailDomain: e.target.value })} placeholder="company.com" className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900" />
-                <span className="block text-[11px] font-normal text-slate-500">Example: company.com (without @).</span>
-              </label>
-            </div>
-            <p className="rounded-xl border border-violet-100 bg-violet-50 px-3.5 py-3 text-[11px] leading-5 text-violet-900">
-              Add this callback URL to the identity provider&apos;s allowed redirect URLs: <code className="break-all rounded bg-white px-1.5 py-0.5 font-mono">{ssoCallbackUrl || "Configure BACKEND_PUBLIC_URL on the API"}</code>
-            </p>
-            <div className="flex justify-end"><button type="submit" disabled={isSavingSso} className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60">{isSavingSso ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}Save SSO Settings</button></div>
-          </form>
-        </div>
-      ) : null}
-
-      {/* Billing Cycle Switcher */}
-      <div id="plans" className="scroll-mt-24 flex flex-col items-center text-center space-y-3 pt-4">
-        <h3 className="text-base font-semibold text-slate-900">Choose Your Subscription Tier</h3>
-        <p className="text-xs text-slate-500 max-w-md">
-          Scale effortlessly as your workforce grows. Save 20% with annual billing.
-        </p>
-
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-white border border-slate-200 shadow-xs text-xs font-semibold">
-          <button
-            onClick={() => setBillingCycle("MONTHLY")}
-            className={`px-4 py-1.5 rounded-lg transition ${
-              billingCycle === "MONTHLY" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Monthly Billing
-          </button>
-          <button
-            onClick={() => setBillingCycle("ANNUAL")}
-            className={`px-4 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
-              billingCycle === "ANNUAL" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <span>Annual Billing</span>
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            value={couponCode}
-            onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setOfferQuotes(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter") void checkOffer(); }}
-            placeholder="Offer code (optional)"
-            maxLength={40}
-            className="w-52 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            aria-label="Offer code"
-          />
-          <button
-            type="button"
-            onClick={() => void checkOffer()}
-            disabled={!couponCode.trim() || checkingOffer}
-            className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-40"
-          >
-            {checkingOffer ? "Checking…" : "Apply"}
-          </button>
-          <span className="text-xs text-slate-500">Try WELCOME20 or ANNUAL20</span>
-        </div>
-        {offerQuotes && (
-          <ul className="basis-full space-y-1 text-xs" aria-live="polite">
-            {offerQuotes.map((q) => (
-              <li key={q.plan} className={q.ok ? "text-emerald-700" : "text-slate-400"}>{q.ok ? "✓ " : "✗ "}{q.text}</li>
             ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Plan Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        {plans.length === 0 && (
-          <div className="md:col-span-2 xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Subscription plans are currently unavailable. Please try again later.
           </div>
-        )}
-        {plans.map((p) => {
-          const isSelected = currentPlan === p.id;
-          const price = billingCycle === "MONTHLY" ? p.priceMonthly : p.priceAnnual;
-          return (
-            <div
-              key={p.id}
-              className={`bg-white rounded-3xl p-6 border flex flex-col justify-between transition-all duration-200 relative shadow-xs hover:shadow-md ${
-                p.popular
-                  ? "border-indigo-500 shadow-md ring-1 ring-indigo-500/30"
-                  : isSelected
-                  ? "border-emerald-500 ring-1 ring-emerald-500/30"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
-            >
-              {p.popular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-bold uppercase tracking-wider shadow">
-                  Most Popular
-                </div>
-              )}
-              {isSelected && (
-                <div className="absolute -top-3 right-4 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider shadow">
-                  Active
-                </div>
-              )}
+          <div className="flex w-full max-w-sm items-center gap-2">
+            <input
+              value={couponCode}
+              onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setOfferQuotes(null); }}
+              onKeyDown={(e) => { if (e.key === "Enter") void checkOffer(); }}
+              placeholder="Offer code (optional)"
+              maxLength={40}
+              className={`${inputClass} min-w-0 flex-1 uppercase`}
+              aria-label="Offer code"
+            />
+            <button type="button" onClick={() => void checkOffer()} disabled={!couponCode.trim() || checkingOffer} className={primaryButtonClass}>
+              {checkingOffer ? "Checking…" : "Apply"}
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">Try WELCOME20 or ANNUAL20</p>
+          {offerQuotes && (
+            <ul className="space-y-1 text-xs" aria-live="polite">
+              {offerQuotes.map((q) => (
+                <li key={q.plan} className={q.ok ? "text-emerald-700" : "text-slate-500"}>{q.ok ? "✓ " : "✗ "}{q.text}</li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-              <div className="space-y-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-                    {p.badge}
-                  </span>
-                  <h4 className="text-lg font-bold text-slate-900 mt-0.5">{p.name}</h4>
-                  <p className="text-xs text-slate-500 mt-1 min-h-[40px] leading-relaxed">{p.description}</p>
-                </div>
+        <div className="grid grid-cols-1 gap-5 pt-2 sm:grid-cols-2 xl:grid-cols-4">
+          {plans.length === 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 sm:col-span-2 xl:col-span-4">
+              Subscription plans are currently unavailable. Please try again later.
+            </div>
+          )}
+          {plans.map((p) => {
+            const isSelected = currentPlan === p.id;
+            const price = billingCycle === "MONTHLY" ? p.priceMonthly : p.priceAnnual;
+            return (
+              <article
+                key={p.id}
+                className={`relative flex flex-col rounded-2xl border bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-lg ${p.popular ? "border-indigo-500 shadow-lg ring-1 ring-indigo-500/40" : isSelected ? "border-emerald-500 shadow-sm ring-1 ring-emerald-500/30" : "border-slate-200 shadow-sm"}`}
+              >
+                {p.popular && <span className="keep-white absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-indigo-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider shadow">Most popular</span>}
+                {isSelected && <span className="keep-white absolute -top-3 right-4 rounded-full bg-emerald-700 px-3 py-1 text-[10px] font-bold uppercase tracking-wider shadow">Active</span>}
 
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-bold text-slate-900">₹{Number(price || 0).toLocaleString("en-IN")}</span>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-600">{p.badge}</p>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">{p.name}</h3>
+                <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{p.description}</p>
+                <p className="mt-4 flex items-baseline gap-1">
+                  <span className="text-3xl font-bold tracking-tight tabular-nums text-slate-900">₹{Number(price || 0).toLocaleString("en-IN")}</span>
                   <span className="text-xs text-slate-500">{billingCycle === "ANNUAL" ? "/ year" : "/ month"}</span>
-                </div>
+                </p>
 
-                <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+                <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5">
                   {p.features.map((f, i) => (
-                    <div key={i} className="flex items-start gap-2 text-slate-600">
-                      <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                      <span className="text-xs leading-relaxed">{f}</span>
-                    </div>
+                    <li key={i} className="flex items-start gap-2 text-xs leading-5 text-slate-600">
+                      <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-3 w-3" aria-hidden="true" /></span>
+                      {f}
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
 
-              <div className="pt-6 mt-6 border-t border-slate-100">
                 <button
+                  type="button"
                   disabled={isSelected || upgradingPlan !== null}
                   onClick={() => handleUpgrade(p.id)}
-                  className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                    isSelected
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default font-semibold"
-                      : p.popular
-                      ? "bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-xs font-semibold disabled:opacity-50"
-                      : "bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-semibold disabled:opacity-50"
-                  }`}
+                  className={isSelected
+                    ? "mt-6 flex min-h-11 w-full cursor-default items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-700"
+                    : p.popular
+                      ? `${primaryButtonClass} mt-6 w-full`
+                      : "mt-6 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold text-slate-800 transition hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-50"}
                 >
-                  {upgradingPlan === p.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {isSelected
-                    ? "✓ Current Active Plan"
-                    : upgradingPlan === p.id
-                    ? "Upgrading..."
-                    : `Upgrade to ${p.name}`}
+                  {upgradingPlan === p.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {isSelected ? "✓ Current plan" : upgradingPlan === p.id ? "Upgrading..." : `Upgrade to ${p.name}`}
                 </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Billing History Section */}
-      <div id="billing" className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Billing History & Invoices</h3>
-            <p className="text-xs text-slate-500">Download past invoices and review payment receipts</p>
-          </div>
+              </article>
+            );
+          })}
         </div>
+
+        <section id="billing" aria-label="Billing history" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600"><FileText className="h-5 w-5" /></span>
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Billing history & invoices</h3>
+              <p className="text-[13px] text-slate-500">Download past invoices and review payment receipts.</p>
+            </div>
+          </div>
 
         {invoices.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-10 text-center">
@@ -846,12 +843,7 @@ export default function SubscriptionSettingsView() {
             </ul>
           </>
         )}
-      </div>
-
-      {user?.role === "COMPANY_ADMIN" && <div id="security" className="scroll-mt-24"><AdminTwoFactorPolicy /></div>}
-      {user?.features?.hasApiAccess && <div className="mt-6"><BiometricSettings /></div>}
-      {user?.features?.hasApiAccess && <div id="webhooks" className="scroll-mt-24"><WebhooksSettings /></div>}
-      </div>
+        </section>
       </div>
     </div>
   );

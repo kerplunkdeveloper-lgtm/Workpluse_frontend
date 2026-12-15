@@ -1284,7 +1284,8 @@ export default function LeavesView() {
                           {latestDayRequest && !hideRequest && (() => {
                             const request = latestDayRequest;
                             const tone = leaveCalendarTone(request);
-                            const label = <><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} /><span className="truncate">{leaveCalendarCode(request)}</span></>;
+                            const calendarLabel = request.status === "REJECTED" ? "Rejected" : leaveCalendarCode(request);
+                            const label = <><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} /><span className="truncate">{calendarLabel}</span></>;
                             return request.status === "APPROVED"
                               ? <button type="button" key={request.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", request.id); setDraggedLeaveId(request.id); }} onDragEnd={() => { setDraggedLeaveId(null); setDragOverDate(null); }} onClick={(event) => { event.stopPropagation(); setDateChangeRequest(request); setDateChangeStart(String(request.startDate).slice(0, 10)); setDateChangeEnd(String(request.endDate).slice(0, 10)); setDateChangeReason(""); }} title={`Latest request · ${tone.label} · ${request.leaveType?.name || "Leave"} — drag to move`} className={`flex w-full cursor-grab items-center gap-1 truncate rounded-md px-1 py-0.5 text-left text-[9px] font-semibold active:cursor-grabbing ${tone.badge}`}>{label}</button>
                               : <div key={request.id} title={`Latest request · ${tone.label} · ${request.leaveType?.name || "Leave"}`} className={`flex items-center gap-1 truncate rounded-md px-1 py-0.5 text-[9px] font-semibold ${tone.badge}`}>{label}</div>;
