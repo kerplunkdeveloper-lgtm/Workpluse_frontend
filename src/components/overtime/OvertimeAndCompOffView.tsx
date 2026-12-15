@@ -11,10 +11,9 @@ import DatePicker from "@/components/ui/DatePicker";
 import Modal from "@/components/ui/Modal";
 import OvertimeAllocationPanel from "@/components/overtime/OvertimeAllocationPanel";
 
-const yesterdayLocalKey = () => {
+const monthStartLocalKey = () => {
   const date = new Date();
-  date.setDate(date.getDate() - 1);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-01`;
 };
 
 export default function OvertimeAndCompOffView() {
@@ -489,7 +488,7 @@ export default function OvertimeAndCompOffView() {
               <h2 id="overtime-request-title" className="text-lg font-bold text-slate-900">Request overtime</h2>
               <p className="mt-1 text-sm leading-5 text-slate-500">
                 {overtimeDate < todayLocalKey()
-                  ? "For yesterday, enter the OT end time shown by your attendance punch-out. HR will verify the time and credit it after approval."
+                  ? "For a past date this month, enter the OT end time shown by your attendance punch-out. HR will verify the time and credit it after approval."
                   : "Your regular shift must be completed. HR approval is required before you start the OT punch."}
               </p>
             </div>
@@ -501,7 +500,7 @@ export default function OvertimeAndCompOffView() {
                     type="date"
                     value={overtimeDate}
                     onChange={(event) => setOvertimeDate(event.target.value)}
-                    min={yesterdayLocalKey()}
+                    min={monthStartLocalKey()}
                     required
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
                   />
