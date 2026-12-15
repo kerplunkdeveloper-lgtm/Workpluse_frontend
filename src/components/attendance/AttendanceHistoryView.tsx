@@ -695,7 +695,7 @@ useEffect(() => {
                 aria-selected={selected}
                 onClick={() => setFilters({ status: s.value })}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selected ? "!bg-slate-900 !text-white shadow-sm" : "!text-slate-700 hover:bg-slate-100 hover:!text-slate-900"
+                  selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
                 {s.value !== "ALL" && <span className={`h-1.5 w-1.5 rounded-full ${statusMeta(s.value).dot}`} />}

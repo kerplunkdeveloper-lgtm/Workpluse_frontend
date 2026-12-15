@@ -2,7 +2,7 @@
 import SubmitButton from "@/components/ui/SubmitButton";
 
 import React, { useState, useEffect } from "react";
-import { attendanceApi, compOffApi, overtimeApi } from "@/lib/api";
+import { attendanceApi, compOffApi, dayOffWorkApi, overtimeApi } from "@/lib/api";
 import { formatDate, formatDurationMinutes, formatTime, todayLocalKey, unwrapList, unwrapItem } from "@/lib/utils";
 import { Layers, Clock, Plus, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,11 +15,16 @@ export default function OvertimeAndCompOffView() {
   const [balance, setBalance] = useState<number>(0);
   const [history, setHistory] = useState<any[]>([]);
   const [myOvertimes, setMyOvertimes] = useState<any[]>([]);
+  const [dayOffRequests, setDayOffRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Redeem modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
+  const [dayOffModalOpen, setDayOffModalOpen] = useState(false);
+  const [dayOffDate, setDayOffDate] = useState("");
+  const [dayOffReasonType, setDayOffReasonType] = useState("SHOOT");
+  const [dayOffNote, setDayOffNote] = useState("");
   const [requestedDate, setRequestedDate] = useState("");
   const [overtimeDate, setOvertimeDate] = useState("");
   const [overtimeStartTime, setOvertimeStartTime] = useState("");
@@ -57,11 +62,12 @@ export default function OvertimeAndCompOffView() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [balRes, histRes, otRes, statusRes] = await Promise.allSettled([
+      const [balRes, histRes, otRes, statusRes, dayOffRes] = await Promise.allSettled([
         compOffApi.getBalance(),
         compOffApi.getHistory(),
         overtimeApi.getMy(),
         attendanceApi.getTodayStatus(),
+        dayOffWorkApi.getMine(),
       ]);
 
       if (balRes.status === "fulfilled" && balRes.value) {
@@ -84,6 +90,9 @@ export default function OvertimeAndCompOffView() {
         const start = shift?.flexiblePunching ? "" : (shift?.overtimeStartTime || (shift?.endTime ? addClockMinutes(shift.endTime, 60) : ""));
         setEligibleOtStartTime(start);
         setAssignedShiftName(shift?.name || "");
+      }
+      if (dayOffRes.status === "fulfilled") {
+        setDayOffRequests(unwrapList(dayOffRes.value));
       }
     } catch (err) {
       console.error("Failed to load comp-off and overtime:", err);
@@ -211,6 +220,18 @@ export default function OvertimeAndCompOffView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              setDayOffDate("");
+              setDayOffReasonType("SHOOT");
+              setDayOffNote("");
+              setDayOffModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50"
+          >
+            <Plus className="h-4 w-4" />
+            Request Full-Day OT
+          </button>
           {eligibleOtStartTime && <span className="text-xs text-slate-500">Request OT in advance; the OT punch opens after approval, shift completion, and the eligible start time.</span>}
           <button
             onClick={() => {
@@ -246,6 +267,33 @@ export default function OvertimeAndCompOffView() {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+        <div className="p-4 border-b border-slate-200">
+          <h3 className="font-semibold text-sm text-slate-900">Full-day OT requests</h3>
+          <p className="mt-1 text-xs text-slate-500">Approval opens attendance punches on that weekly off or company holiday. Payroll uses completed punch time.</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px] text-slate-700">
+            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold">
+              <tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">Day type</th><th className="py-3.5 px-4">Work reason</th><th className="py-3.5 px-4">Note</th><th className="py-3.5 px-4">Status</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+              {loading ? Array.from({ length: 3 }, (_, index) => <tr key={`dayoff-skeleton-${index}`} aria-hidden="true"><td colSpan={5} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-5">{[0, 1, 2, 3, 4].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : dayOffRequests.length === 0 ? (
+                <tr><td colSpan={5} className="py-8 text-center text-slate-500">No full-day OT requests yet.</td></tr>
+              ) : dayOffRequests.map((request) => (
+                <tr key={request.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.date)}</td>
+                  <td className="px-4 py-3.5">{String(request.dayKind || "").replaceAll("_", " ") || "Day off"}</td>
+                  <td className="px-4 py-3.5">{({ SHOOT: "Shoot", TRAVEL: "Travel", CLIENT_VISIT: "Client visit", OTHER: "Other company work" } as Record<string, string>)[String(request.reasonType)] || request.reasonType}</td>
+                  <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.note || "—"}</td>
+                  <td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : request.status === "CANCELLED" ? "border-slate-200 bg-slate-50 text-slate-600" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{request.status || "PENDING"}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -375,6 +423,52 @@ export default function OvertimeAndCompOffView() {
       </div>
 
       {/* Planned overtime request */}
+      {dayOffModalOpen && (
+        <Modal onClose={() => !isSubmitting && setDayOffModalOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="full-day-ot-title" className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
+            <div className="mb-5">
+              <h2 id="full-day-ot-title" className="text-lg font-bold text-slate-900">Request Full-Day OT</h2>
+              <p className="mt-1 text-sm leading-5 text-slate-500">Use this for a weekly off, company holiday, or company leave. HR or an admin must approve before you punch in. Only completed attendance time is counted.</p>
+            </div>
+            <form onSubmit={async (event) => {
+              event.preventDefault();
+              if (!dayOffDate) { toast.error("Choose the date you will work"); return; }
+              setIsSubmitting(true);
+              try {
+                const res = await dayOffWorkApi.request({ date: dayOffDate, reasonType: dayOffReasonType, note: dayOffNote.trim() || undefined });
+                if (res?.success === false) throw new Error(res?.message || "Failed to submit full-day OT request");
+                toast.success("Full-day OT request sent for approval");
+                setDayOffModalOpen(false);
+                setDayOffDate("");
+                setDayOffNote("");
+                await loadData();
+              } catch (err: any) {
+                toast.error(err?.response?.data?.message || err?.message || "Failed to submit full-day OT request");
+              } finally {
+                setIsSubmitting(false);
+              }
+            }} className="space-y-4">
+              <label className="block text-sm font-medium text-slate-700">Work date
+                <input type="date" value={dayOffDate} onChange={(event) => setDayOffDate(event.target.value)} min={todayLocalKey()} required className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100" />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">Work reason
+                <select value={dayOffReasonType} onChange={(event) => setDayOffReasonType(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+                  <option value="SHOOT">Shoot</option><option value="TRAVEL">Travel</option><option value="CLIENT_VISIT">Client visit</option><option value="OTHER">Other company work</option>
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-slate-700">Note {dayOffReasonType === "OTHER" ? "(required)" : "(optional)"}
+                <textarea rows={3} maxLength={300} required={dayOffReasonType === "OTHER"} value={dayOffNote} onChange={(event) => setDayOffNote(event.target.value)} placeholder="Add work details for the approver" className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100" />
+              </label>
+              <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs leading-5 text-sky-800">This request is valid only when the selected date is your weekly off, a company holiday, or company leave. If approved, punch in and out as usual on that date.</p>
+              <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setDayOffModalOpen(false)} disabled={isSubmitting} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+                <SubmitButton loading={isSubmitting} loadingText="Sending request…">Send to HR</SubmitButton>
+              </div>
+            </form>
+          </section>
+        </Modal>
+      )}
+
       {overtimeModalOpen && (
         <Modal onClose={() => !isSubmitting && setOvertimeModalOpen(false)}>
           <section
