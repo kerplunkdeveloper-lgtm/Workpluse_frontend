@@ -47,6 +47,8 @@ export interface AdminMarkInitial {
   leaveTypeId?: string;
   inTime?: string;
   outTime?: string;
+  breakMinutes?: number;
+  lunchMinutes?: number;
 }
 
 export default function AdminMarkDialog({ open, initial, onClose, onSaved }: { open: boolean; initial?: AdminMarkInitial; onClose: () => void; onSaved: () => void }) {
@@ -63,6 +65,8 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
   const [inTime, setInTime] = useState(initial?.inTime || "09:30");
   const openPunchOut = Boolean(initial?.inTime && !initial?.outTime);
   const [outTime, setOutTime] = useState(initial?.outTime || (openPunchOut && initial?.date === localDateKey(new Date()) ? localTimeKey() : "18:30"));
+  const [breakMinutes, setBreakMinutes] = useState(initial?.breakMinutes == null ? "" : String(initial.breakMinutes));
+  const [lunchMinutes, setLunchMinutes] = useState(initial?.lunchMinutes == null ? "" : String(initial.lunchMinutes));
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +100,9 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
     if (!employee) return setError("Choose the employee you're marking attendance for.");
     if (status === "ON_LEAVE" && !leaveTypeId) return setError("Choose the paid or unpaid leave type.");
     if (reason.trim().length < 3) return setError("Add a short reason so the change is clear in the audit log.");
+    for (const [label, value] of [["Break", breakMinutes], ["Lunch", lunchMinutes]] as const) {
+      if (value !== "" && (!/^\d+$/.test(value) || Number(value) > 1440)) return setError(`${label} minutes must be a whole number between 0 and 1440.`);
+    }
 
     setSaving(true);
     try {
@@ -104,6 +111,8 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
         date,
         status,
         ...(status === "ON_LEAVE" ? { leaveTypeId } : {}),
+        ...(breakMinutes !== "" ? { breakMinutes: Number(breakMinutes) } : {}),
+        ...(lunchMinutes !== "" ? { lunchMinutes: Number(lunchMinutes) } : {}),
         ...(needsTimes ? {
           checkIn: toInstant(date, inTime),
           // An earlier checkout time is an overnight checkout for flexible
@@ -208,6 +217,19 @@ function AdminMarkForm({ initial, onClose, onSaved }: { initial?: AdminMarkIniti
             </div>
           </div>
         )}
+
+        <section aria-labelledby="admin-pause-correction-title" className="rounded-xl border border-orange-100 bg-orange-50/50 p-3">
+          <h3 id="admin-pause-correction-title" className="text-xs font-semibold text-slate-800">Correct break time</h3>
+          <p className="mt-1 text-[11px] leading-4 text-slate-500">Enter actual total minutes for the day. Leave blank to keep the recorded value.</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="text-xs font-medium text-slate-700">Break minutes{initial?.employee && <span className="font-normal text-slate-500"> (recorded: {Number(initial.breakMinutes || 0)} min)</span>}
+              <input type="number" inputMode="numeric" min={0} max={1440} step={1} value={breakMinutes} onChange={(event) => setBreakMinutes(event.target.value)} placeholder="No change" className={`${field} mt-1`} />
+            </label>
+            <label className="text-xs font-medium text-slate-700">Lunch minutes{initial?.employee && <span className="font-normal text-slate-500"> (recorded: {Number(initial.lunchMinutes || 0)} min)</span>}
+              <input type="number" inputMode="numeric" min={0} max={1440} step={1} value={lunchMinutes} onChange={(event) => setLunchMinutes(event.target.value)} placeholder="No change" className={`${field} mt-1`} />
+            </label>
+          </div>
+        </section>
 
         <div>
           <label htmlFor="admin-mark-reason" className="mb-1.5 block text-xs font-medium text-slate-700">Reason</label>

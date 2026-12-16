@@ -68,10 +68,18 @@ export default function OffboardingView() {
   const [isReviewing, setIsReviewing] = useState(false);
 
   // Settlement Override Form State
+  const [finalSalaryInput, setFinalSalaryInput] = useState("");
+  const [overtimePayInput, setOvertimePayInput] = useState("");
   const [leaveEncashmentDaysInput, setLeaveEncashmentDaysInput] = useState("");
   const [lopDaysInput, setLopDaysInput] = useState("0");
+  const [lopDeductionInput, setLopDeductionInput] = useState("");
+  const [noticeShortfallDeductionInput, setNoticeShortfallDeductionInput] = useState("");
+  const [assetRecoveryInput, setAssetRecoveryInput] = useState("");
+  const [loanRecoveryInput, setLoanRecoveryInput] = useState("");
+  const [statutoryDeductionsInput, setStatutoryDeductionsInput] = useState("");
   const [reimbursementsInput, setReimbursementsInput] = useState("");
   const [gratuityInput, setGratuityInput] = useState("0");
+  const [otherEarningsInput, setOtherEarningsInput] = useState("0");
   const [otherDeductionsInput, setOtherDeductionsInput] = useState("0");
   const [isCalculatingSettlement, setIsCalculatingSettlement] = useState(false);
 
@@ -160,11 +168,33 @@ export default function OffboardingView() {
 
         // Set settlement defaults if available
         if (exit.finalSettlement) {
+          setFinalSalaryInput(String(exit.finalSettlement.finalSalaryPayable ?? 0));
+          setOvertimePayInput(String(exit.finalSettlement.overtimePay ?? 0));
           setLeaveEncashmentDaysInput(String(exit.finalSettlement.leaveEncashmentDays || 0));
           setLopDaysInput(String(exit.finalSettlement.lopDays || 0));
+          setLopDeductionInput(String(exit.finalSettlement.lopDeduction || 0));
+          setNoticeShortfallDeductionInput(String(exit.finalSettlement.noticeShortfallDeduction || 0));
+          setAssetRecoveryInput(String(exit.finalSettlement.assetRecoveryAmount || 0));
+          setLoanRecoveryInput(String(exit.finalSettlement.loanOrAdvanceRecovery || 0));
+          setStatutoryDeductionsInput(String(exit.finalSettlement.statutoryDeductions || 0));
           setReimbursementsInput(String(exit.finalSettlement.pendingReimbursements || 0));
           setGratuityInput(String(exit.finalSettlement.gratuityOrBonus || 0));
+          setOtherEarningsInput(String(exit.finalSettlement.otherEarnings || 0));
           setOtherDeductionsInput(String(exit.finalSettlement.otherDeductions || 0));
+        } else {
+          setFinalSalaryInput("");
+          setOvertimePayInput("");
+          setLeaveEncashmentDaysInput("");
+          setLopDaysInput("0");
+          setLopDeductionInput("");
+          setNoticeShortfallDeductionInput("");
+          setAssetRecoveryInput("");
+          setLoanRecoveryInput("");
+          setStatutoryDeductionsInput("");
+          setReimbursementsInput("");
+          setGratuityInput("0");
+          setOtherEarningsInput("0");
+          setOtherDeductionsInput("0");
         }
 
         // Set interview defaults
@@ -276,10 +306,18 @@ export default function OffboardingView() {
     setIsCalculatingSettlement(true);
     try {
       const res = await offboardingApi.calculateSettlement(selectedExit.id, {
+        finalSalaryPayable: finalSalaryInput !== "" ? Number(finalSalaryInput) : undefined,
+        overtimePay: overtimePayInput !== "" ? Number(overtimePayInput) : undefined,
         leaveEncashmentDays: leaveEncashmentDaysInput ? Number(leaveEncashmentDaysInput) : undefined,
         lopDays: lopDaysInput ? Number(lopDaysInput) : undefined,
+        lopDeduction: lopDeductionInput ? Number(lopDeductionInput) : undefined,
+        noticeShortfallDeduction: noticeShortfallDeductionInput ? Number(noticeShortfallDeductionInput) : undefined,
+        assetRecoveryAmount: assetRecoveryInput ? Number(assetRecoveryInput) : undefined,
+        loanOrAdvanceRecovery: loanRecoveryInput ? Number(loanRecoveryInput) : undefined,
+        statutoryDeductions: statutoryDeductionsInput ? Number(statutoryDeductionsInput) : undefined,
         pendingReimbursements: reimbursementsInput ? Number(reimbursementsInput) : undefined,
         gratuityOrBonus: gratuityInput ? Number(gratuityInput) : undefined,
+        otherEarnings: otherEarningsInput ? Number(otherEarningsInput) : undefined,
         otherDeductions: otherDeductionsInput ? Number(otherDeductionsInput) : undefined,
       });
 
@@ -300,12 +338,16 @@ export default function OffboardingView() {
     setIsDisbursing(true);
     try {
       const res = await offboardingApi.completeExit(selectedExit.id, {
-        paymentReference: paymentReferenceInput || `NEFT-WP-${Date.now().toString().slice(-6)}`,
+        ...(selectedExit.finalSettlement
+          ? { paymentReference: paymentReferenceInput || `NEFT-WP-${Date.now().toString().slice(-6)}` }
+          : { skipSettlement: true }),
         remarks: disburseRemarksInput,
       });
 
       if (res?.success) {
-        toast.success(selectedExit.exitType === "TERMINATION" ? "Settlement disbursed and employee terminated" : selectedExit.exitType === "RESIGNATION" ? "Settlement disbursed and employee relieved" : "Settlement disbursed and separation completed");
+        toast.success(selectedExit.finalSettlement
+          ? selectedExit.exitType === "TERMINATION" ? "Settlement disbursed and employee terminated" : selectedExit.exitType === "RESIGNATION" ? "Settlement disbursed and employee relieved" : "Settlement disbursed and separation completed"
+          : selectedExit.exitType === "TERMINATION" ? "Employee terminated without final settlement" : selectedExit.exitType === "RESIGNATION" ? "Employee relieved without final settlement" : "Employee separation completed without final settlement");
         setDisburseModalOpen(false);
         openExitDetails(selectedExit.id);
         loadExits();
@@ -967,6 +1009,7 @@ export default function OffboardingView() {
                       <p className="text-xs text-slate-500">
                         Formula: Final Salary + Overtime + Leave Encashment + Reimbursements - LOP - Notice Shortfall - Recoveries
                       </p>
+                      <p className="mt-1 text-[11px] text-indigo-600">Edit any line item, then save the updated statement.</p>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -976,16 +1019,16 @@ export default function OffboardingView() {
                         className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition"
                       >
                         {isCalculatingSettlement ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
-                        Recalculate Statement
+                        Save / Recalculate Statement
                       </button>
 
-                      {selectedExit.finalSettlement?.status !== "DISBURSED" && (
+                      {selectedExit.finalSettlement?.status !== "DISBURSED" && !["SETTLED", "TERMINATED"].includes(selectedExit.status) && (
                         <button
                           onClick={() => setDisburseModalOpen(true)}
                           className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 transition"
                         >
                           <DollarSign className="w-3.5 h-3.5" />
-                          Disburse & Terminate
+                          {selectedExit.finalSettlement ? `Disburse & ${exitCompletionAction(selectedExit.exitType)}` : "Complete Exit Without Settlement"}
                         </button>
                       )}
                     </div>
@@ -999,11 +1042,14 @@ export default function OffboardingView() {
                         Gross Entitlements (+)
                       </h4>
 
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center gap-2">
                         <span className="text-slate-500">Final Month Salary:</span>
-                        <span className="font-mono font-bold text-slate-800">
-                          ₹{selectedExit.finalSettlement?.finalSalaryPayable.toLocaleString("en-IN") || 0}
-                        </span>
+                        <input type="number" min="0" step="0.01" value={finalSalaryInput} onChange={(e) => setFinalSalaryInput(e.target.value)} placeholder="Auto" aria-label="Final month salary" className="w-32 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right font-mono text-slate-800 outline-none focus:border-indigo-400" />
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Overtime Pay:</span>
+                        <input type="number" min="0" step="0.01" value={overtimePayInput} onChange={(e) => setOvertimePayInput(e.target.value)} placeholder="Auto" aria-label="Overtime pay" className="w-32 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right font-mono text-slate-800 outline-none focus:border-indigo-400" />
                       </div>
 
                       <div className="flex justify-between items-center gap-2">
@@ -1042,6 +1088,10 @@ export default function OffboardingView() {
                         />
                       </div>
 
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Other Earnings:</span>
+                        <input type="number" min="0" step="0.01" value={otherEarningsInput} onChange={(e) => setOtherEarningsInput(e.target.value)} aria-label="Other earnings" className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right font-mono text-slate-800 outline-none focus:border-indigo-400" />
+                      </div>
                       <div className="pt-2 border-t border-slate-100 flex justify-between font-bold text-emerald-700">
                         <span>Total Earnings (A):</span>
                         <span className="font-mono text-sm">
@@ -1055,6 +1105,7 @@ export default function OffboardingView() {
                       <h4 className="font-bold text-rose-700 border-b border-slate-100 pb-2">
                         Deductions & Recoveries (-)
                       </h4>
+                      <p className="-mt-1 text-[11px] leading-4 text-slate-500">Enter an amount to override the calculation, or leave it blank to use the automatic value.</p>
 
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-slate-500">Loss of Pay (LOP Days):</span>
@@ -1065,32 +1116,34 @@ export default function OffboardingView() {
                           className="w-20 bg-white border border-slate-200 rounded-lg p-1 text-right font-mono text-slate-800 focus:outline-none"
                         />
                       </div>
-                      <div className="text-right text-xs text-rose-700 font-mono font-semibold">
-                        Deduction: ₹{selectedExit.finalSettlement?.lopDeduction.toLocaleString("en-IN") || 0}
-                      </div>
-
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Notice Period Shortfall:</span>
-                        <span className="font-mono text-rose-700 font-semibold">
-                          ₹{selectedExit.finalSettlement?.noticeShortfallDeduction.toLocaleString("en-IN") || 0}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Unreturned Assets Recovery:</span>
-                        <span className="font-mono text-rose-700 font-semibold">
-                          ₹{selectedExit.finalSettlement?.assetRecoveryAmount.toLocaleString("en-IN") || 0}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 pl-1">
+                        <span className="text-slate-500">LOP deduction amount (INR):</span>
+                        <input type="number" min="0" step="0.01" placeholder="Auto" value={lopDeductionInput} onChange={(e) => setLopDeductionInput(e.target.value)} aria-label="Loss of pay deduction amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
                       </div>
 
                       <div className="flex justify-between items-center gap-2">
-                        <span className="text-slate-500">Loans / Other Deductions:</span>
-                        <input
-                          type="number"
-                          value={otherDeductionsInput}
-                          onChange={(e) => setOtherDeductionsInput(e.target.value)}
-                          className="w-28 bg-white border border-slate-200 rounded-lg p-1 text-right font-mono text-slate-800 focus:outline-none"
-                        />
+                        <span className="text-slate-500">Notice shortfall penalty (INR):</span>
+                        <input type="number" min="0" step="0.01" placeholder="Auto" value={noticeShortfallDeductionInput} onChange={(e) => setNoticeShortfallDeductionInput(e.target.value)} aria-label="Notice shortfall penalty amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Unreturned assets recovery (INR):</span>
+                        <input type="number" min="0" step="0.01" placeholder="Auto" value={assetRecoveryInput} onChange={(e) => setAssetRecoveryInput(e.target.value)} aria-label="Unreturned assets recovery amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Loan / advance recovery (INR):</span>
+                        <input type="number" min="0" step="0.01" placeholder="Auto" value={loanRecoveryInput} onChange={(e) => setLoanRecoveryInput(e.target.value)} aria-label="Loan or advance recovery amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Statutory deductions (INR):</span>
+                        <input type="number" min="0" step="0.01" placeholder="Auto" value={statutoryDeductionsInput} onChange={(e) => setStatutoryDeductionsInput(e.target.value)} aria-label="Statutory deductions amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                      </div>
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500">Other deductions (INR):</span>
+                        <input type="number" min="0" step="0.01" value={otherDeductionsInput} onChange={(e) => setOtherDeductionsInput(e.target.value)} aria-label="Other deductions amount" className="w-32 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-2 text-right font-mono text-rose-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 flex justify-between font-bold text-rose-700">
@@ -1103,7 +1156,7 @@ export default function OffboardingView() {
                   </div>
 
                   {/* Net Banner */}
-                  <div className="rounded-2xl p-6 border-2 border-indigo-200 bg-indigo-50/70 flex items-center justify-between">
+                  <div className="rounded-2xl p-5 sm:p-6 border-2 border-indigo-200 bg-indigo-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold text-slate-800 uppercase tracking-wide">Net Final Settlement (A - B)</p>
                       <p className="text-xs text-slate-600 mt-1">
@@ -1123,7 +1176,7 @@ export default function OffboardingView() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-3xl font-bold text-white font-mono">
+                      <p className="text-2xl sm:text-3xl font-bold text-indigo-700 font-mono">
                         ₹{(selectedExit.finalSettlement?.netPayable || 0).toLocaleString("en-IN")}
                       </p>
                     </div>
@@ -1351,12 +1404,13 @@ export default function OffboardingView() {
                 <DollarSign className="w-5 h-5" />
               </span>
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Disburse Settlement &amp; {exitCompletionAction(selectedExit.exitType)}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{selectedExit.finalSettlement ? `Disburse Settlement & ${exitCompletionAction(selectedExit.exitType)}` : "Complete Exit Without Settlement"}</h3>
                 <p className="text-xs text-slate-500">Final operational separation step</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+            <div className={`p-4 rounded-xl border text-xs ${selectedExit.finalSettlement ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"}`}>
+              {selectedExit.finalSettlement ? <>
               <p className="text-slate-600">Net Amount to Credit:</p>
               <p className="text-2xl font-bold text-emerald-600 font-mono mt-0.5">
                 ₹{(selectedExit.finalSettlement?.netPayable || 0).toLocaleString("en-IN")}
@@ -1364,10 +1418,11 @@ export default function OffboardingView() {
               <p className="text-xs text-slate-500 mt-2">
                 ⚠️ Confirming will close the exit, mark F&amp;F as disbursed, and deactivate the employee's login. The final status is determined by the recorded exit type.
               </p>
+              </> : <p className="text-amber-900">This will complete the employee exit and deactivate their login without calculating or disbursing a final settlement. You can process settlement separately if needed.</p>}
             </div>
 
             <div className="space-y-3 text-xs">
-              <div>
+              {selectedExit.finalSettlement && <div>
                 <label className="block text-slate-700 font-medium mb-1">Bank Payment Reference (NEFT / UTR)</label>
                 <input
                   type="text"
@@ -1376,15 +1431,15 @@ export default function OffboardingView() {
                   placeholder="e.g. NEFT-HDFC-99182371"
                   className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
-              </div>
+              </div>}
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">Disbursement Remarks</label>
+                <label className="block text-slate-700 font-medium mb-1">{selectedExit.finalSettlement ? "Disbursement Remarks" : "Exit Remarks"}</label>
                 <textarea
                   rows={2}
                   value={disburseRemarksInput}
                   onChange={(e) => setDisburseRemarksInput(e.target.value)}
-                  placeholder="e.g. Account settled in full"
+                  placeholder={selectedExit.finalSettlement ? "e.g. Account settled in full" : "Optional note about completing the exit"}
                   className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500 resize-none"
                 />
               </div>
@@ -1405,7 +1460,7 @@ export default function OffboardingView() {
                 className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 flex items-center gap-1.5"
               >
                 {isDisbursing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Confirm Disbursement &amp; {exitCompletionAction(selectedExit.exitType)}
+                {selectedExit.finalSettlement ? `Confirm Disbursement & ${exitCompletionAction(selectedExit.exitType)}` : "Complete Exit Without Settlement"}
               </button>
             </div>
           </div>

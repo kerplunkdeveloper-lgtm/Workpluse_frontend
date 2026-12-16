@@ -645,6 +645,8 @@ useEffect(() => {
       leaveTypeId: row.leaveType?.id,
       inTime: row.checkIn ? toHHmm(row.checkIn) : undefined,
       outTime: row.checkOut ? toHHmm(row.checkOut) : undefined,
+      breakMinutes: Number(row.breakMinutes || 0),
+      lunchMinutes: Number(row.lunchMinutes || 0),
     });
     setMarkOpen(true);
   };

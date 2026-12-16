@@ -48,7 +48,7 @@ const roles: {
     id: "FINANCE_PAYROLL_ADMIN",
     label: "Finance / Payroll Admin",
     who: "Payroll and finance team",
-    summary: "Manages salary structures, payroll processing, TDS, PF, ESI, payslips, salary reports, statutory exports, expense claims and shoot settlements.",
+    summary: "Manages salary structures, payroll processing, TDS, PF, ESI, payslips, salary reports, statutory exports and expense claims.",
     icon: UserCog,
     tone: "from-emerald-500 to-emerald-700",
     chip: "bg-emerald-50 text-emerald-800 border-emerald-200",

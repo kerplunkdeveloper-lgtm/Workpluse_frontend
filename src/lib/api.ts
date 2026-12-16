@@ -483,6 +483,8 @@ export const attendanceApi = {
     leaveTypeId?: string;
     checkIn?: string;
     checkOut?: string;
+    breakMinutes?: number;
+    lunchMinutes?: number;
     reason?: string;
   }) => {
     const res = await api.post("/attendance/admin-mark", payload);
@@ -529,8 +531,8 @@ export const dayOffWorkApi = {
 };
 
 export const shootRequestsApi = {
-  create: async (payload: { date: string; shootName: string; location: string; startTime?: string; endTime?: string; employeeIds?: string[]; note?: string }) => (await api.post("/attendance/shoot-requests", payload)).data,
-  update: async (id: string, payload: { date: string; shootName: string; location: string; startTime?: string; endTime?: string; employeeIds?: string[]; note?: string }) => (await api.patch(`/attendance/shoot-requests/${id}`, payload)).data,
+  create: async (payload: { date: string; shootName: string; location: string; travelHours?: number; startTime?: string; endTime?: string; employeeIds?: string[]; note?: string }) => (await api.post("/attendance/shoot-requests", payload)).data,
+  update: async (id: string, payload: { date: string; shootName: string; location: string; travelHours?: number; startTime?: string; endTime?: string; employeeIds?: string[]; note?: string }) => (await api.patch(`/attendance/shoot-requests/${id}`, payload)).data,
   getMine: async () => (await api.get("/attendance/shoot-requests/my")).data,
   getParticipants: async () => (await api.get("/attendance/shoot-requests/participants")).data,
   getAll: async (params: { status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "CANCELLATION_PENDING" | "ALL" } = {}) => (await api.get("/attendance/shoot-requests", { params: { status: "PENDING", limit: 200, ...params } })).data,
@@ -1972,6 +1974,10 @@ export const overtimeApi = {
   },
   correctApproved: async (id: string, payload: { approvedMinutes: number; reviewNote: string }) => {
     const res = await api.patch(`/overtime/${id}/correct`, payload);
+    return res.data;
+  },
+  cancel: async (id: string, reason?: string) => {
+    const res = await api.patch(`/overtime/${id}/cancel`, { reason });
     return res.data;
   },
   adjust: async (payload: { employeeId: string; minutes: number; date: string; reason: string }) => {
