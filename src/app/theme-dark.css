@@ -586,6 +586,15 @@ html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-overtime-m
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-overtime-modal .border-t {
   border-color: #2a3249;
 }
+
+/* The overtime date filter is a light control nested in the dark hero. Keep its
+   label dark when the app-wide dark text rule runs over the main canvas. */
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas .wp-overtime-date-filter {
+  color: #0f172a !important;
+}
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas .wp-overtime-date-filter .wp-overtime-month-label {
+  color: #0f172a !important;
+}
 html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-overtime-modal .bg-white\/95 {
   background-color: rgba(18, 24, 41, 0.98) !important;
   border-color: #35405b;

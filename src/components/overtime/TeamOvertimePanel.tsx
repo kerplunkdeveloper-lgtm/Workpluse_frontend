@@ -314,8 +314,8 @@ export default function TeamOvertimePanel() {
           <div ref={monthPickerRef} className="relative self-start md:self-auto">
             <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white">
               <CalendarClock className="h-4 w-4 shrink-0 text-indigo-200" /><span className="text-xs font-semibold text-slate-200">Date</span>
-              <button type="button" aria-label={`Filter overtime by date, currently ${monthLabel}`} aria-haspopup="dialog" aria-expanded={monthPickerOpen} onClick={() => setMonthPickerOpen((open) => !open)} className="inline-flex min-w-[164px] items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none ring-1 ring-slate-300 transition hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-300">
-                <span>{monthLabel}</span><CalendarClock className="h-4 w-4 text-slate-500" />
+              <button type="button" aria-label={`Filter overtime by date, currently ${monthLabel}`} aria-haspopup="dialog" aria-expanded={monthPickerOpen} onClick={() => setMonthPickerOpen((open) => !open)} className="wp-overtime-date-filter inline-flex min-w-[164px] items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none ring-1 ring-slate-300 transition hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-300">
+                <span className="wp-overtime-month-label">{monthLabel}</span><CalendarClock className="h-4 w-4 text-slate-500" />
               </button>
             </div>
             {monthPickerOpen && <div role="dialog" aria-label="Choose overtime date" className="absolute right-0 top-full z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-[0_18px_55px_-20px_rgba(15,23,42,0.55)] ring-1 ring-black/5">
