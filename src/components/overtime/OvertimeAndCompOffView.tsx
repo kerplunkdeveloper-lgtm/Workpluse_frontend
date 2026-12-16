@@ -10,6 +10,20 @@ import { confetti } from "@/lib/confetti";
 import DatePicker from "@/components/ui/DatePicker";
 import Modal from "@/components/ui/Modal";
 import OvertimeAllocationPanel from "@/components/overtime/OvertimeAllocationPanel";
+import TeamOvertimePanel from "@/components/overtime/TeamOvertimePanel";
+import { useAuth } from "@/context/AuthContext";
+
+type ShiftSnapshot = {
+  flexiblePunching?: boolean;
+  overtimeStartTime?: string | null;
+  endTime?: string | null;
+  name?: string | null;
+};
+
+type ShiftAvailabilityStatus = {
+  employee?: { flexiblePunching?: boolean; shift?: ShiftSnapshot | null };
+  attendance?: { checkIn?: string | Date | null; checkOut?: string | Date | null; shift?: ShiftSnapshot | null };
+};
 
 const monthStartLocalKey = () => {
   const date = new Date();
@@ -17,6 +31,8 @@ const monthStartLocalKey = () => {
 };
 
 export default function OvertimeAndCompOffView() {
+  const { role } = useAuth();
+  const canManageTeamOvertime = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(String(role));
   const [balance, setBalance] = useState<number>(0);
   const [history, setHistory] = useState<any[]>([]);
   const [myOvertimes, setMyOvertimes] = useState<any[]>([]);
@@ -37,6 +53,9 @@ export default function OvertimeAndCompOffView() {
   const [overtimeReason, setOvertimeReason] = useState("");
   const [eligibleOtStartTime, setEligibleOtStartTime] = useState("");
   const [assignedShiftName, setAssignedShiftName] = useState("");
+  const [activeShiftRequestAvailable, setActiveShiftRequestAvailable] = useState(false);
+  const [flexibleShiftRunning, setFlexibleShiftRunning] = useState(false);
+  const [activeShiftRequestMode, setActiveShiftRequestMode] = useState(false);
   const [days, setDays] = useState(1);
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,6 +64,9 @@ export default function OvertimeAndCompOffView() {
   const overtimeMinutes = (request: any) => {
     if (request.status !== "APPROVED") return 0;
     const limit = Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
+    if (/^(SHIFT_PUNCH_OT:|FLEXIBLE_SHIFT_OT:)/.test(String(request.reason || ""))) {
+      return String(request.reviewNote || "").startsWith("Punch-out verified") ? limit : 0;
+    }
     if (!request.plannedStartTime) return limit;
     if (!request.otCheckIn || !request.otCheckOut) return 0;
     const actual = Math.max(0, Math.floor((new Date(request.otCheckOut).getTime() - new Date(request.otCheckIn).getTime()) / 60000));
@@ -62,6 +84,26 @@ export default function OvertimeAndCompOffView() {
     if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return "";
     const total = (hours * 60 + minutes + amount) % 1440;
     return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  };
+
+  const applyShiftAvailability = (status: ShiftAvailabilityStatus | null) => {
+    const shift = status?.employee?.shift || status?.attendance?.shift;
+    const activeShift = Boolean(status?.attendance?.checkIn && !status?.attendance?.checkOut);
+    const flexibleShift = Boolean(status?.employee?.flexiblePunching || shift?.flexiblePunching);
+    setFlexibleShiftRunning(activeShift && flexibleShift);
+    const start = flexibleShift ? "" : (shift?.overtimeStartTime || (shift?.endTime ? addClockMinutes(shift.endTime, 60) : ""));
+    setActiveShiftRequestAvailable(activeShift && (flexibleShift || Boolean(start)));
+    setEligibleOtStartTime(start);
+    setAssignedShiftName(shift?.name || "");
+  };
+
+  const refreshShiftAvailability = async () => {
+    try {
+      const response = await attendanceApi.getTodayStatus();
+      applyShiftAvailability(unwrapItem<ShiftAvailabilityStatus>(response) || response as ShiftAvailabilityStatus);
+    } catch (error) {
+      console.error("Failed to refresh overtime shift availability:", error);
+    }
   };
 
   const loadData = async () => {
@@ -90,11 +132,8 @@ export default function OvertimeAndCompOffView() {
         })));
       }
       if (statusRes.status === "fulfilled") {
-        const status = unwrapItem<any>(statusRes.value) || statusRes.value;
-        const shift = status?.employee?.shift || status?.attendance?.shift;
-        const start = shift?.flexiblePunching ? "" : (shift?.overtimeStartTime || (shift?.endTime ? addClockMinutes(shift.endTime, 60) : ""));
-        setEligibleOtStartTime(start);
-        setAssignedShiftName(shift?.name || "");
+        const status = unwrapItem<ShiftAvailabilityStatus>(statusRes.value) || statusRes.value as ShiftAvailabilityStatus;
+        applyShiftAvailability(status);
       }
       if (dayOffRes.status === "fulfilled") {
         setDayOffRequests(unwrapList(dayOffRes.value));
@@ -108,6 +147,17 @@ export default function OvertimeAndCompOffView() {
 
   useEffect(() => {
     loadData();
+    const handleAvailabilityRefresh = () => {
+      if (document.visibilityState === "visible") void refreshShiftAvailability();
+    };
+    const interval = window.setInterval(refreshShiftAvailability, 30_000);
+    window.addEventListener("focus", handleAvailabilityRefresh);
+    document.addEventListener("visibilitychange", handleAvailabilityRefresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleAvailabilityRefresh);
+      document.removeEventListener("visibilitychange", handleAvailabilityRefresh);
+    };
   }, []);
 
   const handleRedeem = async (e: React.FormEvent) => {
@@ -159,40 +209,40 @@ export default function OvertimeAndCompOffView() {
       toast.error("Please select the overtime date");
       return;
     }
-    if (!eligibleOtStartTime) {
+    if (!activeShiftRequestMode && !eligibleOtStartTime) {
       toast.error("Your shift OT start time is not configured. Please contact HR or your admin.");
       return;
     }
-    if (overtimeStartTime !== eligibleOtStartTime) {
+    if (!activeShiftRequestMode && overtimeStartTime !== eligibleOtStartTime) {
       toast.error(`OT can only be requested from ${formatTime(eligibleOtStartTime)} for your assigned shift.`);
       return;
     }
-    if (!overtimeStartTime || !overtimeEndTime) {
-      toast.error("Select both overtime start and end time");
+    if ((!activeShiftRequestMode && !overtimeStartTime) || !overtimeEndTime) {
+      toast.error(activeShiftRequestMode ? "Select your expected punch-out time" : "Select both overtime start and end time");
       return;
     }
 
-    const [startHour, startMinute] = overtimeStartTime.split(":").map(Number);
-    const [endHour, endMinute] = overtimeEndTime.split(":").map(Number);
-    const startMinutes = startHour * 60 + startMinute;
-    const endMinutes = endHour * 60 + endMinute;
-    const durationMinutes = endMinutes - startMinutes;
-    if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
-      toast.error("OT end time must be after the start time");
-      return;
+    if (!activeShiftRequestMode) {
+      const [startHour, startMinute] = overtimeStartTime.split(":").map(Number);
+      const [endHour, endMinute] = overtimeEndTime.split(":").map(Number);
+      const durationMinutes = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+      if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+        toast.error("OT end time must be after the start time");
+        return;
+      }
     }
 
     setIsSubmitting(true);
     try {
       const res = await overtimeApi.request({
         date: overtimeDate,
-        startTime: overtimeStartTime,
+        ...(activeShiftRequestMode ? { activeShiftRequest: true } : { startTime: overtimeStartTime }),
         endTime: overtimeEndTime,
         reason: overtimeReason.trim(),
       });
 
       if (res?.success) {
-        toast.success("Overtime request sent for approval");
+        toast.success(activeShiftRequestMode ? "Request saved; punch-out will verify your OT time" : "Overtime request sent for approval");
         setOvertimeModalOpen(false);
         setOvertimeDate("");
         setOvertimeStartTime("");
@@ -211,7 +261,6 @@ export default function OvertimeAndCompOffView() {
 
   return (
     <div className="space-y-6">
-      <OvertimeAllocationPanel onClaimCompOff={() => setModalOpen(true)} />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -237,22 +286,24 @@ export default function OvertimeAndCompOffView() {
             <Plus className="h-4 w-4" />
             Request Full-Day OT
           </button>
-          {eligibleOtStartTime && <span className="text-xs text-slate-500">Request OT in advance; the OT punch opens after approval, shift completion, and the eligible start time.</span>}
+          {(eligibleOtStartTime || activeShiftRequestAvailable) && <span className="text-xs text-slate-500">{activeShiftRequestAvailable ? (flexibleShiftRunning ? "Request OT during your active flexible shift; punch-out verifies the time from your request." : `Request OT during your active shift; punch-out verifies time from ${formatTime(eligibleOtStartTime)}.`) : "Request OT in advance; the OT punch opens after approval, shift completion, and the eligible start time."}</span>}
           <button
             onClick={() => {
-              const start = eligibleOtStartTime;
+              const activeRequest = activeShiftRequestAvailable;
+              const start = activeRequest ? "" : eligibleOtStartTime;
+              setActiveShiftRequestMode(activeRequest);
               setOvertimeDate(todayLocalKey());
               setOvertimeStartTime(start);
               setOvertimeEndTime(start ? addClockMinutes(start, 60) : "");
               setOvertimeReason("");
               setOvertimeModalOpen(true);
             }}
-            disabled={!eligibleOtStartTime}
-            title={!eligibleOtStartTime ? "Your shift OT start time is not configured" : undefined}
+            disabled={!eligibleOtStartTime && !activeShiftRequestAvailable}
+            title={!eligibleOtStartTime && !activeShiftRequestAvailable ? "Your shift OT start time is not configured" : undefined}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500"
           >
             <Plus className="h-4 w-4" />
-            Request Overtime
+            {activeShiftRequestAvailable ? "Request OT during shift" : "Request Overtime"}
           </button>
           <div className="group relative">
             <button
@@ -274,6 +325,9 @@ export default function OvertimeAndCompOffView() {
           </div>
         </div>
       </div>
+
+      {canManageTeamOvertime && <TeamOvertimePanel />}
+      <OvertimeAllocationPanel onClaimCompOff={() => setModalOpen(true)} />
 
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
@@ -407,20 +461,27 @@ export default function OvertimeAndCompOffView() {
             <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold"><tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">OT eligible from</th><th className="py-3.5 px-4">Actual OT punches</th><th className="py-3.5 px-4">Requested</th><th className="py-3.5 px-4">Payroll OT</th><th className="py-3.5 px-4">Reason</th><th className="py-3.5 px-4">Status</th></tr></thead>
             <tbody className="divide-y divide-slate-100" aria-busy={loading}>
               {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT in advance or request yesterday&apos;s OT for punch verification.</td></tr> : myOvertimes.map((request) => {
+                const flexiblePunchRequest = /^(SHIFT_PUNCH_OT:|FLEXIBLE_SHIFT_OT:)/.test(String(request.reason || ""));
+                const flexiblePunchVerified = flexiblePunchRequest && String(request.reviewNote || "").startsWith("Punch-out verified");
+                const approvedWaitingForPunchOut = flexiblePunchRequest && request.status === "APPROVED" && !flexiblePunchVerified;
                 const pastPlannedDate = Boolean(request.plannedDate && String(request.plannedDate).slice(0, 10) < todayLocalKey());
                 const pastPunchApproved = request.status === "APPROVED" && pastPlannedDate && !request.otCheckIn;
                 const sessionComplete = request.status === "APPROVED" && Boolean(request.otCheckIn && request.otCheckOut);
-                const sessionLabel = request.otCheckIn
+                const sessionLabel = flexiblePunchVerified
+                  ? "Verified against punch-out"
+                  : approvedWaitingForPunchOut
+                  ? "Awaiting punch-out verification"
+                  : request.otCheckIn
                   ? `${formatTime(request.otCheckIn)}${request.otCheckOut ? ` – ${formatTime(request.otCheckOut)}` : " · In progress"}`
                   : pastPunchApproved ? "Verified against attendance punches" : "Not started";
-                const statusLabel = request.status === "APPROVED" ? (pastPunchApproved ? "APPROVED · VERIFIED" : sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
+                const statusLabel = request.status === "APPROVED" ? (flexiblePunchVerified || pastPunchApproved ? "APPROVED · VERIFIED" : approvedWaitingForPunchOut ? "APPROVED · PUNCH-OUT PENDING" : sessionComplete ? "COMPLETED" : request.otCheckIn ? "IN PROGRESS" : "APPROVED · READY") : request.status;
                 return <tr key={request.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3.5 font-semibold text-slate-900">{formatDate(request.plannedDate || request.attendance?.date || request.createdAt)}</td>
                   <td className="px-4 py-3.5 font-semibold text-indigo-700">{request.plannedStartTime || (request.otCheckIn ? formatTime(request.otCheckIn) : "—")}</td>
                   <td className="px-4 py-3.5 text-xs">{sessionLabel}</td>
                   <td className="px-4 py-3.5">{overtimeLabel(Number(request.requestedMinutes || 0))}</td>
-                  <td className={`px-4 py-3.5 font-semibold ${request.status === "APPROVED" && (!request.plannedStartTime || sessionComplete || pastPunchApproved) ? "text-emerald-700" : "text-slate-400"}`}>{request.status !== "APPROVED" ? "Not approved yet" : request.plannedStartTime && !request.otCheckIn && !pastPunchApproved ? "Not started" : request.plannedStartTime && !sessionComplete && !pastPunchApproved ? "Session in progress" : overtimeLabel(overtimeMinutes(request))}</td>
-                  <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{request.reason || "Planned overtime"}</td>
+                  <td className={`px-4 py-3.5 font-semibold ${request.status === "APPROVED" && (!request.plannedStartTime || sessionComplete || pastPunchApproved || flexiblePunchVerified) ? "text-emerald-700" : "text-slate-400"}`}>{request.status !== "APPROVED" ? "Not approved yet" : approvedWaitingForPunchOut ? "Waiting for punch-out" : request.plannedStartTime && !request.otCheckIn && !pastPunchApproved && !flexiblePunchVerified ? "Not started" : request.plannedStartTime && !sessionComplete && !pastPunchApproved && !flexiblePunchVerified ? "Session in progress" : overtimeLabel(overtimeMinutes(request))}</td>
+                  <td className="max-w-xs truncate px-4 py-3.5 text-slate-500">{String(request.reason || "Planned overtime").replace(/^(SHIFT_PUNCH_OT:|FLEXIBLE_SHIFT_OT:)/, "")}</td>
                   <td className="px-4 py-3.5"><span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${request.status === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : request.status === "REJECTED" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{statusLabel}</span></td>
                 </tr>;
               })}
@@ -487,7 +548,11 @@ export default function OvertimeAndCompOffView() {
             <div className="mb-5">
               <h2 id="overtime-request-title" className="text-lg font-bold text-slate-900">Request overtime</h2>
               <p className="mt-1 text-sm leading-5 text-slate-500">
-                {overtimeDate < todayLocalKey()
+                {activeShiftRequestMode
+                  ? flexibleShiftRunning
+                    ? "Apply before punching out. HR can approve during your shift; punch-out verifies the actual duration before it is credited."
+                    : `Apply before punching out. OT is counted from ${formatTime(eligibleOtStartTime)}. HR can approve during your shift; punch-out verifies the final time before it is credited.`
+                  : overtimeDate < todayLocalKey()
                   ? "For a past date this month, enter the OT end time shown by your attendance punch-out. HR will verify the time and credit it after approval."
                   : "Your regular shift must be completed. HR approval is required before you start the OT punch."}
               </p>
@@ -505,7 +570,7 @@ export default function OvertimeAndCompOffView() {
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
                   />
                 </label>
-                <label className="block text-sm font-medium text-slate-700">
+                {!activeShiftRequestMode && <label className="block text-sm font-medium text-slate-700">
                   OT starts at
                   <input
                     type="time"
@@ -515,14 +580,14 @@ export default function OvertimeAndCompOffView() {
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700"
                   />
                   <span className="mt-1 block text-xs font-normal text-slate-500">Set by your assigned shift</span>
-                </label>
+                </label>}
               </div>
               <label className="block text-sm font-medium text-slate-700">
-                Planned OT end time
+                  {activeShiftRequestMode ? "Expected punch-out time" : "Planned OT end time"}
                 <input
                   type="time"
                   value={overtimeEndTime}
-                  min={overtimeStartTime || undefined}
+                  min={activeShiftRequestMode ? undefined : overtimeStartTime || undefined}
                   onChange={(event) => setOvertimeEndTime(event.target.value)}
                   required
                   className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
@@ -538,7 +603,7 @@ export default function OvertimeAndCompOffView() {
                   className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-100"
                 />
               </label>
-              {!eligibleOtStartTime && (
+              {!eligibleOtStartTime && !activeShiftRequestMode && (
                 <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
                   OT start time is not configured for your shift. Please contact HR.
                 </p>
@@ -552,7 +617,7 @@ export default function OvertimeAndCompOffView() {
                 >
                   Cancel
                 </button>
-                <SubmitButton loading={isSubmitting} loadingText="Sending request…" disabled={!eligibleOtStartTime}>
+                <SubmitButton loading={isSubmitting} loadingText="Sending request…" disabled={!activeShiftRequestMode && !eligibleOtStartTime}>
                   Send to HR
                 </SubmitButton>
               </div>

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { EmployeeExit, Employee, Branch } from "@/types";
-import { offboardingApi, employeesApi, branchesApi } from "@/lib/api";
+import { offboardingApi, employeesApi, branchesApi, OffboardingEditDetailsPayload } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 /** Readable pipeline status: who has to act next while a resignation is pending. */
@@ -16,28 +16,27 @@ const exitCompletionAction = (exitType: string) =>
 import { formatDate } from "@/lib/utils";
 import ExitDocumentsModal from "./ExitDocumentsModal";
 import ExitDocumentTemplatesSetting from "@/components/settings/ExitDocumentTemplatesSetting";
-import { UserMinus, Search, Plus, Clock, CheckCircle2, FileText, DollarSign, ShieldCheck, Calendar, X, ChevronRight, Loader2, Calculator, Printer, Award, ScrollText, MessageSquare, RefreshCw, UserCheck, Palette } from "lucide-react";
+import { UserMinus, Plus, Clock, FileText, DollarSign, ShieldCheck, X, Loader2, Calculator, Printer, Award, ScrollText, MessageSquare, RefreshCw, UserCheck, Palette, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import OffboardingCommandCenter from "./OffboardingCommandCenter";
 
 export default function OffboardingView() {
   const { role } = useAuth();
   const isAdmin = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN" || role === "HR";
-  const [noticeSummary, setNoticeSummary] = useState<any>(null);
   const [exits, setExits] = useState<EmployeeExit[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [branchFilter, setBranchFilter] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Selected Exit Detail Modal State
   const [selectedExit, setSelectedExit] = useState<EmployeeExit | null>(null);
   const [activeDetailTab, setActiveDetailTab] = useState<
     "OVERVIEW" | "CLEARANCES" | "SETTLEMENT" | "INTERVIEW" | "DOCUMENTS"
   >("OVERVIEW");
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [editDetailsOpen, setEditDetailsOpen] = useState(false);
+  const [savingExitDetails, setSavingExitDetails] = useState(false);
+  const [editExitForm, setEditExitForm] = useState({ resignationDate: "", preferredLastWorkingDate: "", approvedLastWorkingDate: "", noticePeriodDays: "30", reason: "", employeeComments: "", isNoticeWaived: false });
 
   // Initiate Exit Modal State
   const [initiateModalOpen, setInitiateModalOpen] = useState(false);
@@ -95,11 +94,7 @@ export default function OffboardingView() {
   const loadExits = async () => {
     setLoading(true);
     try {
-      const res = await offboardingApi.list({
-        status: statusFilter !== "ALL" ? statusFilter : undefined,
-        branchId: branchFilter !== "ALL" ? branchFilter : undefined,
-        search: searchQuery || undefined,
-      });
+      const res = await offboardingApi.list();
       if (res?.success && res.data) {
         setExits(res.data);
       }
@@ -107,14 +102,6 @@ export default function OffboardingView() {
       toast.error(err.response?.data?.message || "Failed to load exit pipeline");
     } finally {
       setLoading(false);
-    }
-    try {
-      const summary = await offboardingApi.noticeSummary();
-      // Only trust a summary that carries its counters; otherwise fall back to the locally derived figures.
-      const data = summary?.data;
-      setNoticeSummary(data && typeof data.awaitingHrReview === "number" && typeof data.endingWithin7Days === "number" ? data : null);
-    } catch {
-      setNoticeSummary(null);
     }
   };
 
@@ -147,7 +134,7 @@ export default function OffboardingView() {
 
   useEffect(() => {
     loadExits();
-  }, [statusFilter, branchFilter]);
+  }, []);
 
   useEffect(() => {
     loadEmployees();
@@ -155,7 +142,6 @@ export default function OffboardingView() {
   }, []);
 
   const openExitDetails = async (exitId: string) => {
-    setDetailLoading(true);
     try {
       const res = await offboardingApi.getById(exitId);
       if (res?.success && res.data) {
@@ -196,8 +182,6 @@ export default function OffboardingView() {
       }
     } catch (err: any) {
       toast.error("Failed to load exit details");
-    } finally {
-      setDetailLoading(false);
     }
   };
 
@@ -366,344 +350,77 @@ export default function OffboardingView() {
     setDocsModalOpen(true);
   };
 
-  // Metrics calculation
-  const totalExits = exits.length;
-  const inNoticeCount = exits.filter((e) => e.status === "NOTICE_PERIOD").length;
-  const underReviewCount = exits.filter((e) => e.status === "RESIGNED" || e.status === "UNDER_HR_REVIEW").length;
-  const readySettlementCount = exits.filter((e) => e.status === "SETTLEMENT_CALCULATED").length;
-  const terminatedCount = exits.filter((e) => e.status === "TERMINATED").length;
-  const relievedCount = exits.filter((e) => e.status === "SETTLED" && e.exitType === "RESIGNATION").length;
-  const separatedCount = exits.filter((e) => e.status === "SETTLED" && e.exitType !== "RESIGNATION").length;
-  const closedExitCount = terminatedCount + relievedCount + separatedCount;
+  const openEditExitDetails = () => {
+    if (!selectedExit) return;
+    setEditExitForm({
+      resignationDate: selectedExit.resignationDate?.split("T")[0] || "",
+      preferredLastWorkingDate: selectedExit.preferredLastWorkingDate?.split("T")[0] || "",
+      approvedLastWorkingDate: (selectedExit.approvedLastWorkingDate || selectedExit.preferredLastWorkingDate)?.split("T")[0] || "",
+      noticePeriodDays: String(selectedExit.noticePeriodDays ?? 30),
+      reason: selectedExit.reason || "",
+      employeeComments: selectedExit.employeeComments || "",
+      isNoticeWaived: Boolean(selectedExit.isNoticeWaived),
+    });
+    setEditDetailsOpen(true);
+  };
+
+  const handleEditExitSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedExit) return;
+    const isPendingReview = ["RESIGNED", "UNDER_HR_REVIEW"].includes(selectedExit.status);
+    setSavingExitDetails(true);
+    try {
+      const payload: OffboardingEditDetailsPayload = {
+        reason: editExitForm.reason,
+        employeeComments: editExitForm.employeeComments,
+        noticePeriodDays: Number(editExitForm.noticePeriodDays),
+      };
+      if (isPendingReview) {
+        payload.resignationDate = editExitForm.resignationDate;
+        payload.preferredLastWorkingDate = editExitForm.preferredLastWorkingDate || null;
+      } else {
+        payload.approvedLastWorkingDate = editExitForm.approvedLastWorkingDate;
+        payload.isNoticeWaived = editExitForm.isNoticeWaived;
+      }
+      const res = await offboardingApi.updateDetails(selectedExit.id, payload);
+      if (!res?.success || !res.data) throw new Error("Could not update this exit case");
+      setSelectedExit(res.data);
+      setEditDetailsOpen(false);
+      toast.success("Exit case details updated");
+      void loadExits();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || "Failed to update exit details");
+    } finally {
+      setSavingExitDetails(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1">
-            <span>Management & Workforce</span>
-            <span>•</span>
-            <span>Exit Lifecycle & Separation</span>
+      <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"><UserMinus className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-600"><span>People operations</span><span className="text-slate-300">/</span><span>Offboarding</span></div>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Exit command center</h1>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">A clear workspace for reviews, handovers, final settlement, and employee exit.</p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <span className="p-2.5 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200">
-              <UserMinus className="w-6 h-6" />
-            </span>
-            Offboarding
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            End-to-end separation pipeline: Resignation review, notice period, department clearances, payroll-integrated F&F, and formal documentation.
-          </p>
         </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={loadExits}
-            className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition"
-            title="Refresh pipeline"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setTemplateEditorOpen(true)}
-              className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-100"
-            >
-              <Palette className="h-4 w-4" />
-              Customize Templates
-            </button>
-          )}
-          <button
-            onClick={() => setInitiateModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-semibold text-sm shadow-sm transition"
-          >
-            <Plus className="w-4 h-4 text-white" />
-            Initiate Exit / Resignation
-          </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+          <button type="button" onClick={() => { void loadExits(); }} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>
+          {isAdmin && <button type="button" onClick={() => setTemplateEditorOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"><Palette className="h-3.5 w-3.5" />Document templates</button>}
+          <button type="button" onClick={() => setInitiateModalOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />Start exit case</button>
         </div>
-      </div>
+      </header>
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Exits</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{totalExits}</p>
-          <p className="text-xs text-slate-400 mt-0.5">Active & Historical</p>
-        </div>
-
-        <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Resignations</p>
-          <p className="text-2xl font-bold text-amber-600 mt-1 flex items-center gap-1.5">
-            <Clock className="w-5 h-5 text-amber-600" />
-            {noticeSummary ? noticeSummary.awaitingHrReview + noticeSummary.awaitingAdminApproval : underReviewCount}
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {noticeSummary
-              ? `${noticeSummary.awaitingHrReview} with HR · ${noticeSummary.awaitingAdminApproval} with admin`
-              : "New resignations"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">In Notice Period</p>
-          <p className="text-2xl font-bold text-indigo-600 mt-1 flex items-center gap-1.5">
-            <Calendar className="w-5 h-5 text-indigo-600" />
-            {noticeSummary?.inNoticeCount ?? inNoticeCount}
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {noticeSummary ? `${noticeSummary.endingWithin7Days} leaving within 7 days` : "Serving notice"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">F&F Ready / Pending</p>
-          <p className="text-2xl font-bold text-sky-600 mt-1 flex items-center gap-1.5">
-            <Calculator className="w-5 h-5 text-sky-600" />
-            {readySettlementCount}
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">Clearances cleared</p>
-        </div>
-
-        <div className="rounded-2xl p-4 border border-slate-200 bg-white shadow-xs">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Closed Exits</p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1 flex items-center gap-1.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            {closedExitCount}
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">{relievedCount} relieved · {separatedCount} separated · {terminatedCount} terminated</p>
-        </div>
-      </div>
-
-      {/* Who is serving notice right now */}
-      {noticeSummary?.employees?.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <p className="text-xs font-bold text-slate-700">
-              Serving notice ({noticeSummary.inNoticeCount})
-            </p>
-            {noticeSummary.pastLastWorkingDay > 0 && (
-              <span className="text-[11px] font-semibold text-rose-600">
-                {noticeSummary.pastLastWorkingDay} past last working day: complete their exit
-              </span>
-            )}
-          </div>
-          <ul className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-            {noticeSummary.employees.map((row: any) => (
-              <li key={row.employeeId} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => row.exitId && openExitDetails(row.exitId)}
-                    className="font-semibold text-slate-900 hover:text-indigo-600 text-left"
-                  >
-                    {row.name}
-                  </button>
-                  <span className="ml-2 font-mono text-indigo-700">{row.employeeCode}</span>
-                  {row.department && <span className="ml-2 text-slate-400">{row.department}</span>}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-slate-500">
-                    LWD {row.lastWorkingDate ? formatDate(row.lastWorkingDate) : "not set"}
-                  </span>
-                  {row.daysLeft !== null && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full font-bold border ${
-                        row.daysLeft < 0
-                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                          : row.daysLeft <= 7
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-slate-50 text-slate-600 border-slate-200"
-                      }`}
-                    >
-                      {row.daysLeft < 0 ? `${-row.daysLeft}d overdue` : row.daysLeft === 0 ? "Leaves today" : `${row.daysLeft}d left`}
-                    </span>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Pipeline Filter Bar & Search */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-xs overflow-x-auto w-full sm:w-auto">
-          {(
-            [
-              { key: "ALL", label: "All Pipeline" },
-              { key: "RESIGNED", label: "Awaiting HR" },
-              { key: "UNDER_HR_REVIEW", label: "Awaiting Admin" },
-              { key: "NOTICE_PERIOD", label: "Notice Period" },
-              { key: "CLEARANCE_IN_PROGRESS", label: "Clearances" },
-              { key: "SETTLEMENT_CALCULATED", label: "Settlement Ready" },
-              { key: "SETTLED", label: "Relieved" },
-              { key: "TERMINATED", label: "Terminated" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setStatusFilter(t.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                statusFilter === t.key
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && loadExits()}
-            placeholder="Search employee or code..."
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500"
-          />
-        </div>
-        <Select
-          aria-label="Filter offboarding by branch"
-          value={branchFilter}
-          onChange={(e) => setBranchFilter(e.target.value)}
-          className="w-full sm:w-52 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-rose-500"
-        >
-          <option value="ALL">All branches</option>
-          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-        </Select>
-      </div>
-
-      {/* Exit Cases Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-[13px] text-slate-700">
-            <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold">
-              <tr>
-                <th className="py-3.5 px-4">Employee</th>
-                <th className="py-3.5 px-4">Resignation Date</th>
-                <th className="py-3.5 px-4">Approved LWD</th>
-                <th className="py-3.5 px-4">Clearance Status</th>
-                <th className="py-3.5 px-4">Net F&F Payable</th>
-                <th className="py-3.5 px-4">Stage / Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100" aria-busy={loading}>
-              {loading ? (
-                Array.from({ length: 5 }, (_, index) => <tr key={`offboarding-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>)
-              ) : exits.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-16 text-slate-500">
-                    <UserMinus className="w-10 h-10 mx-auto mb-2 text-slate-400" />
-                    <p className="font-medium text-slate-500">No offboarding cases found in this category.</p>
-                  </td>
-                </tr>
-              ) : (
-                exits.map((exit) => (
-                  <tr key={exit.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3">
-                        <AuthenticatedImage
-                          src={exit.employee?.avatarUrl}
-                          alt={`${exit.employee?.firstName || "Employee"} ${exit.employee?.lastName || ""}`.trim()}
-                          className="h-8 w-8 shrink-0 rounded-full object-cover shadow-xs"
-                          fallback={(
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 to-amber-500 text-xs font-bold text-white shadow-xs">
-                              {`${exit.employee?.firstName?.[0] || "E"}${exit.employee?.lastName?.[0] || ""}`.toUpperCase()}
-                            </div>
-                          )}
-                        />
-                        <div>
-                          <p className="font-bold text-slate-900">
-                            {exit.employee?.firstName} {exit.employee?.lastName || ""}
-                          </p>
-                          <p className="text-xs text-slate-500 font-mono">
-                            {exit.employee?.employeeCode} • {exit.employee?.department?.name || "General"}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-slate-600">
-                      {formatDate(exit.resignationDate)}
-                    </td>
-
-                    <td className="py-3.5 px-4 font-medium text-slate-800">
-                      {exit.approvedLastWorkingDate
-                        ? formatDate(exit.approvedLastWorkingDate)
-                        : exit.preferredLastWorkingDate
-                        ? `${formatDate(exit.preferredLastWorkingDate)} (Proposed)`
-                        : "Pending HR"}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="w-36">
-                        <div className="flex justify-between text-xs text-slate-500 mb-1">
-                          <span>{exit.metrics?.clearedCount || 0} / {exit.metrics?.totalClearances || 0} Cleared</span>
-                          <span className="font-bold text-indigo-700">{exit.metrics?.clearanceProgress || 0}%</span>
-                        </div>
-                        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              (exit.metrics?.clearanceProgress || 0) === 100
-                                ? "bg-emerald-500"
-                                : "bg-gradient-to-r from-amber-500 to-indigo-500"
-                            }`}
-                            style={{ width: `${exit.metrics?.clearanceProgress || 0}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 font-mono font-bold text-emerald-700">
-                      {exit.metrics?.netSettlementPayable !== null && exit.metrics?.netSettlementPayable !== undefined
-                        ? `₹${exit.metrics.netSettlementPayable.toLocaleString("en-IN")}`
-                        : "Drafting..."}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          exit.status === "TERMINATED"
-                            ? "bg-slate-100 text-slate-700 border-slate-200"
-                            : exit.status === "SETTLED"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : exit.status === "SETTLEMENT_CALCULATED"
-                            ? "bg-sky-50 text-sky-700 border-sky-200"
-                            : exit.status === "CLEARANCE_IN_PROGRESS"
-                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                            : exit.status === "NOTICE_PERIOD"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-rose-50 text-rose-700 border-rose-200"
-                        }`}
-                      >
-                        {exitStatusLabel(exit.status, exit.exitType)}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => openExitDetails(exit.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-semibold transition cursor-pointer"
-                      >
-                        Manage Exit
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ─── INITIATE EXIT MODAL ──────────────────────────────────────────────── */}
+      <OffboardingCommandCenter
+        exits={exits}
+        branches={branches}
+        loading={loading}
+        onRefresh={() => { void loadExits(); }}
+        onInitiate={() => setInitiateModalOpen(true)}
+        onOpenExit={(exitId, tab) => { setActiveDetailTab(tab || "OVERVIEW"); void openExitDetails(exitId); }}
+      />
       {initiateModalOpen && (
         <Modal>
           <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-2xl">
@@ -901,6 +618,11 @@ export default function OffboardingView() {
 
                 {/* Quick document actions */}
                 <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin && ["RESIGNED", "UNDER_HR_REVIEW", "NOTICE_PERIOD", "CLEARANCE_IN_PROGRESS"].includes(selectedExit.status) && (
+                    <button type="button" onClick={openEditExitDetails} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
+                      <Pencil className="h-3.5 w-3.5" />Edit case
+                    </button>
+                  )}
                   <button
                     onClick={() => openDocumentsModal("RELIEVING_LETTER")}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 shadow-xs transition"
@@ -1583,6 +1305,44 @@ export default function OffboardingView() {
       )}
 
       {/* ─── DISBURSE SETTLEMENT & TERMINATE MODAL ────────────────────────────── */}
+      {editDetailsOpen && selectedExit && (
+        <Modal
+          title="Edit exit case"
+          description="Correct the case details while keeping its current review stage. Changes are recorded in the audit log."
+          onClose={() => setEditDetailsOpen(false)}
+          onSubmit={handleEditExitSubmit}
+          busy={savingExitDetails}
+          size="lg"
+          footer={(
+            <>
+              <button type="button" onClick={() => setEditDetailsOpen(false)} disabled={savingExitDetails} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={savingExitDetails} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50">{savingExitDetails && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save changes</button>
+            </>
+          )}
+        >
+          <div className="space-y-5">
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-3 text-xs leading-5 text-indigo-900">
+              <p className="font-semibold">Current stage: {exitStatusLabel(selectedExit.status, selectedExit.exitType)}</p>
+              <p className="text-indigo-700">{["RESIGNED", "UNDER_HR_REVIEW"].includes(selectedExit.status) ? "Update the resignation and proposed last working day before approval." : "Update the approved last working day during the active notice and clearance stages."}</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {["RESIGNED", "UNDER_HR_REVIEW"].includes(selectedExit.status) ? (
+                <>
+                  <label className="space-y-1.5 text-xs font-semibold text-slate-700">Resignation date<input required type="date" value={editExitForm.resignationDate} onChange={(event) => setEditExitForm((form) => ({ ...form, resignationDate: event.target.value }))} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+                  <label className="space-y-1.5 text-xs font-semibold text-slate-700">Proposed last working day<input type="date" value={editExitForm.preferredLastWorkingDate} onChange={(event) => setEditExitForm((form) => ({ ...form, preferredLastWorkingDate: event.target.value }))} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+                </>
+              ) : (
+                <label className="space-y-1.5 text-xs font-semibold text-slate-700">Approved last working day<input required type="date" value={editExitForm.approvedLastWorkingDate} onChange={(event) => setEditExitForm((form) => ({ ...form, approvedLastWorkingDate: event.target.value }))} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+              )}
+              <label className="space-y-1.5 text-xs font-semibold text-slate-700">Notice period (days)<input required type="number" min="0" max="365" step="1" value={editExitForm.noticePeriodDays} onChange={(event) => setEditExitForm((form) => ({ ...form, noticePeriodDays: event.target.value }))} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+              {!(["RESIGNED", "UNDER_HR_REVIEW"].includes(selectedExit.status)) && <label className="flex min-h-10 items-center gap-2 self-end rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-700"><input type="checkbox" checked={editExitForm.isNoticeWaived} onChange={(event) => setEditExitForm((form) => ({ ...form, isNoticeWaived: event.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />Waive remaining notice period</label>}
+            </div>
+            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">Reason<textarea required maxLength={1000} rows={3} value={editExitForm.reason} onChange={(event) => setEditExitForm((form) => ({ ...form, reason: event.target.value }))} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">Employee comments<textarea maxLength={2000} rows={3} value={editExitForm.employeeComments} onChange={(event) => setEditExitForm((form) => ({ ...form, employeeComments: event.target.value }))} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" /></label>
+          </div>
+        </Modal>
+      )}
+
       {disburseModalOpen && selectedExit && (
         <Modal>
           <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 shadow-2xl space-y-4">
