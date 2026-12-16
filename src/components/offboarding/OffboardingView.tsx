@@ -401,7 +401,7 @@ export default function OffboardingView() {
         <div className="flex min-w-0 items-start gap-3.5">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"><UserMinus className="h-5 w-5" /></span>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-600"><span>People operations</span><span className="text-slate-300">/</span><span>Offboarding</span></div>
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-600"><span>People operations</span><span className="text-slate-500">/</span><span>Offboarding</span></div>
             <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Exit command center</h1>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">A clear workspace for reviews, handovers, final settlement, and employee exit.</p>
           </div>
