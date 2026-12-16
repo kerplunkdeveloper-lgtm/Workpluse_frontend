@@ -1958,7 +1958,7 @@ export const overtimeApi = {
     const res = await api.get("/overtime/pending");
     return res.data;
   },
-  getAll: async (params: { status?: "PENDING" | "APPROVED" | "REJECTED" | "ALL" } = {}) => {
+  getAll: async (params: { status?: "PENDING" | "APPROVED" | "REJECTED" | "ALL"; employeeId?: string; limit?: number; page?: number } = {}) => {
     const res = await api.get("/overtime", { params: { status: "ALL", limit: 500, ...params } });
     return res.data;
   },
@@ -1972,6 +1972,10 @@ export const overtimeApi = {
   },
   correctApproved: async (id: string, payload: { approvedMinutes: number; reviewNote: string }) => {
     const res = await api.patch(`/overtime/${id}/correct`, payload);
+    return res.data;
+  },
+  adjust: async (payload: { employeeId: string; minutes: number; date: string; reason: string }) => {
+    const res = await api.post("/overtime/adjustments", payload);
     return res.data;
   },
 };
@@ -1993,6 +1997,16 @@ export const overtimeAllocationApi = {
     const res = await api.patch(`/overtime-allocations/${id}/review`, payload);
     return res.data;
   },
+};
+
+export type OffboardingEditDetailsPayload = {
+  reason?: string;
+  employeeComments?: string;
+  noticePeriodDays?: number;
+  resignationDate?: string;
+  preferredLastWorkingDate?: string | null;
+  approvedLastWorkingDate?: string;
+  isNoticeWaived?: boolean;
 };
 
 export const offboardingApi = {
@@ -2022,6 +2036,10 @@ export const offboardingApi = {
   },
   review: async (id: string, payload: any) => {
     const res = await api.post(`/offboarding/${id}/review`, payload);
+    return res.data;
+  },
+  updateDetails: async (id: string, payload: OffboardingEditDetailsPayload) => {
+    const res = await api.put(`/offboarding/${id}/details`, payload);
     return res.data;
   },
   updateClearance: async (id: string, clearanceId: string, payload: any) => {

@@ -75,7 +75,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Loans", href: "/loans", icon: HandCoins, hint: "Request salary advances and view EMI deductions", keywords: ["advance", "loan"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "HR", "EMPLOYEE"] },
       { label: "Statutory", href: "/statutory", icon: Landmark, hint: "PF, ESI, Professional Tax, and compliance registers", keywords: ["pf", "esi", "tax", "compliance"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN"], feature: "hasPayroll" },
       { label: "Expenses", href: "/expenses", icon: CreditCard, hint: "Submit claims and review reimbursements", keywords: ["claim", "reimburse"], roles: [...COMPANY_ADMIN_ROLES, "DEPARTMENT_MANAGER", "EMPLOYEE"] },
-      { label: "Overtime", href: "/overtime", icon: Layers, hint: "Request overtime and view comp-off balances", keywords: ["ot", "comp off"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },
+      { label: "Overtime", href: "/overtime", icon: Layers, hint: "View your overtime and comp-off balance; managers can review team hours", keywords: ["ot", "comp off", "team overtime"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },
       { label: "Appraisals", href: "/appraisals", icon: Award, hint: "Complete self-reviews and view performance feedback", keywords: ["review", "performance"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"] },
     ],
   },
