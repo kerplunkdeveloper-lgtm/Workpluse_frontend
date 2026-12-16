@@ -64,6 +64,9 @@ export default function OvertimeAndCompOffView() {
   const overtimeMinutes = (request: any) => {
     if (request.status !== "APPROVED") return 0;
     const limit = Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
+    if (String(request.reason || "").startsWith("Manager adjustment:")) {
+      return limit > 0 ? limit : Number(request.requestedMinutes || 0);
+    }
     if (/^(SHIFT_PUNCH_OT:|FLEXIBLE_SHIFT_OT:)/.test(String(request.reason || ""))) {
       return String(request.reviewNote || "").startsWith("Punch-out verified") ? limit : 0;
     }

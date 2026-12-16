@@ -28,6 +28,9 @@ const rowDate = (request: Request) => request.plannedDate || request.attendance?
 const approvedMinutes = (request: Request) => {
   if (request.status !== "APPROVED") return 0;
   const cap = Number(request.approvedMinutes ?? request.requestedMinutes ?? 0);
+  if (request.reason?.startsWith("Manager adjustment:")) {
+    return cap > 0 ? cap : Number(request.requestedMinutes || 0);
+  }
   if (!request.plannedStartTime) return cap;
   if (!request.otCheckIn || !request.otCheckOut) return 0;
   const actual = Math.max(0, Math.floor((new Date(request.otCheckOut).getTime() - new Date(request.otCheckIn).getTime()) / 60000));
