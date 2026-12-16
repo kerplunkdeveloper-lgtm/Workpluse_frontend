@@ -38,6 +38,8 @@ export default function OvertimeAndCompOffView() {
   const [myOvertimes, setMyOvertimes] = useState<any[]>([]);
   const [dayOffRequests, setDayOffRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [overtimeLoadError, setOvertimeLoadError] = useState("");
+  const [allocationRefreshKey, setAllocationRefreshKey] = useState(0);
 
   // Redeem modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -128,11 +130,16 @@ export default function OvertimeAndCompOffView() {
         setHistory(unwrapList(histRes.value));
       }
       if (otRes.status === "fulfilled") {
+        setOvertimeLoadError("");
         setMyOvertimes(unwrapList(otRes.value).map((request: any) => ({
           ...request,
           plannedStartTime: request.plannedStartTime ? formatTime(request.plannedStartTime) : request.plannedStartTime,
           plannedEndTime: request.plannedEndTime ? formatTime(request.plannedEndTime) : request.plannedEndTime,
         })));
+      } else {
+        const message = otRes.reason?.response?.data?.message || otRes.reason?.message || "Could not load overtime requests";
+        setOvertimeLoadError(message);
+        console.error("Failed to load overtime requests:", otRes.reason);
       }
       if (statusRes.status === "fulfilled") {
         const status = unwrapItem<ShiftAvailabilityStatus>(statusRes.value) || statusRes.value as ShiftAvailabilityStatus;
@@ -151,7 +158,11 @@ export default function OvertimeAndCompOffView() {
   useEffect(() => {
     loadData();
     const handleAvailabilityRefresh = () => {
-      if (document.visibilityState === "visible") void refreshShiftAvailability();
+      if (document.visibilityState === "visible") {
+        void loadData();
+        void refreshShiftAvailability();
+        setAllocationRefreshKey((value) => value + 1);
+      }
     };
     const interval = window.setInterval(refreshShiftAvailability, 30_000);
     window.addEventListener("focus", handleAvailabilityRefresh);
@@ -330,7 +341,7 @@ export default function OvertimeAndCompOffView() {
       </div>
 
       {canManageTeamOvertime && <TeamOvertimePanel />}
-      <OvertimeAllocationPanel onClaimCompOff={() => setModalOpen(true)} />
+      <OvertimeAllocationPanel onClaimCompOff={() => setModalOpen(true)} refreshKey={allocationRefreshKey} />
 
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
@@ -457,13 +468,13 @@ export default function OvertimeAndCompOffView() {
       <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm">
         <div className="p-4 border-b border-slate-200">
           <h3 className="font-semibold text-sm text-slate-900">Overtime approval requests</h3>
-          <p className="mt-1 text-xs text-slate-500">Planned OT is counted from completed OT punches. Yesterday’s request is checked against your recorded punch-out and credited after HR approval.</p>
+          <p className="mt-1 text-xs text-slate-500">Planned OT is counted from completed OT punches. Approved shoot Travel OT is credited automatically and included in your approved total.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] text-slate-700">
             <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 font-semibold"><tr><th className="py-3.5 px-4">Date</th><th className="py-3.5 px-4">OT eligible from</th><th className="py-3.5 px-4">Actual OT punches</th><th className="py-3.5 px-4">Requested</th><th className="py-3.5 px-4">Payroll OT</th><th className="py-3.5 px-4">Reason</th><th className="py-3.5 px-4">Status</th></tr></thead>
             <tbody className="divide-y divide-slate-100" aria-busy={loading}>
-              {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT in advance or request yesterday&apos;s OT for punch verification.</td></tr> : myOvertimes.map((request) => {
+              {loading ? Array.from({ length: 4 }, (_, index) => <tr key={`overtime-skeleton-${index}`} aria-hidden="true"><td colSpan={7} className="px-4 py-4"><div className="grid grid-cols-2 gap-4 md:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((cell) => <span key={cell} className="skeleton-shimmer h-4 rounded-md" />)}</div></td></tr>) : overtimeLoadError ? <tr><td colSpan={7} className="py-8 text-center text-rose-700">{overtimeLoadError}. Refresh the page or contact the administrator if it continues.</td></tr> : myOvertimes.length === 0 ? <tr><td colSpan={7} className="py-8 text-center text-slate-500">No overtime requests yet. Submit planned OT in advance or request yesterday&apos;s OT for punch verification.</td></tr> : myOvertimes.map((request) => {
                 const flexiblePunchRequest = /^(SHIFT_PUNCH_OT:|FLEXIBLE_SHIFT_OT:)/.test(String(request.reason || ""));
                 const flexiblePunchVerified = flexiblePunchRequest && String(request.reviewNote || "").startsWith("Punch-out verified");
                 const approvedWaitingForPunchOut = flexiblePunchRequest && request.status === "APPROVED" && !flexiblePunchVerified;

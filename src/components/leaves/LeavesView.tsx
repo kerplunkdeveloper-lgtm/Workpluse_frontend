@@ -16,7 +16,6 @@ import CompanyLeavePanel from "./CompanyLeavePanel";
 import { DAY_OFF_STYLE, dayOffSummary, dayOffText, type DayOff } from "@/lib/dayOffCalendar";
 import WorkFromHomePanel from "./WorkFromHomePanel";
 import ShootRequestsPanel from "./ShootRequestsPanel";
-import ShootSettlementPanel from "./ShootSettlementPanel";
 import { confirmDialog } from "@/components/ui/confirmDialog";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
@@ -159,7 +158,7 @@ function GrantDaysControl({ employeeId, leaveTypeId, year, onDone }: { employeeI
 export default function LeavesView() {
   const { user, role } = useAuth();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"MY_LEAVES" | "PERMISSIONS" | "COMPANY_LEAVE" | "WORK_FROM_HOME" | "SHOOT_REQUESTS" | "SHOOT_SETTLEMENT" | "APPROVALS">("MY_LEAVES");
+  const [activeTab, setActiveTab] = useState<"MY_LEAVES" | "PERMISSIONS" | "COMPANY_LEAVE" | "WORK_FROM_HOME" | "SHOOT_REQUESTS" | "APPROVALS">("MY_LEAVES");
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [myRequests, setMyRequests] = useState<LeaveRequest[]>([]);
@@ -1142,16 +1141,6 @@ export default function LeavesView() {
             Shoot requests
           </button>
         )}
-        <button
-          onClick={() => setActiveTab("SHOOT_SETTLEMENT")}
-          className={`whitespace-nowrap pb-3 px-3 text-sm font-semibold border-b-2 transition sm:px-4 ${
-            activeTab === "SHOOT_SETTLEMENT"
-              ? "border-violet-600 text-violet-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Shoot settlement
-        </button>
         {canApprove && (
           <button
             onClick={() => setActiveTab("APPROVALS")}
@@ -1179,9 +1168,6 @@ export default function LeavesView() {
 
       {/* Tab Content: Shoot requests */}
       {activeTab === "SHOOT_REQUESTS" && !canApprove && <ShootRequestsPanel canReview={false} />}
-
-      {/* Tab Content: Shoot settlement and payroll-ready review */}
-      {activeTab === "SHOOT_SETTLEMENT" && <ShootSettlementPanel canReview={canApprove} />}
 
       {/* Tab Content: Company leave */}
       {activeTab === "COMPANY_LEAVE" && <CompanyLeavePanel canManage={canApprove} />}

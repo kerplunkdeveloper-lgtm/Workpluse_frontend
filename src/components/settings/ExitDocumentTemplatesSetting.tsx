@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Loader2, RotateCcw, Save, Upload, Trash2 } from "lucide-react";
+import { FileText, Loader2, Plus, RotateCcw, Save, Upload, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { orgApi } from "@/lib/api";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
@@ -34,6 +34,8 @@ const fieldLabels: Record<string, string> = {
   leftSignatoryTitle: "Left signature title",
   rightSignatoryTitle: "Right signature title",
   signatoryName: "Authorized signatory name",
+  name: "Template name",
+  body: "Document wording",
 };
 
 const placeholderHelp = "Available placeholders: {{companyName}}, {{employeeName}}, {{employeeCode}}, {{designation}}, {{department}}, {{branch}}, {{joiningDate}}, {{lastWorkingDay}}, {{resignationDate}}";
@@ -47,6 +49,8 @@ export default function ExitDocumentTemplatesSetting() {
   const [company, setCompany] = useState<{ name?: string; address?: string | null; email?: string | null; phone?: string | null } | null>(null);
   const { role } = useAuth();
   const companyName = company?.name || "Your Company";
+  const customTemplates = templates?.customTemplates || [];
+  const selectedTemplate = templates?.[selected] || customTemplates.find((item: any) => item.id === selected);
   const contactLine = [company?.email, company?.phone].filter(Boolean).join(" · ");
   const missing = company ? [!company.address && "address", !company.phone && "phone", !company.email && "email"].filter(Boolean) : [];
 
@@ -66,7 +70,33 @@ export default function ExitDocumentTemplatesSetting() {
   }, []);
 
   const update = (section: string, field: string, value: string) => {
-    setTemplates((current) => current ? ({ ...current, [section]: { ...current[section], [field]: value } }) : current);
+    setTemplates((current) => {
+      if (!current) return current;
+      if (current.customTemplates?.some((item: any) => item.id === section)) {
+        return { ...current, customTemplates: current.customTemplates.map((item: any) => item.id === section ? { ...item, [field]: value } : item) };
+      }
+      return { ...current, [section]: { ...current[section], [field]: value } };
+    });
+  };
+
+  const addTemplate = () => {
+    if (!templates) return;
+    if (customTemplates.length >= 20) return toast.error("You can add up to 20 custom exit document templates.");
+    const id = `CUSTOM_${Date.now().toString(36).toUpperCase()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const item = { id, name: "New custom document", enabled: true, title: "Custom Exit Document", subtitle: "Official employee separation document", body: "This document confirms the separation of {{employeeName}} ({{employeeCode}}) from {{companyName}}. Their last working day was {{lastWorkingDay}}.", signatoryTitle: "Authorized Signatory" };
+    setTemplates({ ...templates, customTemplates: [...customTemplates, item] });
+    setSelected(id);
+  };
+
+  const removeTemplate = (id: string) => {
+    if (!templates) return;
+    const remaining = customTemplates.filter((item: any) => item.id !== id);
+    setTemplates({ ...templates, customTemplates: remaining });
+    if (selected === id) setSelected(TYPES[0][0]);
+  };
+
+  const toggleTemplate = (id: string, enabled: boolean) => {
+    setTemplates((current) => current ? ({ ...current, customTemplates: current.customTemplates.map((item: any) => item.id === id ? { ...item, enabled } : item) }) : current);
   };
 
   const save = async () => {
@@ -123,14 +153,15 @@ export default function ExitDocumentTemplatesSetting() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><FileText className="h-5 w-5" /></span>
-          <div><h2 className="text-base font-semibold text-slate-900">Exit document templates</h2><p className="mt-1 text-xs text-slate-500">Customize the wording used by Full & Final, clearance, relieving, and experience PDFs.</p></div>
+          <div><h2 className="text-base font-semibold text-slate-900">Exit document templates</h2><p className="mt-1 text-xs text-slate-500">Customize the four standard documents or add enabled custom documents to the offboarding workflow.</p></div>
         </div>
         <div className="flex gap-2"><button type="button" onClick={reset} disabled={loading || saving} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" /> Reset</button><button type="button" onClick={save} disabled={!templates || loading || saving} className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save templates</button></div>
       </div>
       {loading || !templates ? <div className="space-y-3 py-3" aria-busy="true" aria-label="Loading document templates"><div className="skeleton-shimmer h-10 rounded-xl" /><div className="skeleton-shimmer h-32 rounded-2xl" /><div className="skeleton-shimmer h-20 rounded-2xl" /></div> : <>
-        <div className="mt-6 flex flex-wrap gap-2">{TYPES.map(([key, label]) => <button key={key} type="button" onClick={() => setSelected(key)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${selected === key ? "bg-indigo-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"}`}>{label}</button>)}</div>
+        <div className="mt-6 flex flex-wrap items-center gap-2">{TYPES.map(([key, label]) => <button key={key} type="button" onClick={() => setSelected(key)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${selected === key ? "bg-indigo-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"}`}>{label}</button>)}{customTemplates.map((item: any) => <button key={item.id} type="button" onClick={() => setSelected(item.id)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${selected === item.id ? "bg-indigo-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"}`}>{item.name || "Custom document"}{!item.enabled && <span className="ml-1.5 opacity-70">(Off)</span>}</button>)}<button type="button" onClick={addTemplate} disabled={customTemplates.length >= 20} className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"><Plus className="h-3.5 w-3.5" /> Add template</button></div>
+        {customTemplates.some((item: any) => item.id === selected) && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={Boolean(selectedTemplate?.enabled)} onChange={(event) => toggleTemplate(selected, event.target.checked)} className="h-4 w-4 accent-indigo-600" /> Enable this document in the offboarding documents workflow</label><button type="button" onClick={() => removeTemplate(selected)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Remove template</button></div>}
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {Object.entries(templates[selected] || {}).map(([field, value]) => <label key={field} className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">{fieldLabels[field] || field}</span>{field.startsWith("paragraph") || field === "introduction" || field === "closing" ? <textarea value={String(value)} onChange={(e) => update(selected, field, e.target.value)} rows={5} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 outline-none focus:border-indigo-500 focus:bg-white" /> : <input value={String(value)} onChange={(e) => update(selected, field, e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-indigo-500 focus:bg-white" />}</label>)}
+          {Object.entries(selectedTemplate || {}).filter(([field]) => field !== "enabled" && field !== "id").map(([field, value]) => <label key={field} className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">{fieldLabels[field] || field}</span>{field.startsWith("paragraph") || field === "introduction" || field === "closing" || field === "body" ? <textarea value={String(value)} onChange={(e) => update(selected, field, e.target.value)} rows={field === "body" ? 9 : 5} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 outline-none focus:border-indigo-500 focus:bg-white" /> : <input value={String(value)} onChange={(e) => update(selected, field, e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-indigo-500 focus:bg-white" />}</label>)}
         </div>
         <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 p-3 shadow-inner">
           <div className="mb-2 flex items-center justify-between px-1"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Live preview</p><span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">Sample document</span></div>
@@ -138,8 +169,8 @@ export default function ExitDocumentTemplatesSetting() {
             <AuthenticatedImage src={templates.branding.backgroundImageUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
             <div className="relative z-10">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div className="min-w-0"><p className="text-sm font-black text-slate-900">{companyName}</p>{company?.address && <p className="mt-0.5 break-words text-[10px] text-slate-500">{company.address}</p>}{contactLine && <p className="mt-0.5 break-words text-[10px] text-slate-500">{contactLine}</p>}</div><span className="rounded-lg px-2 py-1 text-[9px] font-bold text-white" style={{ backgroundColor: templates.branding.primaryColor }}>OFFICIAL</span></div>
-            <div className="py-5 text-center"><h3 className="text-base font-black uppercase tracking-wide text-slate-900">{templates[selected]?.title}</h3><p className="mt-1 text-[10px] text-slate-400">{templates[selected]?.subtitle}</p></div>
-            <div className="space-y-3 text-xs leading-5 text-slate-600"><p>Dear <strong className="text-slate-900">Employee Name</strong>,</p><p>{String(templates[selected]?.introduction || templates[selected]?.paragraph1 || templates[selected]?.closing || "Your customized document content will appear here.").replaceAll("{{employeeName}}", "Employee Name").replaceAll("{{companyName}}", companyName).replaceAll("{{employeeCode}}", "EMP-001")}</p><p className="text-slate-400">Additional employee and settlement details appear automatically in the final document.</p></div>
+            <div className="py-5 text-center"><h3 className="text-base font-black uppercase tracking-wide text-slate-900">{selectedTemplate?.title}</h3><p className="mt-1 text-[10px] text-slate-400">{selectedTemplate?.subtitle}</p></div>
+            <div className="space-y-3 text-xs leading-5 text-slate-600">{String(selectedTemplate?.body || selectedTemplate?.introduction || selectedTemplate?.paragraph1 || selectedTemplate?.closing || "Your customized document content will appear here.").split(/\n+/).filter(Boolean).map((line: string, index: number) => <p key={index}>{line.replaceAll("{{employeeName}}", "Employee Name").replaceAll("{{companyName}}", companyName).replaceAll("{{employeeCode}}", "EMP-001")}</p>)}<p className="text-slate-400">Additional employee and settlement details appear automatically in the final document.</p></div>
             <div className="mt-8 flex items-end justify-between border-t border-slate-100 pt-4"><div className="flex items-end gap-3">{templates.branding.signatureImageUrl && <AuthenticatedImage src={templates.branding.signatureImageUrl} alt="Authorized signature preview" className="h-12 max-w-32 object-contain" />}{templates.branding.stampImageUrl && <AuthenticatedImage src={templates.branding.stampImageUrl} alt="Company stamp preview" className="h-14 w-14 object-contain" />}<span className="text-[10px] text-slate-500">{templates.branding.signatoryName}</span></div><span className="text-right text-[10px] text-slate-400">{templates.branding.footer}</span></div>
             </div>
           </div>
@@ -149,7 +180,7 @@ export default function ExitDocumentTemplatesSetting() {
           {role === "COMPANY_ADMIN" ? (
             <Link href="/settings#company" target="_blank" className="shrink-0 font-semibold text-indigo-600 hover:underline">Edit company details</Link>
           ) : (
-            <span className="shrink-0 font-semibold">Only your Company Admin can change these.</span>
+            <span className="shrink-0 font-semibold">Only authorized admins and HR can change these.</span>
           )}
         </div>
         <p className="mt-4 rounded-xl bg-indigo-50 px-3 py-2.5 text-[11px] leading-5 text-indigo-800">{placeholderHelp}</p>

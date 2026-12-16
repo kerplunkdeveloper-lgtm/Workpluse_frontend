@@ -256,7 +256,7 @@ const approvalDetail = (row: any, category: ApprovalCategory) => {
   if (category === "OVERTIME") return `${minutesLabel(row.requestedMinutes)} · ${row.reason || "No reason"}`;
   if (category === "EXPENSES") return `${row.title || "Claim"} · ${formatCurrency(Number(row.amount || 0))}`;
   if (category === "COMPOFF") return `${Number(row.days || 0)} day(s) · ${row.reason || "No reason"}`;
-  if (category === "SHOOTS") return `${row.shootName || "Shoot"} · ${row.location || "No location"}`;
+  if (category === "SHOOTS") return `${row.shootName || "Shoot"} · ${row.location || "No location"} · ${Number(row.travelHours || 0)}h Travel OT on approval`;
   if (category === "SHOOT_SETTLEMENTS") return `${row.shootRequest?.shootName || "Shoot settlement"} · ${minutesLabel(row.shootMinutes)} shoot · ${minutesLabel(row.travelMinutes)} travel · ${row.employeeNote || "No note"}`;
   if (category === "WORK_FROM_HOME") return `${row.reason || "No reason"}`;
   if (category === "LOANS") return `${row.type === "LOAN" ? "Loan" : "Advance"} - ${formatCurrency(Number(row.amount || 0))} - recovery ${formatCurrency(Number(row.monthlyRecovery || 0))}/month`;
@@ -950,7 +950,6 @@ export default function ApprovalsInboxView() {
     compOffs.filter((row) => row.status === "PENDING").length +
     dayOffWork.filter((row) => row.status === "PENDING").length +
     shoots.filter((row) => row.status === "PENDING").length +
-    shootSettlements.filter((row) => row.status === "PENDING").length +
     workFromHomeRequests.filter((row) => row.status === "PENDING").length +
     loans.filter((row) => row.status === "PENDING").length;
 
@@ -1678,6 +1677,7 @@ export default function ApprovalsInboxView() {
                 "Shoot",
                 "Date",
                 "Location",
+                "Travel OT",
                 "People",
                 requestFilter === "PENDING" ? "Action" : "Status",
               ]}
@@ -1693,6 +1693,9 @@ export default function ApprovalsInboxView() {
                   </td>
                   <td className="px-4 py-4 text-xs text-slate-600">
                     {req.location}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4 text-xs font-bold text-sky-700">
+                    {Number(req.travelHours || 0)}h
                   </td>
                   <td className="px-4 py-4 text-xs text-slate-600">
                     {(req.participants || [])

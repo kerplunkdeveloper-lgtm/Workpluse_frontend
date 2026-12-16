@@ -12,7 +12,7 @@ interface ExitDocumentsModalProps {
   exitId: string;
   isOpen: boolean;
   onClose: () => void;
-  defaultDocType?: "FF_STATEMENT" | "CLEARANCE_CERTIFICATE" | "RELIEVING_LETTER" | "EXPERIENCE_LETTER";
+  defaultDocType?: string;
 }
 
 function SignatureAssets({ branding }: { branding: any }) {
@@ -30,9 +30,7 @@ export default function ExitDocumentsModal({
   onClose,
   defaultDocType = "FF_STATEMENT",
 }: ExitDocumentsModalProps) {
-  const [docType, setDocType] = useState<
-    "FF_STATEMENT" | "CLEARANCE_CERTIFICATE" | "RELIEVING_LETTER" | "EXPERIENCE_LETTER"
-  >(defaultDocType);
+  const [docType, setDocType] = useState<string>(defaultDocType);
   const [docData, setDocData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -70,6 +68,8 @@ export default function ExitDocumentsModal({
   const settlement = docData?.settlement;
   const clearances = docData?.clearances || [];
   const template = docData?.template || {};
+  const customTemplates = (template.customTemplates || []).filter((item: any) => item?.enabled);
+  const selectedCustomTemplate = customTemplates.find((item: any) => item.id === docType);
   const primaryColor = template.branding?.primaryColor || "#4f46e5";
   const interpolate = (value: string) => String(value || "")
     .replaceAll("{{companyName}}", org.name)
@@ -161,6 +161,17 @@ export default function ExitDocumentsModal({
               <Award className="w-3.5 h-3.5" />
               Experience Letter
             </button>
+            {customTemplates.map((item: any) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setDocType(item.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${docType === item.id ? "border-indigo-600 bg-indigo-600 text-white shadow-xs" : "border-slate-200 bg-white text-slate-600 hover:text-slate-900"}`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                {item.name}
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center gap-2">
@@ -585,6 +596,23 @@ export default function ExitDocumentsModal({
                       <p className="font-bold text-slate-900">{template.EXPERIENCE_LETTER?.signatoryTitle || "Head of Human Resources"}</p>
                       <p className="text-xs text-slate-500">{org.name}</p>
                     </div>
+                  </div>
+                </div>
+              )}
+              {selectedCustomTemplate && (
+                <div className="space-y-6">
+                  <div className="py-1 text-center">
+                    <h2 className="text-lg font-semibold uppercase tracking-wide text-slate-900">{interpolate(selectedCustomTemplate.title)}</h2>
+                    {selectedCustomTemplate.subtitle && <p className="text-xs text-slate-500">{interpolate(selectedCustomTemplate.subtitle)}</p>}
+                  </div>
+                  <div className="space-y-4 whitespace-pre-line text-xs leading-relaxed text-slate-800 sm:text-sm">
+                    {String(selectedCustomTemplate.body || "").split(/\n+/).filter(Boolean).map((paragraph: string, index: number) => <p key={index}>{interpolate(paragraph)}</p>)}
+                  </div>
+                  <div className="pt-10">
+                    <p className="font-bold text-slate-900">For {org.name}</p>
+                    <SignatureAssets branding={template.branding} />
+                    {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
+                    <p className="font-bold text-slate-900">{interpolate(selectedCustomTemplate.signatoryTitle || "Authorized Signatory")}</p>
                   </div>
                 </div>
               )}
