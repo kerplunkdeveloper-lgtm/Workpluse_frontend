@@ -1978,6 +1978,10 @@ export const overtimeApi = {
     const res = await api.post("/overtime/adjustments", payload);
     return res.data;
   },
+  updateAdjustment: async (id: string, payload: { minutes: number; reason: string }) => {
+    const res = await api.patch(`/overtime/adjustments/${id}`, payload);
+    return res.data;
+  },
 };
 
 export const overtimeAllocationApi = {
