@@ -1,14 +1,10 @@
 import Link from "next/link";
 
 const chapters = [
-  { time: "00:03", title: "The HR problem", detail: "Replace attendance sheets, chat approvals, and month-end reconciliation." },
-  { time: "00:11", title: "Company setup", detail: "Configure branches, roles, shifts, policies, and payroll cycles." },
-  { time: "00:19", title: "People operations", detail: "Bring employee records, onboarding, and teams into one workspace." },
-  { time: "00:27", title: "Attendance and approvals", detail: "Record punches and review leave, corrections, and exceptions." },
-  { time: "00:35", title: "Overtime rules", detail: "For a 9 AM–6 PM shift, OT can start at 7 PM. The 6–7 PM buffer is excluded; approval enables a separate OT punch." },
-  { time: "00:43", title: "Payroll", detail: "Only completed, approved OT sessions flow into payroll. An unrequested 10 PM punch alone adds no OT pay." },
-  { time: "00:51", title: "Governance", detail: "Continue through onboarding, assets, reports, permissions, and audit history." },
-  { time: "00:59", title: "One connected workflow", detail: "Move from setup and attendance to payroll with a clear record at each step." },
+  { time: "00:00", title: "A familiar HR challenge", detail: "See a team working through spreadsheets and paperwork." },
+  { time: "00:06", title: "Mobile attendance", detail: "Employees can mark attendance from the Clocked HRMS AI app." },
+  { time: "00:10", title: "Leave and approvals", detail: "Submit a leave request on mobile and review it from the manager dashboard." },
+  { time: "00:14", title: "HR overview", detail: "Bring attendance and leave activity together in one dashboard." },
 ];
 
 export function WorkflowVideoSection() {
@@ -19,14 +15,14 @@ export function WorkflowVideoSection() {
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">The Clocked workflow</p>
           <h2 id="workflow-video-title" className="mt-3 max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.035em] text-slate-950 sm:text-4xl">See how HR work moves from scattered tasks to one clear flow</h2>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">An animated product tour: company setup, employee records, attendance, overtime approvals, payroll, and the audit trail that connects them.</p>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">See an employee mark attendance and request leave on mobile, then follow the manager’s approval and HR overview.</p>
           <div className="lp-glass-surface mt-8 rounded-[1.6rem] p-2 shadow-[0_25px_80px_-36px_rgba(30,27,75,.4)] sm:rounded-[2rem] sm:p-3">
-            <video className="aspect-video w-full rounded-[1.2rem] bg-slate-950 text-white shadow-inner sm:rounded-[1.5rem]" controls playsInline preload="metadata" poster="/videos/clocked-saas-workflow-poster.png" aria-label="Animated Clocked HRMS workflow explainer">
-              <source src="/videos/clocked-saas-workflow.webm" type="video/webm" />
-              Your browser does not support embedded video. <a className="underline" href="/videos/clocked-saas-workflow.webm">Download the video</a>.
+            <video className="aspect-video w-full rounded-[1.2rem] bg-slate-950 text-white shadow-inner sm:rounded-[1.5rem]" controls playsInline preload="metadata" poster="/videos/clocked-hrms-ai-poster.png" aria-label="Clocked HRMS AI employee attendance and leave walkthrough">
+              <source src="/videos/clocked-hrms-ai.mp4" type="video/mp4" />
+              Your browser does not support embedded video. <a className="underline" href="/videos/clocked-hrms-ai.mp4">Download the video</a>.
             </video>
           </div>
-          <p className="mt-3 text-xs text-slate-500">This product tour is an illustrative workflow walkthrough.</p>
+          <p className="mt-3 text-xs text-slate-500">This short video is an illustrative product walkthrough.</p>
         </div>
 
         <aside className="lg:sticky lg:top-24">
