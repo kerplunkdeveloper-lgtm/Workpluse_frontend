@@ -5,6 +5,7 @@ import { BarChart3, CalendarDays, Clock3, FileText, Loader2, RefreshCw, Search, 
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { analyticsApi, api } from "@/lib/api";
+import { usePublishAssistantContext } from "@/lib/assistantContext";
 import { MONTHS } from "@/components/ui/MonthYearPicker";
 
 type ViewMode = "MONTH" | "YEAR";
@@ -88,6 +89,8 @@ export default function WorkforceKpiReport() {
     const end = new Date(Date.UTC(year, month, 0));
     return { from: dateKey(start), to: dateKey(end) };
   }, [mode, month, year]);
+  // Lets the AI Assistant answer "explain this report" for the period on screen.
+  usePublishAssistantContext(canView ? { view: "Employee performance KPIs", from: range.from, to: range.to } : null);
 
   const load = useCallback(async () => {
     if (!canView) return;

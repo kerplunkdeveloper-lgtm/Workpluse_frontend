@@ -634,15 +634,30 @@ export default function PolicyView() {
         <div className="sm:col-span-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4" aria-labelledby="leave-eligibility-heading">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p id="leave-eligibility-heading" className="text-sm font-semibold text-slate-900">Leave eligibility</p>
-              <p className="mt-1 max-w-xl text-xs leading-5 text-slate-600">When active, paid leave and monthly permissions unlock after the employee completes the configured {form.probationMonths}-month eligibility period. Unpaid leave remains available for exceptional cases.</p>
+              <p id="leave-eligibility-heading" className="text-sm font-semibold text-slate-900">Paid leave eligibility</p>
+              <p className="mt-1 max-w-xl text-xs leading-5 text-slate-600">When active, paid leave unlocks after the employee completes the configured {form.probationMonths}-month eligibility period. Unpaid leave remains available for exceptional cases.</p>
             </div>
             <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${form.leaveEligibilityActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{form.leaveEligibilityActive ? "Active" : "Inactive"}</span>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="leave-eligibility-heading">
-            {[{ active: true, title: "Active", body: "Use the eligibility waiting period before paid leave opens." }, { active: false, title: "Inactive", body: "Open paid leave and monthly permissions immediately." }].map((option) => {
+            {[{ active: true, title: "Active", body: "Use the eligibility waiting period before paid leave opens." }, { active: false, title: "Inactive", body: "Open paid leave immediately, regardless of probation." }].map((option) => {
               const selected = form.leaveEligibilityActive === option.active;
-              return <button key={option.title} type="button" role="radio" aria-checked={selected} onClick={() => setForm((p) => ({ ...p, leaveEligibilityActive: option.active, permissionRequiresProbation: option.active }))} className={`rounded-xl border p-3 text-left transition ${selected ? "border-indigo-500 bg-white ring-1 ring-indigo-500" : "border-indigo-100 bg-white/60 hover:border-indigo-300"}`}><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-900">{option.title}</span>{selected && <Check className="h-4 w-4 text-indigo-600" aria-hidden="true" />}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{option.body}</span></button>;
+              return <button key={option.title} type="button" role="radio" aria-checked={selected} onClick={() => setForm((p) => ({ ...p, leaveEligibilityActive: option.active }))} className={`rounded-xl border p-3 text-left transition ${selected ? "border-indigo-500 bg-white ring-1 ring-indigo-500" : "border-indigo-100 bg-white/60 hover:border-indigo-300"}`}><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-900">{option.title}</span>{selected && <Check className="h-4 w-4 text-indigo-600" aria-hidden="true" />}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{option.body}</span></button>;
+            })}
+          </div>
+        </div>
+        <div className="sm:col-span-2 rounded-2xl border border-sky-100 bg-sky-50/60 p-4" aria-labelledby="permission-eligibility-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p id="permission-eligibility-heading" className="text-sm font-semibold text-slate-900">Permission eligibility</p>
+              <p className="mt-1 max-w-xl text-xs leading-5 text-slate-600">Choose separately whether monthly permission hours unlock after the configured {form.probationMonths}-month probation period.</p>
+            </div>
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${form.permissionRequiresProbation ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{form.permissionRequiresProbation ? "After probation" : "Immediately"}</span>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="permission-eligibility-heading">
+            {[{ active: true, title: "After probation", body: "Require the eligibility waiting period before monthly permissions open." }, { active: false, title: "Immediately", body: "Allow monthly permissions from the employee's joining date." }].map((option) => {
+              const selected = form.permissionRequiresProbation === option.active;
+              return <button key={option.title} type="button" role="radio" aria-checked={selected} onClick={() => setForm((p) => ({ ...p, permissionRequiresProbation: option.active }))} className={`rounded-xl border p-3 text-left transition ${selected ? "border-sky-500 bg-white ring-1 ring-sky-500" : "border-sky-100 bg-white/60 hover:border-sky-300"}`}><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-900">{option.title}</span>{selected && <Check className="h-4 w-4 text-sky-600" aria-hidden="true" />}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{option.body}</span></button>;
             })}
           </div>
         </div>
