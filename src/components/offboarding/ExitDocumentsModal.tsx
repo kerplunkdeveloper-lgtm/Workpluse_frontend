@@ -33,6 +33,8 @@ export default function ExitDocumentsModal({
   const [docType, setDocType] = useState<string>(defaultDocType);
   const [docData, setDocData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [includeTemplate, setIncludeTemplate] = useState(true);
+  const [printQueued, setPrintQueued] = useState(false);
 
   const fetchDoc = async (type: string) => {
     setLoading(true);
@@ -52,14 +54,27 @@ export default function ExitDocumentsModal({
 
   useEffect(() => {
     if (isOpen && exitId) {
+      // Fetching a document is the synchronization side effect for this modal.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchDoc(docType);
     }
   }, [isOpen, exitId, docType]);
 
+  useEffect(() => {
+    if (!printQueued) return;
+    const timer = window.setTimeout(() => {
+      window.print();
+      setPrintQueued(false);
+      setIncludeTemplate(true);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [printQueued]);
+
   if (!isOpen) return null;
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = (withTemplate: boolean) => {
+    setIncludeTemplate(withTemplate);
+    setPrintQueued(true);
   };
 
   const org = docData?.organization || { name: "", address: "", email: "", phone: "" };
@@ -71,6 +86,18 @@ export default function ExitDocumentsModal({
   const customTemplates = (template.customTemplates || []).filter((item: any) => item?.enabled);
   const selectedCustomTemplate = customTemplates.find((item: any) => item.id === docType);
   const primaryColor = template.branding?.primaryColor || "#4f46e5";
+  const experienceParagraphDefaults = [
+    "This is to certify that {{employeeName}} (Employee ID: {{employeeCode}}) was gainfully employed with {{companyName}} from {{joiningDate}} to {{lastWorkingDay}}.",
+    "At the time of leaving the organization, {{employeeName}} was holding the position of {{designation}} in the {{department}} department, operating out of our {{branch}} office.",
+    "During their tenure of employment with us, we observed them to be diligent, sincere, result-oriented, and professional in their conduct. Their character and commitment towards assigned responsibilities have been exemplary.",
+    "We certify that they have performed their duties to our complete satisfaction and we wish them great success in all their future pursuits.",
+  ];
+  const experienceParagraphs = experienceParagraphDefaults
+    .map((fallback, index) => {
+      const value = template.EXPERIENCE_LETTER?.[`paragraph${index + 1}`];
+      return value == null ? fallback : String(value);
+    })
+    .filter((paragraph) => paragraph.trim());
   const interpolate = (value: string) => String(value || "")
     .replaceAll("{{companyName}}", org.name)
     .replaceAll("{{employeeName}}", emp.name || "")
@@ -85,6 +112,10 @@ export default function ExitDocumentsModal({
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
       <style jsx global>{`
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
         @media print {
           body * {
             visibility: hidden;
@@ -176,12 +207,22 @@ export default function ExitDocumentsModal({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={handlePrint}
+              onClick={() => handlePrint(true)}
+              disabled={loading}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-xs transition"
               title="Print document or save as PDF"
             >
               <Printer className="w-3.5 h-3.5" />
               Print / Save PDF
+            </button>
+            <button
+              onClick={() => handlePrint(false)}
+              disabled={loading}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs transition disabled:cursor-not-allowed disabled:opacity-50"
+              title="Print without the company template, then choose Save as PDF"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Save PDF · no template
             </button>
             <button
               onClick={onClose}
@@ -199,13 +240,13 @@ export default function ExitDocumentsModal({
           ) : (
             <div
               id="print-document-container"
-              style={{ borderColor: primaryColor, backgroundColor: template.branding?.backgroundColor || "#ffffff", isolation: "isolate", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+              style={{ borderColor: includeTemplate ? primaryColor : "#cbd5e1", backgroundColor: includeTemplate ? template.branding?.backgroundColor || "#ffffff" : "#ffffff", isolation: "isolate", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
               className="relative w-full max-w-3xl overflow-hidden text-slate-900 rounded-2xl p-8 sm:p-12 shadow-xl border print:border-none print:shadow-none print:p-0 font-sans"
             >
-              <AuthenticatedImage src={template.branding?.backgroundImageUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+              {includeTemplate && <AuthenticatedImage src={template.branding?.backgroundImageUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
               <div className="relative z-10 space-y-6 text-xs sm:text-sm">
               {/* Official Company Letterhead Header */}
-              <div className="border-b-2 pb-5 flex items-start justify-between gap-4" style={{ borderColor: primaryColor }}>
+              {includeTemplate && <div className="border-b-2 pb-5 flex items-start justify-between gap-4" style={{ borderColor: primaryColor }}>
                 <div>
                   <div className="flex items-center gap-2">
                     <CompanyLogo name={org.name} logoUrl={org.logoUrl} size="md" className="print:[print-color-adjust:exact]" />
@@ -217,12 +258,9 @@ export default function ExitDocumentsModal({
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="inline-block px-3 py-1 rounded bg-slate-100 border border-slate-300 text-slate-700 font-mono text-xs font-bold uppercase">
-                    Ref: WP-EXIT-{exitId.slice(0, 8).toUpperCase()}
-                  </span>
                   <p className="text-slate-500 text-xs mt-1">Date: {docData?.generatedDate || "Today"}</p>
                 </div>
-              </div>
+              </div>}
 
               {/* ─── 1. FULL & FINAL SETTLEMENT STATEMENT ───────────────────────── */}
               <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -411,8 +449,8 @@ export default function ExitDocumentsModal({
                   {/* Signatures */}
                   <div className="pt-8 grid grid-cols-2 gap-8 border-t border-slate-200">
                     <div>
-                      <SignatureAssets branding={template.branding} />
-                      {template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
+                      {includeTemplate && <SignatureAssets branding={template.branding} />}
+                      {includeTemplate && template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
                       <div className="border-t border-slate-400 pt-1 text-slate-700 font-bold text-xs">
                         {template.FF_STATEMENT?.signatoryTitle || "Authorized Signatory (HR / Finance)"}
                       </div>
@@ -489,8 +527,8 @@ export default function ExitDocumentsModal({
 
                   <div className="pt-8 grid grid-cols-2 gap-8 border-t border-slate-200">
                     <div>
-                      <SignatureAssets branding={template.branding} />
-                      {template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
+                      {includeTemplate && <SignatureAssets branding={template.branding} />}
+                      {includeTemplate && template.branding?.signatoryName && <p className="text-xs font-semibold text-slate-700">{template.branding.signatoryName}</p>}
                       <div className="border-t border-slate-400 pt-1 text-slate-700 font-bold text-xs">
                         {template.CLEARANCE_CERTIFICATE?.leftSignatoryTitle || "Head of Human Resources"}
                       </div>
@@ -553,8 +591,8 @@ export default function ExitDocumentsModal({
                     <div className="pt-10">
                       <p>Sincerely,</p>
                       <p className="font-bold text-slate-900 mt-1">For {org.name}</p>
-                      <SignatureAssets branding={template.branding} />
-                      {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
+                      {includeTemplate && <SignatureAssets branding={template.branding} />}
+                      {includeTemplate && template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
                       <p className="font-bold text-slate-900">{template.RELIEVING_LETTER?.signatoryTitle || "Authorized Signatory"}</p>
                       <p className="text-xs text-slate-500">{template.RELIEVING_LETTER?.signatorySubtitle || "People Operations & Human Resources"}</p>
                     </div>
@@ -573,28 +611,16 @@ export default function ExitDocumentsModal({
                   </div>
 
                   <div className="space-y-4 text-xs sm:text-sm text-slate-800 leading-relaxed">
-                    <p>
-                      {interpolate(template.EXPERIENCE_LETTER?.paragraph1 || "This is to certify that {{employeeName}} (Employee ID: {{employeeCode}}) was gainfully employed with {{companyName}} from {{joiningDate}} to {{lastWorkingDay}}.")}
-                    </p>
-
-                    <p>
-                      {interpolate(template.EXPERIENCE_LETTER?.paragraph2 || "At the time of leaving the organization, {{employeeName}} was holding the position of {{designation}} in the {{department}} department, operating out of our {{branch}} office.")}
-                    </p>
-
-                    <p>
-                      {interpolate(template.EXPERIENCE_LETTER?.paragraph3 || "During their tenure of employment with us, we observed them to be diligent, sincere, result-oriented, and professional in their conduct. Their character and commitment towards assigned responsibilities have been exemplary.")}
-                    </p>
-
-                    <p>
-                      {interpolate(template.EXPERIENCE_LETTER?.paragraph4 || "We certify that they have performed their duties to our complete satisfaction and we wish them great success in all their future pursuits.")}
-                    </p>
+                    {template.EXPERIENCE_LETTER?.body?.trim()
+                      ? String(template.EXPERIENCE_LETTER.body).split(/\n\s*\n/).filter(Boolean).map((paragraph: string, index: number) => <p key={index}>{interpolate(paragraph)}</p>)
+                      : experienceParagraphs.map((paragraph, index) => <p key={index}>{interpolate(paragraph)}</p>)}
 
                     <div className="pt-12">
-                      <p>For {org.name},</p>
-                      <SignatureAssets branding={template.branding} />
-                      {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
+                      <p>{interpolate(template.EXPERIENCE_LETTER?.closingLabel || "For {{companyName}},")}</p>
+                      {includeTemplate && <SignatureAssets branding={template.branding} />}
+                      {includeTemplate && template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
                       <p className="font-bold text-slate-900">{template.EXPERIENCE_LETTER?.signatoryTitle || "Head of Human Resources"}</p>
-                      <p className="text-xs text-slate-500">{org.name}</p>
+                      {template.EXPERIENCE_LETTER?.signatorySubtitle && <p className="text-xs text-slate-500">{interpolate(template.EXPERIENCE_LETTER.signatorySubtitle)}</p>}
                     </div>
                   </div>
                 </div>
@@ -610,13 +636,13 @@ export default function ExitDocumentsModal({
                   </div>
                   <div className="pt-10">
                     <p className="font-bold text-slate-900">For {org.name}</p>
-                    <SignatureAssets branding={template.branding} />
-                    {template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
+                    {includeTemplate && <SignatureAssets branding={template.branding} />}
+                    {includeTemplate && template.branding?.signatoryName && <p className="font-semibold text-slate-900">{template.branding.signatoryName}</p>}
                     <p className="font-bold text-slate-900">{interpolate(selectedCustomTemplate.signatoryTitle || "Authorized Signatory")}</p>
                   </div>
                 </div>
               )}
-              {template.branding?.footer && <p className="border-t border-slate-200 pt-4 text-center text-[10px] text-slate-400">{template.branding.footer}</p>}
+              {includeTemplate && template.branding?.footer && <p className="border-t border-slate-200 pt-4 text-center text-[10px] text-slate-400">{template.branding.footer}</p>}
               </div>
             </div>
           )}

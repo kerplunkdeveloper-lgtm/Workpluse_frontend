@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import { EmployeeExit, Employee, Branch } from "@/types";
 import { offboardingApi, employeesApi, branchesApi, OffboardingEditDetailsPayload } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -444,25 +443,38 @@ export default function OffboardingView() {
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"><UserMinus className="h-5 w-5" /></span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-600"><span>People operations</span><span className="text-slate-500">/</span><span>Offboarding</span></div>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Exit command center</h1>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">A clear workspace for reviews, handovers, final settlement, and employee exit.</p>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{templateEditorOpen ? "Document template studio" : selectedExit ? "Employee exit workspace" : "Exit command center"}</h1>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{templateEditorOpen ? "Manage the official documents used throughout offboarding." : selectedExit ? "Review every stage of this employee separation from one workspace." : "A clear workspace for reviews, handovers, final settlement, and employee exit."}</p>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-          <button type="button" onClick={() => { void loadExits(); }} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>
-          {isAdmin && <button type="button" onClick={() => setTemplateEditorOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"><Palette className="h-3.5 w-3.5" />Document templates</button>}
-          <button type="button" onClick={() => setInitiateModalOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />Start exit case</button>
+          {!selectedExit && !templateEditorOpen && <button type="button" onClick={() => { void loadExits(); }} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>}
+          {isAdmin && !selectedExit && !templateEditorOpen && <button type="button" onClick={() => setTemplateEditorOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"><Palette className="h-3.5 w-3.5" />Document templates</button>}
+          {!selectedExit && !templateEditorOpen && <button type="button" onClick={() => setInitiateModalOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />Start exit case</button>}
         </div>
       </header>
 
-      <OffboardingCommandCenter
-        exits={exits}
-        branches={branches}
-        loading={loading}
-        onRefresh={() => { void loadExits(); }}
-        onInitiate={() => setInitiateModalOpen(true)}
-        onOpenExit={(exitId, tab) => { setActiveDetailTab(tab || "OVERVIEW"); void openExitDetails(exitId); }}
-      />
+      {templateEditorOpen ? (
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <header className="flex flex-col gap-4 border-b border-slate-200 bg-gradient-to-r from-white via-indigo-50/50 to-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Palette className="h-5 w-5" /></span>
+              <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Offboarding studio</p><h2 className="mt-1 text-lg font-bold text-slate-950">Customize official exit documents</h2><p className="mt-1 text-xs text-slate-500">Edit, preview, and save the documents used in exit cases.</p></div>
+            </div>
+            <button type="button" onClick={() => setTemplateEditorOpen(false)} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 sm:self-auto"><X className="h-4 w-4" />{selectedExit ? "Back to exit case" : "Back to pipeline"}</button>
+          </header>
+          <div className="bg-slate-50/70 p-3 sm:p-6"><ExitDocumentTemplatesSetting /></div>
+        </section>
+      ) : selectedExit ? null : (
+        <OffboardingCommandCenter
+          exits={exits}
+          branches={branches}
+          loading={loading}
+          onRefresh={() => { void loadExits(); }}
+          onInitiate={() => setInitiateModalOpen(true)}
+          onOpenExit={(exitId, tab) => { setActiveDetailTab(tab || "OVERVIEW"); void openExitDetails(exitId); }}
+        />
+      )}
       {initiateModalOpen && (
         <Modal>
           <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-2xl">
@@ -615,16 +627,16 @@ export default function OffboardingView() {
       )}
 
       {/* ─── EXIT DETAIL DRAWER / MODAL ───────────────────────────────────────── */}
-      {selectedExit && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 overflow-y-auto">
-          <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col my-auto max-h-[94vh]">
+      {selectedExit && !templateEditorOpen && (
+        <section className="w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
+          <div className="w-full bg-white flex flex-col">
             {/* Drawer Header */}
             <div className="shrink-0 p-6 bg-slate-50 border-b border-slate-200 relative">
               <button
                 onClick={() => setSelectedExit(null)}
-                className="absolute top-5 right-5 p-2 rounded-xl bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-500 border border-slate-200 transition"
+                className="absolute top-5 right-5 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-200 transition hover:bg-rose-50 hover:text-rose-600"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" /> <span>Back to pipeline</span>
               </button>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-10">
@@ -681,17 +693,14 @@ export default function OffboardingView() {
                   </button>
                 </div>
                 {isAdmin && (
-                  <Link
-                    href="#customize-exit-templates"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setTemplateEditorOpen(true);
-                    }}
+                  <button
+                    type="button"
+                    onClick={() => setTemplateEditorOpen(true)}
                     className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 shadow-xs transition hover:border-indigo-300 hover:bg-indigo-100"
                   >
                     <Palette className="h-3.5 w-3.5" />
                     Customize Templates
-                  </Link>
+                  </button>
                 )}
               </div>
 
@@ -1354,7 +1363,7 @@ export default function OffboardingView() {
               )}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* ─── DISBURSE SETTLEMENT & TERMINATE MODAL ────────────────────────────── */}
@@ -1465,18 +1474,6 @@ export default function OffboardingView() {
             </div>
           </div>
         </Modal>
-      )}
-
-      {templateEditorOpen && isAdmin && (
-        <div id="customize-exit-templates" className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6">
-          <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] bg-slate-100 shadow-2xl ring-1 ring-white/20">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
-              <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600">Offboarding studio</p><h2 className="mt-1 text-lg font-bold text-slate-950">Customize official exit documents</h2></div>
-              <button type="button" onClick={() => setTemplateEditorOpen(false)} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600" aria-label="Close template editor"><X className="h-4 w-4" /></button>
-            </div>
-            <div className="overflow-y-auto p-3 sm:p-6"><ExitDocumentTemplatesSetting /></div>
-          </div>
-        </div>
       )}
 
       {/* ─── PRINTABLE DOCUMENTS MODAL ────────────────────────────────────────── */}
