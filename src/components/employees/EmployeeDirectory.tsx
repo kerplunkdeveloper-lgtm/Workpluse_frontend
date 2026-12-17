@@ -31,6 +31,7 @@ import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import PhoneInput, { toE164, validatePhone, type CountryCode } from "@/components/ui/PhoneInput";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import { usePublishAssistantContext } from "@/lib/assistantContext";
 
 const PROFILE_FIELD_OPTIONS = [
   ["gender", "Gender", "Personal details"], ["bloodGroup", "Blood group", "Personal details"], ["maritalStatus", "Marital status", "Personal details"],
@@ -74,6 +75,8 @@ export default function EmployeeDirectory() {
   const [selectedEmployeeForProfile, setSelectedEmployeeForProfile] = useState<Employee | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [avatarViewerEmployee, setAvatarViewerEmployee] = useState<Employee | null>(null);
+  // While a profile is open, "this employee" in the AI Assistant means that person.
+  usePublishAssistantContext(profileModalOpen && selectedEmployeeForProfile ? { view: "Employee profile", employeeId: selectedEmployeeForProfile.id, employeeName: `${selectedEmployeeForProfile.firstName || ""} ${selectedEmployeeForProfile.lastName || ""}`.trim() } : null);
   const [avatarDownloading, setAvatarDownloading] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);

@@ -5,12 +5,14 @@ import { BarChart3, CalendarDays } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import ReportsView from "./ReportsView";
 import WorkforceKpiReport from "./WorkforceKpiReport";
+import { usePublishAssistantContext } from "@/lib/assistantContext";
 
 type ReportTab = "ATTENDANCE" | "EMPLOYEE_KPI";
 
 export default function ReportsHub() {
   const { role } = useAuth();
   const [activeTab, setActiveTab] = useState<ReportTab>("ATTENDANCE");
+  usePublishAssistantContext(activeTab === "ATTENDANCE" ? { view: "Attendance reports" } : null);
   const canViewEmployeeKpis = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(String(role));
 
   return (

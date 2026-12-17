@@ -28,12 +28,11 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { formatDate, roleLabel } from "@/lib/utils";
-import { offboardingApi, assetsApi, employeesApi, branchesApi, authApi } from "@/lib/api";
+import { offboardingApi, assetsApi, employeesApi, authApi } from "@/lib/api";
 import ProfilePhotoPicker from "@/components/profile/ProfilePhotoPicker";
 import ProfileDateFields from "@/components/profile/ProfileDateFields";
 import { toast } from "sonner";
 import { PhoneFormField, toE164, validatePhone } from "@/components/ui/PhoneInput";
-import { unwrapList } from "@/lib/utils";
 import { Asset, AssetAssignment } from "@/types";
 import BankSelector from "@/components/profile/BankSelector";
 import { BLOOD_GROUPS, MARITAL_STATUSES } from "@/lib/employeeProfile";
@@ -44,8 +43,6 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<"DOCUMENTS" | "PROFILE" | "EXIT" | "ASSETS">("DOCUMENTS");
   const [myAssets, setMyAssets] = useState<{ assignedAssets: Asset[]; history: AssetAssignment[] } | null>(null);
   const [assetsLoading, setAssetsLoading] = useState(false);
-  const [branches, setBranches] = useState<any[]>([]);
-  const [savingBranch, setSavingBranch] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
 
   // Exit & Resignation state
@@ -97,7 +94,6 @@ export default function ProfilePage() {
       loadMyExit();
       loadMyAssets();
     }
-    branchesApi.list().then((res) => setBranches(unwrapList(res))).catch(() => setBranches([]));
   }, [user]);
 
   const handleResignSubmit = async (e: React.FormEvent) => {
@@ -173,7 +169,6 @@ export default function ProfilePage() {
 
   const employee = user?.employee;
   const isSuperOrAdmin = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER"].includes(user?.role || "");
-  const canEditBranch = ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"].includes(user?.role || "");
 
   return (
     <ProtectedRoute allowedRoles={["COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "MANAGER", "HR", "EMPLOYEE"]}>
@@ -518,37 +513,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex flex-col items-start gap-2 py-1 border-b border-slate-100 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-slate-500 shrink-0">Work Location / Branch:</span>
-                  {canEditBranch && branches.length > 0 ? (
-                    <select
-                      disabled={savingBranch}
-                      value={employee?.branchId || employee?.branch?.id || ""}
-                      onChange={async (e) => {
-                        const branchId = e.target.value || null;
-                        setSavingBranch(true);
-                        try {
-                          const res = await employeesApi.updateMe({ branchId });
-                          if (res?.success !== false) {
-                            toast.success("Your branch was updated");
-                            await refreshUser();
-                          } else toast.error(res?.message || "Could not set branch");
-                        } catch (err: any) {
-                          toast.error(err.response?.data?.message || "Could not set branch");
-                        } finally {
-                          setSavingBranch(false);
-                        }
-                      }}
-                      className="w-full max-w-[220px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 sm:w-auto"
-                    >
-                      <option value="">Select branch</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="text-slate-800 font-medium">{employee?.branch?.name || "No branch yet"}</span>
-                  )}
+                  <span className="text-slate-800 font-medium">{employee?.branch?.name || "No branch yet"}</span>
                 </div>
                 <div className="flex flex-col gap-1 py-1 border-b border-slate-100 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-slate-500">Shift Schedule:</span>
