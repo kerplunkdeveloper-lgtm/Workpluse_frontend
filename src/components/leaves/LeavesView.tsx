@@ -1531,7 +1531,9 @@ export default function LeavesView() {
                         </span>
                       </td>
                       <td className={`sticky right-0 z-10 min-w-[176px] whitespace-nowrap bg-white py-3.5 px-4 text-right transition group-hover:bg-slate-50 shadow-[-10px_0_10px_-10px_rgba(15,23,42,0.18)]`}>
-                        {req.status === "PENDING" ? (
+                        {req.status === "PENDING" && req.employeeId === user?.employee?.id ? (
+                          <span className="text-xs italic text-slate-400">Your request · awaiting another reviewer</span>
+                        ) : req.status === "PENDING" ? (
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => {
