@@ -10,6 +10,13 @@ const PRIVATE_IMAGE_CACHE_TTL_MS = 5 * 60 * 1000;
 const privateImageCache = new Map<string, { objectUrl: string; cachedAt: number }>();
 const privateImageRequests = new Map<string, Promise<string>>();
 
+export function invalidateAuthenticatedImage(src?: string | null) {
+  if (!src) return;
+  const cached = privateImageCache.get(src);
+  if (cached) URL.revokeObjectURL(cached.objectUrl);
+  privateImageCache.delete(src);
+}
+
 function cachedPrivateImage(src?: string | null) {
   if (!src || !isAuthenticatedApiImage(src)) return null;
   const cached = privateImageCache.get(src);
