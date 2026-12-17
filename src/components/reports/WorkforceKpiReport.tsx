@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarDays, Clock3, Download, FileText, Loader2, RefreshCw, Search, Users } from "lucide-react";
+import { BarChart3, CalendarDays, Clock3, FileText, Loader2, RefreshCw, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { analyticsApi, api } from "@/lib/api";
@@ -59,9 +59,7 @@ const onTimeRate = (attendedDays?: number | null, lateRecords?: number | null) =
   if (attended <= 0) return null;
   return Math.round((Math.max(0, attended - Number(lateRecords || 0)) / attended) * 1000) / 10;
 };
-const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 const htmlCell = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character] || character);
-const filePart = (value: string) => value.trim().replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "") || "employee";
 const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result || ""));
@@ -133,93 +131,6 @@ export default function WorkforceKpiReport() {
   const totalLateRecords = employeeRows.reduce((sum, item) => sum + item.lateRecords, 0);
   const totalOnTimeRate = onTimeRate(totalAttendedDays, totalLateRecords);
 
-  const download = () => {
-    if (!report) return toast.error("Load the KPI report before downloading.");
-    const totals = report.totals || {};
-    const scopeLabel = report.scope === "department" ? "Manager department" : "Company";
-    const rows: unknown[][] = [
-      ["Workforce KPI Report", mode === "MONTH" ? "Monthly" : "Yearly"],
-      ["Period", report.range?.from || range.from, report.range?.to || range.to],
-      ["Data scope", scopeLabel],
-      [],
-      ["KPI", "Value", "Unit"],
-      ["Active employees", totals.employees || 0, "employees"],
-      ["Attendance records", totals.attendanceRecords || 0, "records"],
-      ["Late records", totals.lateRecords || 0, "records"],
-      ["Late rate", totals.lateRate ?? "N/A", totals.lateRate == null ? "" : "% of attendance records"],
-      ["On-time punctuality", totalOnTimeRate ?? "N/A", totalOnTimeRate == null ? "" : "% of attended days"],
-      ["Approved leave requests", totals.approvedLeaveRequests || 0, "requests"],
-      ["Missing punch-outs", totals.missingPunchOut || 0, "records"],
-      ["Punch-out completion rate", totals.punchOutCompletionRate ?? "N/A", totals.punchOutCompletionRate == null ? "" : "% of attendance records"],
-      ["Average employee attendance rate", totals.averageAttendanceRate ?? "N/A", totals.averageAttendanceRate == null ? "" : "% of expected workdays"],
-      ["Total worked time", hours(totals.workingMinutes), "hours"],
-      ["Recorded overtime", hours(totals.overtimeMinutes), "hours"],
-      [],
-      ["Attendance by status", "Records"],
-      ...Object.entries(report.byStatus || {}).sort(([a], [b]) => a.localeCompare(b)).map(([status, count]) => [status, count]),
-      [],
-      ["Daily trend", "Date", "Attendance records", "Late records", "Worked hours", "OT hours", "Missing punch-outs"],
-      ...(report.daily || []).map((item) => ["Daily", item.date, item.records, item.late, hours(item.workingMinutes), hours(item.overtimeMinutes), item.missingPunchOut]),
-      [],
-      ["Branch summary", "Branch", "Branch ID", "Attendance records", "Late records", "Worked hours", "OT hours"],
-      ...(report.byBranch || []).map((item) => ["Branch", item.branchName || "Unassigned", item.branchId || "Unassigned", item.records, item.late, hours(item.workingMinutes), hours(item.overtimeMinutes)]),
-      [],
-      ["Employee KPI detail"],
-      ["Employee ID", "Employee code", "Employee", "Designation", "Department", "Branch", "Expected workdays", "Attendance records", "Attended days", "Attendance rate (%)", "On-time rate (%)", "Late records", "Late rate (%)", "Missing punch-outs", "Punch-out completion (%)", "Worked hours", "Overtime hours"],
-      ...(report.employees || []).map((item) => [item.employeeId, item.employeeCode || "", item.employeeName, item.designation || "", item.departmentName, item.branchName, item.expectedWorkDays, item.attendanceRecords, item.attendedDays, item.attendanceRate ?? "N/A", onTimeRate(item.attendedDays, item.lateRecords) ?? "N/A", item.lateRecords, item.lateRate ?? "N/A", item.missingPunchOut, item.punchOutCompletionRate ?? "N/A", hours(item.workingMinutes), hours(item.overtimeMinutes)]),
-    ];
-    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    const period = mode === "MONTH" ? `${year}-${pad(month)}` : String(year);
-    link.href = url;
-    link.download = `Workforce_KPI_${mode.toLowerCase()}_${period}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const downloadEmployee = (employee: NonNullable<KpiReport["employees"]>[number]) => {
-    const period = mode === "MONTH" ? `${year}-${pad(month)}` : String(year);
-    const rows: unknown[][] = [
-      ["Employee KPI Report", mode === "MONTH" ? "Monthly" : "Yearly"],
-      ["Period", report?.range?.from || range.from, report?.range?.to || range.to],
-      ["Employee ID", employee.employeeId],
-      ["Employee code", employee.employeeCode || ""],
-      ["Employee", employee.employeeName],
-      ["Designation", employee.designation || ""],
-      ["Department", employee.departmentName],
-      ["Branch", employee.branchName],
-      [],
-      ["KPI", "Value", "Unit"],
-      ["Expected workdays", employee.expectedWorkDays, "days"],
-      ["Attendance records", employee.attendanceRecords, "records"],
-      ["Attended days", employee.attendedDays, "days"],
-      ["Attendance rate", employee.attendanceRate ?? "N/A", employee.attendanceRate == null ? "" : "%"],
-      ["On-time punctuality", onTimeRate(employee.attendedDays, employee.lateRecords) ?? "N/A", employee.attendedDays > 0 ? "% of attended days" : ""],
-      ["Late records", employee.lateRecords, "records"],
-      ["Late rate", employee.lateRate ?? "N/A", employee.lateRate == null ? "" : "%"],
-      ["Missing punch-outs", employee.missingPunchOut, "records"],
-      ["Punch-out completion rate", employee.punchOutCompletionRate ?? "N/A", employee.punchOutCompletionRate == null ? "" : "%"],
-      ["Worked hours", hours(employee.workingMinutes), "hours"],
-      ["Overtime hours", hours(employee.overtimeMinutes), "hours"],
-      [],
-      ["Attendance by status", "Records"],
-      ...Object.entries(employee.statuses || {}).sort(([a], [b]) => a.localeCompare(b)).map(([status, count]) => [status, count]),
-    ];
-    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `Employee_KPI_${filePart(employee.employeeName)}_${period}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast.success(`KPI CSV downloaded for ${employee.employeeName}`);
-  };
-
   const downloadPdf = async () => {
     if (!report) return toast.error("Load the KPI report before creating a PDF.");
     const printWindow = window.open("", "_blank");
@@ -264,6 +175,36 @@ export default function WorkforceKpiReport() {
     printWindow.document.close();
   };
 
+  const downloadEmployeePdf = async (employee: NonNullable<KpiReport["employees"]>[number]) => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return toast.error("Allow pop-ups to create the employee PDF.");
+    const companyName = user?.organization?.name?.trim() || "Company";
+    const initials = companyName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "C";
+    let companyLogo = user?.organization?.logoUrl || "";
+    if (/^\/api\//i.test(companyLogo)) {
+      try {
+        const response = await api.get(companyLogo.replace(/^\/api(?=\/)/i, ""), { responseType: "blob", skipGlobalError: true });
+        companyLogo = await blobToDataUrl(response.data);
+      } catch { companyLogo = ""; }
+    }
+    const periodLabel = mode === "MONTH" ? `${MONTHS[month - 1]} ${year}` : `Calendar year ${year}`;
+    const metrics = [
+      ["Expected workdays", employee.expectedWorkDays.toFixed(1)], ["Attended days", employee.attendedDays.toFixed(1)],
+      ["Attendance rate", percentLabel(employee.attendanceRate)], ["On-time punctuality", percentLabel(onTimeRate(employee.attendedDays, employee.lateRecords))],
+      ["Late records", String(employee.lateRecords)], ["Late rate", percentLabel(employee.lateRate)],
+      ["Punch-out complete", percentLabel(employee.punchOutCompletionRate)], ["Worked hours", hours(employee.workingMinutes)],
+      ["Overtime hours", hours(employee.overtimeMinutes)], ["Missing punch-outs", String(employee.missingPunchOut)],
+      ["Attendance records", String(employee.attendanceRecords)],
+    ];
+    const statuses = Object.entries(employee.statuses || {}).sort(([a], [b]) => a.localeCompare(b));
+    const reportHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${htmlCell(companyName)} · ${htmlCell(employee.employeeName)} KPI · ${htmlCell(periodLabel)}</title><style>
+      *{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font:13px/1.5 Arial,Helvetica,sans-serif}.page{max-width:1000px;margin:24px auto;padding:34px;background:#fff;border:1px solid #e2e8f0;border-radius:18px}.top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:20px;border-bottom:2px solid #e8eaff}.brand{display:flex;align-items:center;gap:11px;margin-bottom:20px}.mark{width:46px;height:46px;display:grid;place-items:center;overflow:hidden;border:1px solid #e2e8f0;border-radius:12px;background:#eef2ff;color:#4338ca;font-weight:800}.mark img{width:100%;height:100%;padding:4px;object-fit:contain}.company{font-size:12px;font-weight:700;color:#1e293b}.eyebrow{display:block;margin-top:3px;color:#64748b;font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.title{margin:0;font-size:25px;color:#111827}.meta{margin:7px 0 0;color:#64748b}.badge{padding:7px 12px;border-radius:999px;background:#eef2ff;color:#4338ca;font-weight:700;white-space:nowrap}.section{margin-top:24px}.section h2{margin:0 0 11px;font-size:15px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.metric{padding:13px;border:1px solid #e2e8f0;border-radius:12px;background:#fbfcff}.metric span{display:block;color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.metric strong{display:block;margin-top:6px;color:#312e81;font-size:20px}.table{width:100%;border-collapse:collapse}.table th,.table td{padding:9px 11px;border:1px solid #e2e8f0;text-align:left}.table th{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}.table td:last-child{text-align:right;font-variant-numeric:tabular-nums}.actions{display:flex;justify-content:center;margin:18px}.actions button{border:0;border-radius:10px;background:#4f46e5;color:white;padding:11px 20px;font-weight:700;cursor:pointer}@media(max-width:600px){.page{margin:0;padding:20px;border:0;border-radius:0}.top{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@page{size:A4 portrait;margin:14mm}@media print{body{background:white}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}.actions{display:none}.section{break-inside:avoid}}
+      </style></head><body><main class="page"><header class="top"><div><div class="brand"><span class="mark">${companyLogo ? `<img src="${htmlCell(companyLogo)}" alt="" onerror="this.hidden=true;this.parentElement.textContent='${htmlCell(initials)}'">` : htmlCell(initials)}</span><span><strong class="company">${htmlCell(companyName)}</strong><span class="eyebrow">Workforce analytics</span></span></div><h1 class="title">Employee KPI report</h1><p class="meta">${htmlCell(periodLabel)} · ${htmlCell(report?.range?.from || range.from)} to ${htmlCell(report?.range?.to || range.to)}</p></div><span class="badge">${htmlCell(employee.employeeCode || "Employee")}</span></header><section class="section"><h2>${htmlCell(employee.employeeName)}</h2><p class="meta">${htmlCell([employee.designation, employee.departmentName, employee.branchName].filter(Boolean).join(" · ") || "Employee details")}</p></section><section class="section"><h2>Performance summary</h2><div class="metrics">${metrics.map(([label, value]) => `<div class="metric"><span>${htmlCell(label)}</span><strong>${htmlCell(value)}</strong></div>`).join("")}</div></section><section class="section"><h2>Attendance by status</h2><table class="table"><thead><tr><th>Status</th><th>Records</th></tr></thead><tbody>${statuses.length ? statuses.map(([status, count]) => `<tr><td>${htmlCell(status)}</td><td>${htmlCell(count)}</td></tr>`).join("") : `<tr><td colspan="2">No status records</td></tr>`}</tbody></table></section><p class="meta">Generated ${htmlCell(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }))} IST. Choose “Save as PDF” in the print dialog.</p></main><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.addEventListener('load',()=>{const imgs=Array.from(document.images);Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=img.onerror=resolve}))).then(()=>setTimeout(()=>window.print(),300))});</script></body></html>`;
+    printWindow.document.open();
+    printWindow.document.write(reportHtml);
+    printWindow.document.close();
+  };
+
   if (!canView) return null;
 
   const totals = report?.totals || {};
@@ -287,15 +228,14 @@ export default function WorkforceKpiReport() {
         <div>
           <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-500/20"><BarChart3 className="h-6 w-6" /></span><div><h1 id="workforce-kpi-heading" className="font-sans text-2xl font-bold tracking-tight text-slate-900">Employee performance KPIs</h1><p className="mt-1 text-sm text-slate-500">{role === "MANAGER" ? "Department-scoped attendance and punctuality" : "Company-wide attendance and punctuality"}</p></div></div>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="inline-flex rounded-xl bg-slate-100 p-1" aria-label="KPI report period">
+        <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="col-span-2 inline-flex w-fit rounded-xl bg-slate-100 p-1 sm:col-span-1" aria-label="KPI report period">
             {(["MONTH", "YEAR"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)} className={`min-h-9 rounded-lg px-3 text-xs font-bold transition ${mode === value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{value === "MONTH" ? "Month view" : "Year view"}</button>)}
           </div>
           {mode === "MONTH" && <select aria-label="KPI report month" value={month} onChange={(event) => setMonth(Number(event.target.value))} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800">{MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select>}
           <input aria-label="KPI report year" type="number" min={2000} max={currentYear + 1} value={year} onChange={(event) => setYear(Number(event.target.value) || currentYear)} className="h-10 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800" />
           <button type="button" onClick={() => void load()} disabled={loading} aria-label="Refresh KPI report" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</button>
-          <button type="button" onClick={download} disabled={!report || loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"><Download className="h-4 w-4" />Download CSV</button>
-          <button type="button" onClick={downloadPdf} disabled={!report || loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"><FileText className="h-4 w-4" />Download PDF</button>
+          <button type="button" onClick={downloadPdf} disabled={!report || loading} className="col-span-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1"><FileText className="h-4 w-4" />Download report PDF</button>
         </div>
       </div>
 
@@ -325,15 +265,34 @@ export default function WorkforceKpiReport() {
               <article className="rounded-xl border border-white bg-white/90 p-3 shadow-sm"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Punch-out complete</p><p className="mt-1 text-xl font-bold tabular-nums text-emerald-700">{percentLabel(selectedEmployee.punchOutCompletionRate)}</p><p className="mt-1 text-[10px] text-slate-500">{Math.max(0, selectedEmployee.attendanceRecords - selectedEmployee.missingPunchOut)} / {selectedEmployee.attendanceRecords} records</p></article>
             </div>
           </div>}
-          <div className="max-h-[min(60vh,560px)] overflow-auto overscroll-contain">
-              <table className="min-w-[1260px] w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-white text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-[0_1px_0_#e2e8f0]"><tr><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Department</th><th className="px-3 py-3">Branch</th><th className="px-3 py-3 text-right">Expected days</th><th className="px-3 py-3 text-right">Attended</th><th className="px-3 py-3 text-right">Attendance</th><th className="px-3 py-3 text-right">On-time</th><th className="px-3 py-3 text-right">Late rate</th><th className="px-3 py-3 text-right">Punch-out complete</th><th className="px-3 py-3 text-right">Worked hrs</th><th className="px-3 py-3 text-right">OT hrs</th><th className="px-3 py-3 text-right">Download</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">{filteredEmployeeRows.map((item) => <tr key={item.employeeId} className={selectedEmployee?.employeeId === item.employeeId ? "bg-indigo-50/60" : "hover:bg-slate-50"}><td className="max-w-64 px-3 py-2.5"><button type="button" onClick={() => setSelectedEmployeeId(item.employeeId)} aria-label={`Show KPI summary for ${item.employeeName}`} className="flex w-full items-center gap-2.5 text-left font-normal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-semibold text-indigo-700">{initialsOf(item.employeeName)}</span><span className="min-w-0"><span className="block truncate text-[13px] font-semibold text-slate-900">{item.employeeName}</span><span className="block truncate text-[11px] font-normal text-slate-500">{[item.employeeCode, item.designation].filter(Boolean).join(" · ") || "No employee code"}</span></span></button></td><td className="px-3 py-2.5 text-slate-700">{item.departmentName}</td><td className="px-3 py-2.5 text-slate-700">{item.branchName}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{item.expectedWorkDays.toFixed(1)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{item.attendedDays.toFixed(1)}</td><td className="px-3 py-2.5 text-right"><span className="block font-semibold tabular-nums text-indigo-700">{percentLabel(item.attendanceRate)}</span><span aria-hidden="true" className="ml-auto mt-1 block h-1 w-16 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(0, Math.min(100, Number(item.attendanceRate ?? 0)))}%` }} /></span></td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-teal-700">{percentLabel(onTimeRate(item.attendedDays, item.lateRecords))}</td><td className="px-3 py-2.5 text-right tabular-nums text-amber-700">{percentLabel(item.lateRate)}</td><td className="px-3 py-2.5 text-right tabular-nums text-emerald-700">{percentLabel(item.punchOutCompletionRate)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hours(item.workingMinutes)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hours(item.overtimeMinutes)}</td><td className="px-3 py-2.5 text-right"><button type="button" onClick={() => downloadEmployee(item)} aria-label={`Download KPI CSV for ${item.employeeName}`} title={`Download ${item.employeeName}'s KPI CSV`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"><Download className="h-3.5 w-3.5" />CSV</button></td></tr>)}</tbody>
+          <div className="hidden max-h-[min(60vh,560px)] overflow-auto overscroll-contain lg:block">
+              <table className="min-w-[1180px] w-full border-collapse text-left text-xs">
+              <thead className="sticky top-0 z-10 bg-white text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-[0_1px_0_#e2e8f0]"><tr><th className="sticky left-0 z-20 bg-white px-3 py-3">Employee</th><th className="px-3 py-3">Department</th><th className="px-3 py-3">Branch</th><th className="px-3 py-3 text-right">Expected days</th><th className="px-3 py-3 text-right">Attended</th><th className="px-3 py-3 text-right">Attendance</th><th className="px-3 py-3 text-right">On-time</th><th className="px-3 py-3 text-right">Late rate</th><th className="px-3 py-3 text-right">Punch-out complete</th><th className="px-3 py-3 text-right">Worked hrs</th><th className="px-3 py-3 text-right">OT hrs</th><th className="px-3 py-3 text-right">Download</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{filteredEmployeeRows.map((item) => <tr key={item.employeeId} className={selectedEmployee?.employeeId === item.employeeId ? "bg-indigo-50/60" : "hover:bg-slate-50"}><td className={`sticky left-0 z-[1] max-w-64 px-3 py-2.5 ${selectedEmployee?.employeeId === item.employeeId ? "bg-indigo-50" : "bg-white"}`}><button type="button" onClick={() => setSelectedEmployeeId(item.employeeId)} aria-label={`Show KPI summary for ${item.employeeName}`} className="flex w-full items-center gap-2.5 text-left font-normal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-semibold text-indigo-700">{initialsOf(item.employeeName)}</span><span className="min-w-0"><span className="block truncate text-[13px] font-semibold text-slate-900">{item.employeeName}</span><span className="block truncate text-[11px] font-normal text-slate-500">{[item.employeeCode, item.designation].filter(Boolean).join(" · ") || "No employee code"}</span></span></button></td><td className="px-3 py-2.5 text-slate-700">{item.departmentName}</td><td className="px-3 py-2.5 text-slate-700">{item.branchName}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{item.expectedWorkDays.toFixed(1)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{item.attendedDays.toFixed(1)}</td><td className="px-3 py-2.5 text-right"><span className="block font-semibold tabular-nums text-indigo-700">{percentLabel(item.attendanceRate)}</span><span aria-hidden="true" className="ml-auto mt-1 block h-1 w-16 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(0, Math.min(100, Number(item.attendanceRate ?? 0)))}%` }} /></span></td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-teal-700">{percentLabel(onTimeRate(item.attendedDays, item.lateRecords))}</td><td className="px-3 py-2.5 text-right tabular-nums text-amber-700">{percentLabel(item.lateRate)}</td><td className="px-3 py-2.5 text-right tabular-nums text-emerald-700">{percentLabel(item.punchOutCompletionRate)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hours(item.workingMinutes)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hours(item.overtimeMinutes)}</td><td className="px-3 py-2.5 text-right"><button type="button" onClick={() => void downloadEmployeePdf(item)} aria-label={`Download KPI PDF for ${item.employeeName}`} title={`Download ${item.employeeName}'s KPI PDF`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"><FileText className="h-3.5 w-3.5" />PDF</button></td></tr>)}</tbody>
             </table>
             {filteredEmployeeRows.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">No employees match these filters.</p>}
           </div>
+          <div className="grid gap-3 p-3 sm:grid-cols-2 lg:hidden">
+            {filteredEmployeeRows.map((item) => <article key={item.employeeId} className={`rounded-xl border p-4 shadow-sm ${selectedEmployee?.employeeId === item.employeeId ? "border-indigo-300 bg-indigo-50/50" : "border-slate-200 bg-white"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <button type="button" onClick={() => setSelectedEmployeeId(item.employeeId)} aria-label={`Show KPI summary for ${item.employeeName}`} className="flex min-w-0 items-center gap-3 text-left">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700">{initialsOf(item.employeeName)}</span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-900">{item.employeeName}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{[item.employeeCode, item.designation].filter(Boolean).join(" · ") || "No employee code"}</span></span>
+                </button>
+                <button type="button" onClick={() => void downloadEmployeePdf(item)} aria-label={`Download KPI PDF for ${item.employeeName}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700"><FileText className="h-4 w-4" />PDF</button>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">{item.departmentName} <span className="px-1 text-slate-300">·</span> {item.branchName}</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-slate-50 p-2.5"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Attendance</p><p className="mt-1 text-base font-bold text-indigo-700">{percentLabel(item.attendanceRate)}</p><p className="text-[10px] text-slate-500">{item.attendedDays.toFixed(1)} / {item.expectedWorkDays.toFixed(1)} days</p></div>
+                <div className="rounded-lg bg-slate-50 p-2.5"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">On-time</p><p className="mt-1 text-base font-bold text-teal-700">{percentLabel(onTimeRate(item.attendedDays, item.lateRecords))}</p><p className="text-[10px] text-slate-500">{item.lateRecords} late records</p></div>
+                <div className="rounded-lg bg-slate-50 p-2.5"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Punch-out complete</p><p className="mt-1 text-base font-bold text-emerald-700">{percentLabel(item.punchOutCompletionRate)}</p><p className="text-[10px] text-slate-500">{item.missingPunchOut} missing</p></div>
+                <div className="rounded-lg bg-slate-50 p-2.5"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Worked / OT hours</p><p className="mt-1 text-base font-bold text-slate-800">{hours(item.workingMinutes)} <span className="text-xs font-medium text-slate-400">/ {hours(item.overtimeMinutes)} OT</span></p><p className="text-[10px] text-slate-500">{item.attendanceRecords} attendance records</p></div>
+              </div>
+            </article>)}
+            {filteredEmployeeRows.length === 0 && <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 sm:col-span-2">No employees match these filters.</p>}
+          </div>
         </section>
-        <p className="text-[11px] text-slate-500">The top CSV and PDF buttons export the full report. Use the CSV button on an employee row to download only that employee’s KPIs and attendance status totals for this period.</p>
+        <p className="text-[11px] text-slate-500">Download the full company report or an individual employee KPI report as a print-ready PDF.</p>
       </>}
     </div>
   );
