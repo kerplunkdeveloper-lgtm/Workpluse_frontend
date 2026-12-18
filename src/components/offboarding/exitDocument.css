@@ -1,0 +1,118 @@
+/* Exit document paper. Colours are fixed hex values, not theme tokens, so the page
+   prints the same in light and dark mode. Sizes are in millimetres to match A4. */
+.wpdoc {
+  --wpdoc-accent: #4f46e5;
+  --wpdoc-top: 16mm;
+  --wpdoc-bottom: 16mm;
+  --wpdoc-side: 20mm;
+  --wpdoc-header-h: 30mm;
+  --wpdoc-footer-h: 18mm;
+  position: relative;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  overflow: hidden;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.6;
+  text-align: left;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.wpdoc *, .wpdoc *::before, .wpdoc *::after { box-sizing: border-box; }
+.wpdoc--serif { font-family: Georgia, "Times New Roman", Times, serif; }
+.wpdoc p { margin: 0; }
+
+/* Letterhead layers. On screen they sit on the first page; in print they repeat on every page. */
+.wpdoc-paper { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.wpdoc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; z-index: 0; }
+.wpdoc-head-img, .wpdoc-foot-img { position: absolute; left: 0; width: 100%; object-fit: cover; z-index: 1; }
+.wpdoc-head-img { top: 0; height: var(--wpdoc-header-h); object-position: top center; }
+.wpdoc-foot-img { bottom: 0; height: var(--wpdoc-footer-h); object-position: bottom center; }
+.wpdoc-footnote { position: absolute; left: var(--wpdoc-side); right: var(--wpdoc-side); bottom: 7mm; z-index: 1; border-top: 0.3mm solid #e2e8f0; padding-top: 2mm; color: #94a3b8; font-size: 7.5pt; line-height: 1.4; text-align: center; }
+
+/* Content flows inside a table so print repeats the top and bottom spacing on each page. */
+.wpdoc-flow { position: relative; z-index: 2; width: 100%; border-collapse: collapse; }
+.wpdoc-flow > thead > tr > td, .wpdoc-flow > tfoot > tr > td { padding: 0; }
+.wpdoc-space-top { height: var(--wpdoc-top); }
+.wpdoc-space-bottom { height: var(--wpdoc-bottom); }
+.wpdoc-body { padding: 0 var(--wpdoc-side); vertical-align: top; }
+
+/* Guides shown only in the studio preview, to check the content stays inside the letterhead. */
+.wpdoc-guide { position: absolute; left: 0; right: 0; z-index: 3; border-top: 0.3mm dashed rgba(225, 29, 72, 0.55); pointer-events: none; }
+.wpdoc-guide span { position: absolute; right: 2mm; top: -4mm; background: #e11d48; color: #fff; border-radius: 1mm; padding: 0 1.5mm; font: 600 6.5pt/1.6 Inter, Arial, sans-serif; }
+.wpdoc-guide-side { position: absolute; top: 0; bottom: 0; z-index: 3; border-left: 0.3mm dashed rgba(225, 29, 72, 0.35); pointer-events: none; }
+
+/* Built-in letterhead */
+.wpdoc-lh { display: flex; align-items: flex-start; justify-content: space-between; gap: 6mm; padding-bottom: 4mm; border-bottom: 0.6mm solid var(--wpdoc-accent); }
+.wpdoc-lh-brand { display: flex; align-items: center; gap: 3.5mm; min-width: 0; }
+.wpdoc-lh-logo { width: 14mm; height: 14mm; object-fit: contain; flex: none; }
+.wpdoc-lh-initials { display: flex; width: 14mm; height: 14mm; flex: none; align-items: center; justify-content: center; border-radius: 2.5mm; background: var(--wpdoc-accent); color: #fff; font-weight: 700; font-size: 13pt; }
+.wpdoc-lh-name { color: #0f172a; font-size: 15pt; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.wpdoc-lh-tagline { color: var(--wpdoc-accent); font-size: 8.5pt; font-weight: 600; letter-spacing: 0.02em; line-height: 1.4; }
+.wpdoc-reg { margin-bottom: 0.6mm; color: #64748b; font-weight: 600; letter-spacing: 0.02em; }
+.wpdoc-lh-line { color: #64748b; font-size: 8pt; line-height: 1.45; }
+.wpdoc-lh-contact { flex: none; max-width: 70mm; text-align: right; color: #64748b; font-size: 8pt; line-height: 1.5; }
+
+.wpdoc-meta { display: flex; justify-content: space-between; gap: 6mm; margin-top: 5mm; color: #475569; font-size: 9pt; }
+.wpdoc-meta strong { color: #0f172a; font-weight: 600; }
+
+.wpdoc-title { margin: 8mm 0 6mm; text-align: center; }
+.wpdoc-title h1 { margin: 0; color: #0f172a; font-size: 13.5pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.wpdoc-title p { margin-top: 1.5mm; color: #64748b; font-size: 9pt; }
+
+.wpdoc-prose > * + * { margin-top: 3.5mm; }
+.wpdoc-prose p { text-align: justify; white-space: pre-line; }
+.wpdoc-to { line-height: 1.5; }
+.wpdoc-to strong, .wpdoc-subject { color: #0f172a; font-weight: 700; }
+.wpdoc-muted { color: #64748b; }
+
+/* Tables */
+.wpdoc-grid { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.wpdoc-grid th, .wpdoc-grid td { padding: 2mm 2.5mm; border: 0.25mm solid #e2e8f0; vertical-align: top; text-align: left; }
+.wpdoc-grid th { background: #f8fafc; color: #475569; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.wpdoc-grid .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wpdoc-grid .center { text-align: center; }
+.wpdoc-grid tr.total td { background: #f8fafc; color: #0f172a; font-weight: 700; }
+.wpdoc-grid tr { break-inside: avoid; }
+.wpdoc-details td { width: 25%; }
+.wpdoc-details .k { display: block; color: #64748b; font-size: 7pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.wpdoc-details .v { display: block; color: #0f172a; font-weight: 600; }
+.wpdoc-photo { width: 18mm; height: 18mm; border-radius: 2mm; object-fit: cover; }
+
+.wpdoc-split { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 5mm; }
+.wpdoc-split-title { padding: 1.8mm 2.5mm; color: #fff; background: var(--wpdoc-accent); font-size: 7.5pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+
+.wpdoc-net { display: flex; align-items: center; justify-content: space-between; gap: 6mm; margin-top: 5mm; padding: 4mm 5mm; border: 0.4mm solid var(--wpdoc-accent); border-radius: 2mm; break-inside: avoid; }
+.wpdoc-net-label { color: #0f172a; font-size: 9pt; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.wpdoc-net-words { margin-top: 1mm; color: #475569; font-size: 8.5pt; font-style: italic; }
+.wpdoc-net-amount { color: #0f172a; font-size: 17pt; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.wpdoc-pill { display: inline-block; border-radius: 1mm; padding: 0.3mm 1.8mm; font-size: 7.5pt; font-weight: 700; }
+.wpdoc-pill.ok { background: #dcfce7; color: #166534; }
+.wpdoc-pill.wait { background: #fef3c7; color: #92400e; }
+
+/* Signatures */
+.wpdoc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 14mm; break-inside: avoid; }
+.wpdoc-signs.single { grid-template-columns: 1fr; }
+.wpdoc-sign-art { display: flex; align-items: flex-end; gap: 3mm; height: 16mm; }
+.wpdoc-sign-art img.sig { max-height: 14mm; max-width: 45mm; object-fit: contain; }
+.wpdoc-sign-art img.stamp { max-height: 16mm; max-width: 16mm; object-fit: contain; }
+.wpdoc-sign-line { margin-top: 1.5mm; padding-top: 1.5mm; border-top: 0.3mm solid #94a3b8; color: #0f172a; font-size: 9pt; font-weight: 700; }
+.wpdoc-sign-sub { color: #64748b; font-size: 8.5pt; }
+.wpdoc-sign-right { text-align: right; }
+.wpdoc-sign-right .wpdoc-sign-art { justify-content: flex-end; }
+.wpdoc-closing { margin-top: 10mm; break-inside: avoid; }
+.wpdoc-closing p { white-space: pre-line; }
+.wpdoc-closing .wpdoc-sign-art { margin-top: 2mm; }
+.wpdoc-closing .name { color: #0f172a; font-weight: 600; }
+.wpdoc-closing .title { color: #0f172a; font-weight: 700; }
+
+/* Studio preview: an unknown placeholder is shown in red so it can be fixed before saving. */
+.wpdoc-token-bad { border-radius: 0.8mm; background: #ffe4e6; color: #be123c; padding: 0 0.8mm; }
+.wpdoc-empty { color: #94a3b8; font-style: italic; }
+
+/* Preview only: a faint line where each A4 page ends, to check where the text breaks across pages. */
+.wpdoc-pagebreaks { position: absolute; inset: 0; z-index: 3; pointer-events: none; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(297mm - 0.35mm), rgba(100, 116, 139, 0.5) calc(297mm - 0.35mm), rgba(100, 116, 139, 0.5) 297mm); }

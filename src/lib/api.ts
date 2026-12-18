@@ -1077,29 +1077,41 @@ export const orgApi = {
     const res = await api.put("/organization/exit-document-templates", payload);
     return res.data;
   },
-  uploadExitDocumentAsset: async (kind: "signature" | "stamp" | "background", file: File) => {
+  uploadExitDocumentAsset: async (kind: "signature" | "stamp" | "background" | "header" | "footer", file: File) => {
     const form = new FormData();
     form.append("file", file);
     const res = await api.post(`/organization/exit-document-assets/${kind}`, form);
     return res.data;
   },
-  removeExitDocumentAsset: async (kind: "signature" | "stamp" | "background") => {
+  removeExitDocumentAsset: async (kind: "signature" | "stamp" | "background" | "header" | "footer") => {
     const res = await api.delete(`/organization/exit-document-assets/${kind}`);
     return res.data;
   },
-  getOfferLetterTemplate: async () => {
-    const res = await api.get("/organization/offer-letter-template");
-    return res.data;
-  },
-  updateOfferLetterTemplate: async (payload: any) => {
-    const res = await api.put("/organization/offer-letter-template", payload);
-    return res.data;
-  },
-  uploadOfferLetterTemplate: async (file: File) => {
+};
+
+/** Offer letter templates: several per company, one is the default for new offers. */
+export const offerTemplatesApi = {
+  list: async () => (await api.get("/organization/offer-letter-templates")).data,
+  create: async (payload: { name?: string; fromId?: string }) => (await api.post("/organization/offer-letter-templates", payload)).data,
+  update: async (id: string, payload: { name?: string; template?: unknown }) => (await api.put(`/organization/offer-letter-templates/${id}`, payload)).data,
+  setDefault: async (id: string) => (await api.post(`/organization/offer-letter-templates/${id}/default`)).data,
+  remove: async (id: string) => (await api.delete(`/organization/offer-letter-templates/${id}`)).data,
+  uploadImage: async (id: string, kind: string, file: File) => {
     const form = new FormData();
     form.append("file", file);
-    const res = await api.post("/organization/offer-letter-template/upload", form, { headers: { "Content-Type": "multipart/form-data" } });
-    return res.data;
+    return (await api.post(`/organization/offer-letter-templates/${id}/assets/${kind}`, form, { headers: { "Content-Type": "multipart/form-data" } })).data;
+  },
+  removeImage: async (id: string, kind: string) => (await api.delete(`/organization/offer-letter-templates/${id}/assets/${kind}`)).data,
+  uploadPdf: async (id: string, role: "form" | "letterhead", file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return (await api.post(`/organization/offer-letter-templates/${id}/pdf/${role}`, form, { headers: { "Content-Type": "multipart/form-data" } })).data;
+  },
+  removePdf: async (id: string, role: "form" | "letterhead") => (await api.delete(`/organization/offer-letter-templates/${id}/pdf/${role}`)).data,
+  /** Renders a sample offer PDF from the unsaved draft. Returns the PDF as a Blob. */
+  preview: async (id: string, draft: unknown, signal?: AbortSignal) => {
+    const res = await api.post(`/organization/offer-letter-templates/${id}/preview`, draft, { responseType: "blob", skipGlobalError: true, skipTransientRetry: true, signal } as any);
+    return res.data as Blob;
   },
 };
 
@@ -2066,6 +2078,10 @@ export const offboardingApi = {
   },
   completeExit: async (id: string, payload: any) => {
     const res = await api.post(`/offboarding/${id}/complete-exit`, payload);
+    return res.data;
+  },
+  rehire: async (id: string, payload: { email?: string; designation?: string; expectedJoinDate: string; proposedGrossMonthly: number }) => {
+    const res = await api.post(`/offboarding/${id}/rehire`, payload);
     return res.data;
   },
   getDocument: async (id: string, docType: string) => {
