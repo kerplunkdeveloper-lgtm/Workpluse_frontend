@@ -1309,13 +1309,81 @@ export const chatApi = {
   },
 };
 
+export type AssistantChatBody = {
+  message: string;
+  conversationId?: string;
+  selectedEmployeeId?: string;
+  pageContext?: { page?: string; view?: string; from?: string; to?: string; employeeId?: string; employeeName?: string };
+};
+export type AssistantStreamEvent = { type: "status" | "delta" | "reset"; text?: string };
+
+/**
+ * Streams one assistant answer over server-sent events. Resolves with the same
+ * payload as POST /ai/chat. Throws an error with `fallback: true` when the
+ * stream could not start (for example an expired token), so the caller can
+ * retry through the normal axios client, which refreshes the session.
+ */
+export async function streamAssistantChat(body: AssistantChatBody, onEvent: (event: AssistantStreamEvent) => void, signal?: AbortSignal) {
+  const token = getSessionAccessToken();
+  const deviceId = typeof window !== "undefined" ? getWebDeviceId() : null;
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/ai/chat/stream`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(deviceId ? { "x-device-id": deviceId } : {}) },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    throw Object.assign(new Error("The assistant stream could not start."), { fallback: true, cause: error });
+  }
+  if (!response.ok || !response.body) throw Object.assign(new Error(`The assistant stream could not start (${response.status}).`), { fallback: true, status: response.status });
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: any = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf("\n\n");
+      let event = "message";
+      const data: string[] = [];
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+      }
+      if (!data.length) continue;
+      const payload = JSON.parse(data.join("\n"));
+      if (event === "done") result = payload;
+      else if (event === "error") throw Object.assign(new Error(payload.message || "The assistant could not answer."), { status: payload.statusCode, response: { status: payload.statusCode, data: { message: payload.message, code: payload.code } } });
+      else onEvent(payload as AssistantStreamEvent);
+    }
+  }
+  if (!result) throw new Error("The connection was interrupted before the answer arrived. Reopen the conversation to see it.");
+  return result;
+}
+
 export const aiApi = {
   status: async () => (await api.get("/ai/status", { skipGlobalError: true })).data,
-  chat: async (message: string, conversationId?: string, selectedEmployeeId?: string) => (await api.post("/ai/chat", { message, conversationId, selectedEmployeeId }, { skipGlobalError: true })).data,
+  chat: async (message: string, conversationId?: string, selectedEmployeeId?: string, pageContext?: AssistantChatBody["pageContext"]) => (await api.post("/ai/chat", { message, conversationId, selectedEmployeeId, pageContext }, { skipGlobalError: true })).data,
+  chatStream: streamAssistantChat,
   people: async () => (await api.get("/ai/people", { skipGlobalError: true })).data,
   conversations: async () => (await api.get("/ai/conversations", { skipGlobalError: true })).data,
   messages: async (id: string) => (await api.get(`/ai/conversations/${id}`, { skipGlobalError: true })).data,
   removeConversation: async (id: string) => (await api.delete(`/ai/conversations/${id}`, { skipGlobalError: true })).data,
+  confirmAction: async (conversationId: string, token: string) => (await api.post("/ai/actions/confirm", { conversationId, token }, { skipGlobalError: true })).data,
+  cancelAction: async (conversationId: string, token: string) => (await api.post("/ai/actions/cancel", { conversationId, token }, { skipGlobalError: true })).data,
+  prepareAction: async (conversationId: string | undefined, tool: "reviewApproval" | "cancelMyLeaveRequest", args: Record<string, unknown>) => (await api.post("/ai/actions/prepare", { conversationId, tool, args }, { skipGlobalError: true })).data,
+  feedback: async (messageId: string, rating: "UP" | "DOWN" | "NONE", note?: string) => (await api.post(`/ai/messages/${messageId}/feedback`, { rating, note }, { skipGlobalError: true })).data,
+  adminOverview: async () => (await api.get("/ai/admin/overview", { skipGlobalError: true })).data,
+  updateSettings: async (body: { enabled?: boolean; monthlyBudget?: number | null }) => (await api.put("/ai/admin/settings", body, { skipGlobalError: true })).data,
 };
 
 export const biometricApi = {
