@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { EmployeeExit, Employee, Branch } from "@/types";
-import { offboardingApi, employeesApi, branchesApi, OffboardingEditDetailsPayload } from "@/lib/api";
+import { offboardingApi, employeesApi, branchesApi, orgApi, OffboardingEditDetailsPayload } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 /** Readable pipeline status: who has to act next while a resignation is pending. */
@@ -13,16 +14,17 @@ const exitStatusLabel = (status: string, exitType?: string) =>
 const exitCompletionAction = (exitType: string) =>
   exitType === "TERMINATION" ? "Terminate" : exitType === "RESIGNATION" ? "Relieve" : "Separate";
 import { formatDate } from "@/lib/utils";
-import ExitDocumentsModal from "./ExitDocumentsModal";
-import ExitDocumentTemplatesSetting from "@/components/settings/ExitDocumentTemplatesSetting";
-import { UserMinus, Plus, Clock, FileText, DollarSign, ShieldCheck, X, Loader2, Calculator, Printer, Award, ScrollText, MessageSquare, RefreshCw, UserCheck, Palette, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, UserMinus, Plus, Clock, FileText, DollarSign, ShieldCheck, X, Loader2, Calculator, Printer, Award, ScrollText, MessageSquare, UserCheck, Palette, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import OffboardingCommandCenter from "./OffboardingCommandCenter";
 
-export default function OffboardingView() {
+/** With an exitId the view is the full exit case page (/offboarding/<exitId>); without it, the exits list. */
+export default function OffboardingView({ exitId: pageExitId, initialTab }: { exitId?: string; initialTab?: string } = {}) {
+  const pageMode = Boolean(pageExitId);
   const { role } = useAuth();
   const isAdmin = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN" || role === "HR";
   const [exits, setExits] = useState<EmployeeExit[]>([]);
@@ -51,12 +53,13 @@ export default function OffboardingView() {
   const [terminateImmediately, setTerminateImmediately] = useState(false);
   const [isSubmittingExit, setIsSubmittingExit] = useState(false);
 
-  // Documents Modal State
-  const [docsModalOpen, setDocsModalOpen] = useState(false);
-  const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
-  const [activeDocType, setActiveDocType] = useState<
-    "FF_STATEMENT" | "CLEARANCE_CERTIFICATE" | "RELIEVING_LETTER" | "EXPERIENCE_LETTER"
-  >("FF_STATEMENT");
+  // Exit documents open on their own page: /offboarding/<exitId>/documents
+  const router = useRouter();
+  const [pageLoaded, setPageLoaded] = useState(false);
+  const [rehireOpen, setRehireOpen] = useState(false);
+  const [rehiring, setRehiring] = useState(false);
+  const [rehireForm, setRehireForm] = useState({ email: "", designation: "", expectedJoinDate: "", proposedGrossMonthly: "" });
+  const [customExitDocs, setCustomExitDocs] = useState<Array<{ id: string; name: string; title: string; subtitle?: string }>>([]);
 
   // HR Review Action State
   const [reviewAction, setReviewAction] = useState<"APPROVE" | "REJECT">("APPROVE");
@@ -141,6 +144,13 @@ export default function OffboardingView() {
 
   useEffect(() => {
     loadExits();
+  }, []);
+
+  // Custom documents enabled in the template studio are listed with the standard four.
+  useEffect(() => {
+    orgApi.getExitDocumentTemplates()
+      .then((res) => setCustomExitDocs((res?.data?.customTemplates || []).filter((item: any) => item?.enabled)))
+      .catch(() => setCustomExitDocs([]));
   }, []);
 
   useEffect(() => {
@@ -386,9 +396,55 @@ export default function OffboardingView() {
     }
   };
 
-  const openDocumentsModal = (type: any) => {
-    setActiveDocType(type);
-    setDocsModalOpen(true);
+  // Exit case page: load the case and open the requested tab.
+  useEffect(() => {
+    if (!pageExitId) return;
+    void openExitDetails(pageExitId).then(() => {
+      if (initialTab === "DOCUMENTS" || initialTab === "SETTLEMENT" || initialTab === "CLEARANCES" || initialTab === "INTERVIEW") setActiveDetailTab(initialTab);
+    }).finally(() => setPageLoaded(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageExitId]);
+
+  const openRehire = () => {
+    if (!selectedExit) return;
+    const old = selectedExit.employee as any;
+    const oldEmail = String(old?.user?.email || "");
+    setRehireForm({
+      email: oldEmail.endsWith("@deleted.workpulse.local") ? "" : oldEmail,
+      designation: old?.designation || "",
+      expectedJoinDate: "",
+      proposedGrossMonthly: old?.salaryStructure?.monthlyCtc ? String(Math.round(Number(old.salaryStructure.monthlyCtc))) : "",
+    });
+    setRehireOpen(true);
+  };
+
+  const submitRehire = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedExit) return;
+    const salary = Number(rehireForm.proposedGrossMonthly);
+    if (!rehireForm.expectedJoinDate) return void toast.error("Choose the new joining date.");
+    if (!Number.isFinite(salary) || salary <= 0) return void toast.error("Enter a gross monthly salary greater than zero.");
+    setRehiring(true);
+    try {
+      const res = await offboardingApi.rehire(selectedExit.id, { email: rehireForm.email.trim() || undefined, designation: rehireForm.designation.trim() || undefined, expectedJoinDate: rehireForm.expectedJoinDate, proposedGrossMonthly: salary });
+      toast.success(res?.message || "Rehire invitation created.");
+      setRehireOpen(false);
+      router.push("/onboarding");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Could not start the rehire.");
+    } finally {
+      setRehiring(false);
+    }
+  };
+
+  const closeExit = () => {
+    if (pageMode) router.push("/offboarding");
+    else setSelectedExit(null);
+  };
+
+  const openDocumentsModal = (type: string) => {
+    if (!selectedExit) return;
+    router.push(`/offboarding/${selectedExit.id}/documents?type=${encodeURIComponent(type)}`);
   };
 
   const openEditExitDetails = () => {
@@ -438,42 +494,51 @@ export default function OffboardingView() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex min-w-0 items-start gap-3.5">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100"><UserMinus className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-600"><span>People operations</span><span className="text-slate-500">/</span><span>Offboarding</span></div>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{templateEditorOpen ? "Document template studio" : selectedExit ? "Employee exit workspace" : "Exit command center"}</h1>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{templateEditorOpen ? "Manage the official documents used throughout offboarding." : selectedExit ? "Review every stage of this employee separation from one workspace." : "A clear workspace for reviews, handovers, final settlement, and employee exit."}</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-          {!selectedExit && !templateEditorOpen && <button type="button" onClick={() => { void loadExits(); }} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>}
-          {isAdmin && !selectedExit && !templateEditorOpen && <button type="button" onClick={() => setTemplateEditorOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"><Palette className="h-3.5 w-3.5" />Document templates</button>}
-          {!selectedExit && !templateEditorOpen && <button type="button" onClick={() => setInitiateModalOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />Start exit case</button>}
-        </div>
-      </header>
-
-      {templateEditorOpen ? (
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <header className="flex flex-col gap-4 border-b border-slate-200 bg-gradient-to-r from-white via-indigo-50/50 to-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600"><Palette className="h-5 w-5" /></span>
-              <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Offboarding studio</p><h2 className="mt-1 text-lg font-bold text-slate-950">Customize official exit documents</h2><p className="mt-1 text-xs text-slate-500">Edit, preview, and save the documents used in exit cases.</p></div>
+      {!pageMode && (
+        <section className="relative overflow-hidden rounded-[2rem] bg-slate-950 px-5 py-6 text-white shadow-[0_22px_60px_-28px_rgba(15,23,42,.55)] sm:px-8 sm:py-7">
+          <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-indigo-500/30 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-[-8rem] left-1/3 h-56 w-56 rounded-full bg-violet-500/20 blur-3xl" />
+          <div className="relative flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[.2em] text-indigo-300">People operations · employee exits</p>
+              <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-[-.04em] sm:text-4xl"><UserMinus className="h-8 w-8 text-indigo-300" />Offboarding</h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Manage every exit from the first request to the final settlement, with the next step always clear.</p>
             </div>
-            <button type="button" onClick={() => setTemplateEditorOpen(false)} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 sm:self-auto"><X className="h-4 w-4" />{selectedExit ? "Back to exit case" : "Back to pipeline"}</button>
-          </header>
-          <div className="bg-slate-50/70 p-3 sm:p-6"><ExitDocumentTemplatesSetting /></div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/offboarding/feedback" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"><MessageSquare className="h-4 w-4" />Exit feedback</Link>
+              {isAdmin && <Link href="/offboarding/templates" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"><Palette className="h-4 w-4" />Document templates</Link>}
+              <button type="button" onClick={() => setInitiateModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-950/30 transition hover:bg-indigo-400"><Plus className="h-4 w-4" />Start exit case</button>
+            </div>
+          </div>
+          <div className="relative mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "Awaiting review", value: exits.filter((exit) => ["RESIGNED", "UNDER_HR_REVIEW"].includes(exit.status)).length, text: "New requests" },
+              { label: "Notice & clearances", value: exits.filter((exit) => ["NOTICE_PERIOD", "CLEARANCE_IN_PROGRESS"].includes(exit.status)).length, text: "In progress" },
+              { label: "Settlement due", value: exits.filter((exit) => exit.status === "SETTLEMENT_CALCULATED").length, text: "Ready to pay" },
+              { label: "Completed", value: exits.filter((exit) => ["SETTLED", "TERMINATED"].includes(exit.status)).length, text: "Closed exits" },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[.07] px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.label}</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2"><span className="text-2xl font-semibold leading-none tabular-nums text-white">{item.value}</span><span className="text-[10px] font-medium text-slate-400">{item.text}</span></div>
+              </div>
+            ))}
+          </div>
         </section>
-      ) : selectedExit ? null : (
-        <OffboardingCommandCenter
-          exits={exits}
-          branches={branches}
-          loading={loading}
-          onRefresh={() => { void loadExits(); }}
-          onInitiate={() => setInitiateModalOpen(true)}
-          onOpenExit={(exitId, tab) => { setActiveDetailTab(tab || "OVERVIEW"); void openExitDetails(exitId); }}
-        />
+      )}
+
+      {!pageMode && <OffboardingCommandCenter
+        exits={exits}
+        branches={branches}
+        loading={loading}
+        onRefresh={() => { void loadExits(); }}
+        onInitiate={() => setInitiateModalOpen(true)}
+        onOpenExit={(exitId, tab) => router.push(`/offboarding/${exitId}${tab ? `?tab=${tab}` : ""}`)}
+      />}
+      {pageMode && !selectedExit && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          {pageLoaded ? "This exit case could not be found." : "Loading exit case…"}
+          {pageLoaded && <div className="mt-3"><Link href="/offboarding" className="font-semibold text-indigo-600 hover:underline">Back to offboarding</Link></div>}
+        </div>
       )}
       {initiateModalOpen && (
         <Modal>
@@ -627,19 +692,25 @@ export default function OffboardingView() {
       )}
 
       {/* ─── EXIT DETAIL DRAWER / MODAL ───────────────────────────────────────── */}
-      {selectedExit && !templateEditorOpen && (
-        <section className="w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
-          <div className="w-full bg-white flex flex-col">
+      {selectedExit && (
+        <div className={pageMode ? "" : "fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 overflow-y-auto"}>
+          <div className={pageMode ? "w-full bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm flex flex-col" : "w-full max-w-5xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col my-auto max-h-[94vh]"}>
             {/* Drawer Header */}
             <div className="shrink-0 p-6 bg-slate-50 border-b border-slate-200 relative">
-              <button
-                onClick={() => setSelectedExit(null)}
-                className="absolute top-5 right-5 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-200 transition hover:bg-rose-50 hover:text-rose-600"
-              >
-                <X className="w-4 h-4" /> <span>Back to pipeline</span>
-              </button>
+              {pageMode ? (
+                <Link href="/offboarding" className="mb-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
+                  <ArrowLeft className="h-3.5 w-3.5" /> All exit cases
+                </Link>
+              ) : (
+                <button
+                  onClick={closeExit}
+                  className="absolute top-5 right-5 p-2 rounded-xl bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-500 border border-slate-200 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-10">
+              <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${pageMode ? "" : "pr-10"}`}>
                 <div className="flex items-center gap-4">
                   <AuthenticatedImage
                     key={selectedExit.id}
@@ -677,6 +748,11 @@ export default function OffboardingView() {
                       <Pencil className="h-3.5 w-3.5" />Edit case
                     </button>
                   )}
+                  {isAdmin && ["SETTLED", "TERMINATED"].includes(selectedExit.status) && (
+                    <button type="button" onClick={openRehire} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500">
+                      <UserCheck className="h-3.5 w-3.5" />Rehire employee
+                    </button>
+                  )}
                   <button
                     onClick={() => openDocumentsModal("RELIEVING_LETTER")}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 shadow-xs transition"
@@ -693,14 +769,13 @@ export default function OffboardingView() {
                   </button>
                 </div>
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setTemplateEditorOpen(true)}
+                  <Link
+                    href="/offboarding/templates"
                     className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 shadow-xs transition hover:border-indigo-300 hover:bg-indigo-100"
                   >
                     <Palette className="h-3.5 w-3.5" />
                     Customize Templates
-                  </button>
+                  </Link>
                 )}
               </div>
 
@@ -1359,14 +1434,73 @@ export default function OffboardingView() {
                       View & Print Certificate
                     </button>
                   </div>
+
+                  {customExitDocs.map((doc) => (
+                    <div key={doc.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
+                      <div>
+                        <span className="p-2 rounded-xl bg-violet-50 text-violet-700 inline-block mb-3 border border-violet-200">
+                          <FileText className="w-6 h-6" />
+                        </span>
+                        <h4 className="text-sm font-bold text-slate-900">{doc.name || doc.title}</h4>
+                        <p className="text-xs text-slate-500 mt-1">{doc.subtitle || "Custom document from your template studio."}</p>
+                      </div>
+                      <button
+                        onClick={() => openDocumentsModal(doc.id)}
+                        className="mt-4 w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition flex items-center justify-center gap-1.5 border border-slate-200"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        View & Print
+                      </button>
+                    </div>
+                  ))}
+
+                  {isAdmin && (
+                    <Link href="/offboarding/templates" className="rounded-2xl border border-dashed border-slate-300 p-5 flex flex-col items-center justify-center gap-1.5 text-center text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-indigo-700">
+                      <Palette className="h-5 w-5" />
+                      <span className="text-xs font-semibold">Customize wording, letterhead and signature</span>
+                      <span className="text-[11px]">Add documents such as an NOC or experience letter</span>
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
           </div>
-        </section>
+        </div>
       )}
 
       {/* ─── DISBURSE SETTLEMENT & TERMINATE MODAL ────────────────────────────── */}
+      {rehireOpen && selectedExit && (
+        <Modal
+          title="Rehire employee"
+          description="Starts a new onboarding invitation for this person. Their old employee record, exit case and feedback stay as history."
+          onClose={() => setRehireOpen(false)}
+          onSubmit={submitRehire}
+          busy={rehiring}
+          size="lg"
+          footer={(
+            <>
+              <button type="button" onClick={() => setRehireOpen(false)} disabled={rehiring} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={rehiring} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-50">{rehiring && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Send rehire invitation</button>
+            </>
+          )}
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-3 text-xs leading-5 text-emerald-900">
+              <p className="font-semibold">{selectedExit.employee?.firstName} {selectedExit.employee?.lastName} · {selectedExit.employee?.employeeCode}</p>
+              <p>{[selectedExit.employee?.department?.name, selectedExit.employee?.branch?.name].filter(Boolean).join(" · ") || "Previous team not recorded"}. Department, branch and shift carry over.</p>
+            </div>
+            {selectedExit.exitType === "TERMINATION" && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-900">This employee was terminated. Check the exit notes before rehiring.</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5 sm:col-span-2"><span className="text-xs font-semibold text-slate-700">Sign-in email</span><input type="email" required value={rehireForm.email} onChange={(e) => setRehireForm({ ...rehireForm, email: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500" /></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Designation</span><input value={rehireForm.designation} onChange={(e) => setRehireForm({ ...rehireForm, designation: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500" /></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">New joining date</span><input type="date" required value={rehireForm.expectedJoinDate} onChange={(e) => setRehireForm({ ...rehireForm, expectedJoinDate: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500" /></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-700">Gross monthly salary (₹)</span><input type="number" min="1" required value={rehireForm.proposedGrossMonthly} onChange={(e) => setRehireForm({ ...rehireForm, proposedGrossMonthly: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500" /></label>
+            </div>
+            <p className="text-[11px] leading-5 text-slate-500">They get an onboarding link by email and go through profile, documents and approval again. On joining they receive a new employee code and a new login.</p>
+          </div>
+        </Modal>
+      )}
+
       {editDetailsOpen && selectedExit && (
         <Modal
           title="Edit exit case"
@@ -1476,15 +1610,6 @@ export default function OffboardingView() {
         </Modal>
       )}
 
-      {/* ─── PRINTABLE DOCUMENTS MODAL ────────────────────────────────────────── */}
-      {docsModalOpen && selectedExit && (
-        <ExitDocumentsModal
-          exitId={selectedExit.id}
-          isOpen={true}
-          defaultDocType={activeDocType}
-          onClose={() => setDocsModalOpen(false)}
-        />
-      )}
     </div>
   );
 }
