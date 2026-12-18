@@ -31,6 +31,7 @@ const DEFAULTS = {
   payrollCycleEndDay: 31,
   payrollDayBasis: "ACTUAL_DAYS",
   weeklyOffWorkMultiplier: 1,
+  weeklyOffWorkCountsAsOvertime: false,
   workingDaysPerMonth: 26,
   probationMonths: 3,
   monthlyPaidLeaveDays: 1,
@@ -277,6 +278,7 @@ export default function PolicyView() {
             payrollCycleEndDay: Number(policy.payrollCycleEndDay ?? DEFAULTS.payrollCycleEndDay),
             payrollDayBasis: String(policy.payrollDayBasis ?? DEFAULTS.payrollDayBasis),
             weeklyOffWorkMultiplier: Number(policy.weeklyOffWorkMultiplier ?? DEFAULTS.weeklyOffWorkMultiplier),
+            weeklyOffWorkCountsAsOvertime: Boolean(policy.weeklyOffWorkCountsAsOvertime ?? DEFAULTS.weeklyOffWorkCountsAsOvertime),
           });
           setWeeklyOff(String(policy.weeklyOffDays ?? "0"));
           setIsDefault(Boolean(policy.isDefault));
@@ -407,8 +409,8 @@ export default function PolicyView() {
 
       <section id="weekly-off-work-policy" className={PANEL + " space-y-4"} aria-labelledby="weekly-off-work-heading">
         <div>
-          <h2 id="weekly-off-work-heading" className="text-lg font-semibold text-slate-950">Weekly-off work pay</h2>
-          <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Pay recorded work hours on a weekly off as a separate earning, in addition to the regular weekly-off salary. The calculation uses the employee hourly rate and completed attendance hours.</p>
+          <h2 id="weekly-off-work-heading" className="text-lg font-semibold text-slate-950">Weekly-off work payroll</h2>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Choose whether approved, completed weekly-off work is handled as overtime or paid directly as a separate earning.</p>
         </div>
         <label className="block max-w-sm space-y-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Work-hour pay multiplier</span>
@@ -416,8 +418,24 @@ export default function PolicyView() {
             <option value="1">1× hourly rate</option>
             <option value="2">2× hourly rate</option>
           </Select>
-          <span className="block text-xs leading-5 text-slate-500">Example: at 2×, 4 worked hours are paid as 8 hourly-rate units. Save Policy to apply.</span>
+          <span className="block text-xs leading-5 text-slate-500">Used when the switch below is OFF. At 2×, 4 worked hours are paid as 8 hourly-rate units.</span>
         </label>
+        <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Pay week-off work as overtime</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">ON: add completed hours to OT, use the OT rate, and keep the Week-off Work log. OFF: pay directly under Weekly-off Work Pay using the multiplier above. Save Policy to apply.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.weeklyOffWorkCountsAsOvertime}
+            onClick={() => setForm((p) => ({ ...p, weeklyOffWorkCountsAsOvertime: !p.weeklyOffWorkCountsAsOvertime }))}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${form.weeklyOffWorkCountsAsOvertime ? "bg-emerald-600" : "bg-slate-300"}`}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${form.weeklyOffWorkCountsAsOvertime ? "translate-x-6" : "translate-x-1"}`} />
+            <span className="sr-only">{form.weeklyOffWorkCountsAsOvertime ? "On" : "Off"}</span>
+          </button>
+        </div>
       </section>
 
       <section id="punch-location-policy" className={PANEL + " space-y-4"} aria-labelledby="checkin-location-heading">
