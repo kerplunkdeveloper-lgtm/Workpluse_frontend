@@ -51,7 +51,7 @@ import {
   type LetterheadMode,
   type StandardDocType,
 } from "@/lib/exitDocuments";
-import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import AuthenticatedImage, { resolveImageForCanvas } from "@/components/ui/AuthenticatedImage";
 import ExitDocumentPaper from "./ExitDocumentPaper";
 import { useFitZoom } from "./useFitZoom";
 
@@ -326,6 +326,26 @@ export default function ExitTemplateStudio() {
     }
   };
 
+  /** Re-measures the saved full-page letterhead and sets the text area to clear its artwork. */
+  const autoFitMargins = async () => {
+    const src = branding.backgroundImageUrl;
+    if (!src) return;
+    try {
+      const url = await resolveImageForCanvas(src);
+      if (!url) throw new Error("fetch");
+      const blob = await (await fetch(url)).blob();
+      const artwork = await detectLetterheadMargins(blob);
+      if (!artwork) throw new Error("measure");
+      const top = Math.min(120, Math.max(6, Math.ceil(artwork.topMm + 6)));
+      const bottom = Math.min(100, Math.max(6, Math.ceil(artwork.bottomMm + 6)));
+      updateBranding({ marginTopMm: top, marginBottomMm: bottom });
+      setShowGuides(true);
+      toast.success(`Text area set: ${top} mm from the top, ${bottom} mm from the bottom. Check the guides, then save.`);
+    } catch {
+      toast.error("Could not measure the letterhead. Set the top and bottom margins with the sliders.");
+    }
+  };
+
   const removeAsset = async (kind: ExitAssetKind) => {
     const field = ASSET_FIELD[kind];
     try {
@@ -587,9 +607,14 @@ export default function ExitTemplateStudio() {
               {branding.letterheadMode === "FULL_PAGE" ? "Move the dashed guides in the preview until the text clears your letterhead artwork." : "Space between the letterhead and the text, and the left and right margins."}
             </p>
           </div>
-          <button type="button" onClick={() => setShowGuides((value) => !value)} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
-            {showGuides ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {showGuides ? "Hide" : "Show"} guides
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {branding.letterheadMode === "FULL_PAGE" && branding.backgroundImageUrl && (
+              <button type="button" onClick={autoFitMargins} className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">Auto-fit to letterhead</button>
+            )}
+            <button type="button" onClick={() => setShowGuides((value) => !value)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+              {showGuides ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {showGuides ? "Hide" : "Show"} guides
+            </button>
+          </div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {slider("Top", "marginTopMm", 6, 120)}

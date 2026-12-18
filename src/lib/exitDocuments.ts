@@ -403,7 +403,7 @@ export async function imageAspect(file: File) {
  * A4 page its artwork covers, so the text area can start below the header and stop above
  * the footer. Near-white pixels (a faint watermark) count as empty. Returns millimetres.
  */
-export async function detectLetterheadMargins(file: File): Promise<{ topMm: number; bottomMm: number } | null> {
+export async function detectLetterheadMargins(file: Blob): Promise<{ topMm: number; bottomMm: number } | null> {
   try {
     const bitmap = await createImageBitmap(file);
     const width = 240;
