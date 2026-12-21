@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { analyticsApi, api } from "@/lib/api";
 import { usePublishAssistantContext } from "@/lib/assistantContext";
 import { MONTHS } from "@/components/ui/MonthYearPicker";
+import SkillKpiPanel from "@/components/reports/SkillKpiPanel";
 
 type ViewMode = "MONTH" | "YEAR";
 type KpiReport = {
@@ -295,6 +296,7 @@ export default function WorkforceKpiReport() {
             {filteredEmployeeRows.length === 0 && <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 sm:col-span-2">No employees match these filters.</p>}
           </div>
         </section>
+        <SkillKpiPanel />
         <p className="text-[11px] text-slate-500">Download the full company report or an individual employee KPI report as a print-ready PDF.</p>
       </>}
     </div>

@@ -647,6 +647,7 @@ export interface EmployeeDocument {
   verifiedAt?: string | null;
   expiryDate?: string | null;
   expiryReminderSent: boolean;
+  kpiPoints?: number;
   isExpired?: boolean;
   isExpiringSoon?: boolean;
   daysUntilExpiry?: number | null;
@@ -664,6 +665,7 @@ export interface EmployeeDocumentChecklistItem {
   isVerified: boolean;
   status: "VERIFIED" | "PENDING" | "REJECTED" | "UPLOADED" | "MISSING";
   uploadedCount: number;
+  kpiPoints?: number;
   latestDocument?: EmployeeDocument | null;
 }
 

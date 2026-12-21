@@ -9,7 +9,7 @@ import {
 } from "@/types";
 import { employeesApi } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
-import { FileText, Upload, Eye, Download, Trash2, CheckCircle2, Clock, XCircle, AlertTriangle, RefreshCw, Calendar, Bell, Search, Check, X, ExternalLink, Loader2, FileCheck2 } from "lucide-react";
+import { FileText, Upload, Eye, Download, Trash2, CheckCircle2, Clock, XCircle, AlertTriangle, RefreshCw, Calendar, Bell, Search, Check, X, ExternalLink, Loader2, FileCheck2, Award } from "lucide-react";
 import { toast } from "sonner";
 import { confirmDialog } from "@/components/ui/confirmDialog";
 import Modal from "@/components/ui/Modal";
@@ -307,6 +307,14 @@ export default function EmployeeDocumentsView({
   const empDisplayName = data?.employee?.name || initialName || "Employee";
   const empDisplayCode = data?.employee?.employeeCode || initialCode || "";
   const summary = data?.summary;
+  const skillTotals = (() => {
+    const skills = (data?.checklist || []).filter((item) => Number(item.kpiPoints) > 0);
+    return {
+      hasSkills: skills.length > 0,
+      earned: (data?.documents || []).reduce((sum, doc) => sum + (doc.status === "VERIFIED" ? Number(doc.kpiPoints) || 0 : 0), 0),
+      available: skills.reduce((sum, item) => sum + Number(item.kpiPoints), 0),
+    };
+  })();
 
   return (
     <div className="space-y-6">
@@ -365,6 +373,20 @@ export default function EmployeeDocumentsView({
           )}
         </div>
       </div>
+
+      {/* Skill KPI */}
+      {skillTotals.hasSkills && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-md"><Award className="h-5 w-5" /></span>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Skill KPI points</p>
+              <p className="text-2xl font-bold leading-tight text-slate-900">{skillTotals.earned}<span className="ml-1.5 text-sm font-medium text-slate-500">of {skillTotals.available} available</span></p>
+            </div>
+          </div>
+          <p className="max-w-md text-xs leading-relaxed text-slate-600">Upload a certificate or proof for any skill marked with KPI points. Once HR verifies it, the points are added to your performance score.</p>
+        </div>
+      )}
 
       {/* Summary Cards */}
       {summary && (
@@ -519,6 +541,12 @@ export default function EmployeeDocumentsView({
                           </span>
                         )}
                       </div>
+                      {Number(item.kpiPoints) > 0 && (
+                        <span className="mb-0.5 mt-0.5 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700">
+                          <Award className="h-3 w-3" />
+                          {item.isVerified ? `+${item.kpiPoints} KPI earned` : `+${item.kpiPoints} KPI when verified`}
+                        </span>
+                      )}
                       <p className="text-xs text-slate-500 line-clamp-1">{item.description}</p>
                     </div>
                   </div>

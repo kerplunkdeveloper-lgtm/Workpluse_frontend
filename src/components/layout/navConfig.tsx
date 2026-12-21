@@ -8,7 +8,7 @@ import { INDIA_TIME_ZONE } from "../../lib/utils";
 
 
 
-import { LayoutDashboard, Clock, CalendarDays, Receipt, Users, Building2, CalendarRange, Calendar, SlidersHorizontal, UserPlus, UserRound, BarChart3, Settings, History, ShieldCheck, KeyRound, MapPin, Layers, UserMinus, Laptop, FolderTree, MessageSquare, Landmark, HandCoins, CreditCard, Award, Sparkles, LifeBuoy, ListChecks } from "lucide-react";
+import { LayoutDashboard, Clock, CalendarDays, Receipt, Users, Building2, CalendarRange, Calendar, SlidersHorizontal, UserPlus, UserRound, BarChart3, Settings, History, ShieldCheck, KeyRound, MapPin, Layers, UserMinus, Laptop, FolderTree, MessageSquare, Landmark, HandCoins, CreditCard, Award, Sparkles, LifeBuoy, ListChecks, Network } from "lucide-react";
 
 
 
@@ -91,6 +91,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Employees", href: "/employees", icon: Users, hint: "Full employee directory and staff directory", keywords: ["employee", "staff", "directory"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Celebrations", href: "/celebrations", icon: Sparkles, hint: "Birthdays, work anniversaries, new-joiner welcomes, and branded wishes", keywords: ["birthday", "anniversary", "welcome", "new joiner", "wishes", "cards", "recognition"], roles: COMPANY_ADMIN_ROLES },
       { label: "Departments", href: "/departments", icon: FolderTree, hint: "Organizational structure and teams", keywords: ["team", "org"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
+      { label: "Company structure", href: "/company-structure", icon: Network, hint: "Who is who: the company chart from founder to every team", keywords: ["org chart", "hierarchy", "founder", "reporting", "roles", "flow chart", "branch view"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"], badge: "New", badgeColor: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
       { label: "Onboarding", href: "/onboarding", icon: UserPlus, hint: "New hire workflows and document collection", keywords: ["hire", "joining"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
       { label: "Offboarding", href: "/offboarding", icon: UserMinus, hint: "Exit clearance, checklist, and resignation handover", keywords: ["exit", "resign"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
     ],
