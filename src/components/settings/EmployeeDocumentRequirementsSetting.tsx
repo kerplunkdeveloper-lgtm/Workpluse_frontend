@@ -20,15 +20,19 @@ const DOCUMENTS = [
   ["OTHER", "Other Document"],
 ] as const;
 
+const toPoints = (value: string | number) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+
 export default function EmployeeDocumentRequirementsSetting() {
   const { role } = useAuth();
   const [selected, setSelected] = useState<string[]>([]);
-  const [customDocuments, setCustomDocuments] = useState<Array<{ type: string; label: string; description: string; hasExpiry: boolean }>>([]);
+  const [customDocuments, setCustomDocuments] = useState<Array<{ type: string; label: string; description: string; hasExpiry: boolean; kpiPoints?: number }>>([]);
   const [newLabel, setNewLabel] = useState("");
   const [newHasExpiry, setNewHasExpiry] = useState(false);
+  const [newKpiPoints, setNewKpiPoints] = useState("");
   const [customFormOpen, setCustomFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     orgApi.get().then((res) => {
@@ -51,16 +55,33 @@ export default function EmployeeDocumentRequirementsSetting() {
     }
   };
 
-  const addCustomDocument = () => {
+  // Saves straight away, so the new document exists for employees as soon as this button is pressed.
+  const addCustomDocument = async () => {
     const label = newLabel.trim();
     if (!label) return toast.error("Enter a document name");
-    const type = `CUSTOM_${label.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
-    if (customDocuments.some((item) => item.type === type)) return toast.error("A document with this name already exists");
-    setCustomDocuments((current) => [...current, { type, label, description: "Custom employee document", hasExpiry: newHasExpiry }]);
-    setSelected((current) => [...current, type]);
-    setNewLabel("");
-    setNewHasExpiry(false);
-    setCustomFormOpen(false);
+    const points = toPoints(newKpiPoints);
+    const slug = label.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    // A name with no English letters or digits (for example Tamil only) still needs a valid key.
+    const type = `CUSTOM_${slug || Date.now().toString(36).toUpperCase()}`;
+    if (customDocuments.some((item) => item.type === type || item.label.toLowerCase() === label.toLowerCase())) return toast.error("A document with this name already exists");
+    const nextCustom = [...customDocuments, { type, label, description: points ? "Skill document" : "Custom employee document", hasExpiry: newHasExpiry, kpiPoints: points }];
+    // Skill documents are optional extras that earn KPI points; an ordinary custom document is required from everyone.
+    const nextSelected = points ? selected : [...selected, type];
+    setAdding(true);
+    try {
+      await orgApi.update({ mandatoryEmployeeDocuments: nextSelected, customEmployeeDocuments: nextCustom });
+      setCustomDocuments(nextCustom);
+      setSelected(nextSelected);
+      setNewLabel("");
+      setNewHasExpiry(false);
+      setNewKpiPoints("");
+      setCustomFormOpen(false);
+      toast.success(points ? `${label} added as a skill document (+${points} KPI points). Employees can upload it now.` : `${label} added. Employees can upload it now.`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Could not add this document. Please try again.");
+    } finally {
+      setAdding(false);
+    }
   };
 
   const canCreateCustom = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
@@ -99,7 +120,16 @@ export default function EmployeeDocumentRequirementsSetting() {
               <div key={document.type} className={tile(mandatory)}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-slate-800">{document.label}</span>
-                  <span className="text-[11px] text-slate-500">Custom{document.hasExpiry ? " · expiry tracked" : ""}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <span>{document.kpiPoints ? "Skill" : "Custom"}{document.hasExpiry ? " · expiry tracked" : ""}</span>
+                    {canCreateCustom && (
+                      <label className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                        KPI +
+                        <input type="number" min={0} max={100} aria-label={`KPI points for ${document.label}`} value={document.kpiPoints ?? 0} onChange={(event) => setCustomDocuments((current) => current.map((item) => item.type === document.type ? { ...item, kpiPoints: toPoints(event.target.value) } : item))} className="w-14 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-800" />
+                      </label>
+                    )}
+                    {!canCreateCustom && document.kpiPoints ? <span className="font-semibold text-emerald-700">+{document.kpiPoints} KPI</span> : null}
+                  </span>
                 </span>
                 {canCreateCustom && <button type="button" onClick={() => { setCustomDocuments((current) => current.filter((item) => item.type !== document.type)); setSelected((current) => current.filter((item) => item !== document.type)); }} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Remove ${document.label}`} title={`Remove ${document.label}`}><Trash2 className="h-4 w-4" /></button>}
                 <Switch label={`${document.label} is mandatory`} checked={mandatory} onChange={() => toggle(document.type)} />
@@ -120,9 +150,13 @@ export default function EmployeeDocumentRequirementsSetting() {
           {customFormOpen && (
             <div className="mt-4 space-y-3">
               <input aria-label="Document name" value={newLabel} onChange={(event) => setNewLabel(event.target.value)} placeholder="Document name, e.g. Police verification" className={inputClass} maxLength={80} />
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-700">Skill document? KPI points added when HR verifies it <span className="font-normal text-slate-400">(leave empty for an ordinary document)</span></span>
+                <input type="number" min={0} max={100} inputMode="numeric" aria-label="KPI points" value={newKpiPoints} onChange={(event) => setNewKpiPoints(event.target.value)} placeholder="e.g. 5" className={inputClass} />
+              </label>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Switch label="Document has an expiry date" checked={newHasExpiry} onChange={setNewHasExpiry} /> Has expiry date</span>
-                <button type="button" onClick={addCustomDocument} className={primaryButtonClass}>Add document</button>
+                <button type="button" onClick={() => void addCustomDocument()} disabled={adding} className={primaryButtonClass}>{adding && <Loader2 className="h-4 w-4 animate-spin" />}Add document</button>
               </div>
             </div>
           )}

@@ -11,6 +11,7 @@ export default function DashboardPermissionCard() {
   const { user } = useAuth();
   const ctx = useAttendance();
   const [requests, setRequests] = useState<any[]>([]);
+  const [awaySession, setAwaySession] = useState<{ mode: string; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -19,6 +20,7 @@ export default function DashboardPermissionCard() {
     try {
       const response = await permissionsApi.my();
       setRequests(response?.data?.requests || []);
+      setAwaySession(response?.data?.awaySession || null);
     } catch {
       // The dashboard should remain usable if the permissions endpoint is unavailable.
     }
@@ -36,7 +38,8 @@ export default function DashboardPermissionCard() {
   if (user?.role !== "EMPLOYEE") return null;
 
   const run = async (requestId: string, action: "start" | "end") => {
-    if (!ctx.currentLocation) {
+    // Working away from the office: the office boundary does not apply, so no location is needed to continue.
+    if (!ctx.currentLocation && !awaySession) {
       await ctx.retryLocation();
       return;
     }
@@ -61,6 +64,7 @@ export default function DashboardPermissionCard() {
     <div className="w-full min-w-0">
       <PermissionSessionCard
         requests={requests}
+        awaySession={awaySession}
         now={now}
         currentLocation={ctx.currentLocation}
         currentPlace={ctx.currentPlace}

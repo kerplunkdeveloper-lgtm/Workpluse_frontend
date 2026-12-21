@@ -666,11 +666,15 @@ export const leavesApi = {
               const unpaidRemainingDays = balances
                 .filter((balance: any) => balance?.leaveType?.isPaid === false)
                 .reduce((sum: number, balance: any) => sum + Number(balance.remainingDays || 0), 0);
+              const unpaidTakenDays = balances
+                .filter((balance: any) => balance?.leaveType?.isPaid === false)
+                .reduce((sum: number, balance: any) => sum + Number(balance.usedDays || 0), 0);
               return {
                 employee: payload?.employee || employee,
                 year: payload?.year || year,
                 paidRemainingDays,
                 unpaidRemainingDays,
+                unpaidTakenDays,
                 remainingByLeaveType: remainingByCode,
               };
             } catch {
@@ -777,11 +781,11 @@ export const permissionsApi = {
     const res = await api.delete(`/permissions/${id}`);
     return res.data;
   },
-  start: async (id: string, payload: { latitude: number; longitude: number; accuracy?: number; locationLabel?: string }) => {
+  start: async (id: string, payload: { latitude?: number; longitude?: number; accuracy?: number; locationLabel?: string }) => {
     const res = await api.post(`/permissions/${id}/start`, payload);
     return res.data;
   },
-  end: async (id: string, payload: { latitude: number; longitude: number; accuracy?: number; locationLabel?: string }) => {
+  end: async (id: string, payload: { latitude?: number; longitude?: number; accuracy?: number; locationLabel?: string }) => {
     const res = await api.post(`/permissions/${id}/end`, payload);
     return res.data;
   },
@@ -1646,6 +1650,10 @@ export const employeesApi = {
     const res = await api.get("/employees/documents/missing", { params });
     return res.data;
   },
+  getSkillKpi: async (params?: { branchId?: string }) => {
+    const res = await api.get("/employees/documents/skill-kpi", { params });
+    return res.data;
+  },
   getPendingDocuments: async (params?: { branchId?: string; search?: string; page?: number; limit?: number }) => {
     const res = await api.get("/employees/documents/pending", { params });
     return res.data;
@@ -2247,4 +2255,12 @@ export const assetsApi = {
     const res = await api.get(`/assets/employee/${employeeId}`);
     return res.data;
   },
+};
+
+/** Company structure chart: everyone can read it, admins/HR/managers draw it. */
+export const orgChartApi = {
+  list: async () => (await api.get("/org-chart")).data,
+  create: async (payload: any) => (await api.post("/org-chart", payload)).data,
+  update: async (id: string, payload: any) => (await api.put(`/org-chart/${id}`, payload)).data,
+  remove: async (id: string) => (await api.delete(`/org-chart/${id}`)).data,
 };

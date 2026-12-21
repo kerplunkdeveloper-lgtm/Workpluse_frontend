@@ -34,6 +34,7 @@ import {
   CornerDownLeft,
   ListChecks,
   X,
+  Network,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -163,6 +164,7 @@ export default function CommandPalette({
       { id: "nav-approvals", label: "Approvals Inbox", category: "People Operations", hint: "Pending leave requests, shifts, expense clearances", href: "/approvals", icon: ShieldCheck, badge: "Inbox", keywords: ["requests", "inbox", "pending"] },
       { id: "nav-employees", label: "Employee Directory", category: "People Operations", hint: "Staff profiles, contact info, job designations", href: "/employees", icon: Users, keywords: ["staff", "team", "people", "directory"] },
       { id: "nav-departments", label: "Departments & Org Chart", category: "People Operations", hint: "Org structure, teams, reporting hierarchies", href: "/departments", icon: FolderTree, keywords: ["team", "org", "departments"] },
+      { id: "nav-company-structure", label: "Company structure", category: "People Operations", hint: "Company flow chart from founder to every team", href: "/company-structure", icon: Network, keywords: ["org chart", "hierarchy", "founder", "who is who"] },
       { id: "nav-onboarding", label: "Employee Onboarding", category: "People Operations", hint: "New hire checklists, document verification workflows", href: "/onboarding", icon: UserPlus, keywords: ["joining", "hire", "welcome"] },
       { id: "nav-offboarding", label: "Employee Offboarding", category: "People Operations", hint: "Exit clearance, asset return, full & final settlement", href: "/offboarding", icon: UserMinus, keywords: ["resignation", "exit", "fnf"] },
 

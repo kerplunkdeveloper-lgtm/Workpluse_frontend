@@ -228,8 +228,8 @@ const leavePeriodLabel = (row: any) =>
   row.halfDayPeriod
     ? `${row.halfDayPeriod === "MORNING" ? "Morning" : "Afternoon"} half day`
     : `${Number(row.totalDays || 1)} day${Number(row.totalDays || 1) === 1 ? "" : "s"}`;
-const leaveBalanceDays = (row: any, key: "paidRemainingDays" | "unpaidRemainingDays") => {
-  const directKey = key === "paidRemainingDays" ? "paidLeaveRemainingDays" : "unpaidLeaveRemainingDays";
+const leaveBalanceDays = (row: any, key: "paidRemainingDays" | "unpaidRemainingDays" | "unpaidTakenDays") => {
+  const directKey = key === "paidRemainingDays" ? "paidLeaveRemainingDays" : key === "unpaidTakenDays" ? "unpaidLeaveTakenDays" : "unpaidLeaveRemainingDays";
   const value = Number(row.leaveBalance?.[key] ?? row[directKey]);
   return Number.isFinite(value) ? value : 0;
 };
@@ -243,8 +243,8 @@ function LeaveBalanceCell({ leave }: { leave: any }) {
           <span className="font-bold tabular-nums">{leaveBalanceDays(leave, "paidRemainingDays")} d</span>
         </div>
         <div className="rounded-lg bg-slate-100 px-2 py-1.5 text-slate-700">
-          <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">Unpaid</span>
-          <span className="font-bold tabular-nums">{leaveBalanceDays(leave, "unpaidRemainingDays")} d</span>
+          <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">Unpaid taken</span>
+          <span className="font-bold tabular-nums">{leaveBalanceDays(leave, "unpaidTakenDays")} d</span>
         </div>
       </div>
     </td>
@@ -276,7 +276,7 @@ const approvalDetail = (row: any, category: ApprovalCategory) => {
 
 const downloadApprovalCsv = (rows: any[], category: ApprovalCategory) => {
   const lines = [
-    ["Employee", "Employee Code", "Workflow", "Date", "Status", "Paid leave remaining", "Unpaid leave remaining", "Details"].map(csvCell).join(","),
+    ["Employee", "Employee Code", "Workflow", "Date", "Status", "Paid leave remaining", "Unpaid leave taken", "Details"].map(csvCell).join(","),
     ...rows.map((row) => [
       personName(workflowEmployee(row)),
       workflowEmployee(row)?.employeeCode || "—",
@@ -284,7 +284,7 @@ const downloadApprovalCsv = (rows: any[], category: ApprovalCategory) => {
       workflowDate(row, category) || "—",
       row.status || "PENDING",
       category === "LEAVES" ? leaveBalanceDays(row, "paidRemainingDays") : "",
-      category === "LEAVES" ? leaveBalanceDays(row, "unpaidRemainingDays") : "",
+      category === "LEAVES" ? leaveBalanceDays(row, "unpaidTakenDays") : "",
       approvalDetail(row, category),
     ].map(csvCell).join(",")),
   ];
@@ -688,6 +688,9 @@ export default function ApprovalsInboxView() {
       toast.error(
         err.response?.data?.message || err.message || "Action failed",
       );
+      // Another reviewer may have changed the request after this inbox loaded.
+      // A 409 means our cached row is stale, so reload it and show its real status.
+      if (Number(err?.response?.status || err?.status) === 409) await after();
     }
   };
 
@@ -1425,7 +1428,7 @@ export default function ApprovalsInboxView() {
                 "Employee",
                 "Leave type",
                 "Dates",
-                "Balance remaining",
+                "Balance now",
                 "Reason",
                 requestFilter === "PENDING" ? "Action" : "Status",
               ]}
@@ -1840,7 +1843,11 @@ export default function ApprovalsInboxView() {
                     {DAY_REASON_LABEL[req.reasonType] || req.reasonType}
                   </td>
                   <ReasonCell text={req.note} />
-                  {req.approvalWindowClosed ? (
+                  {String(req.status || "PENDING").toUpperCase() !== "PENDING" ? (
+                    <td className="px-4 py-4 text-right">
+                      <StatusBadge status={String(req.status).toUpperCase()} />
+                    </td>
+                  ) : req.approvalWindowClosed ? (
                     <td className="px-4 py-4 text-right">
                       <div className="flex flex-col items-end gap-1.5">
                         <span className="text-[11px] font-semibold text-amber-700">Workday ended</span>
