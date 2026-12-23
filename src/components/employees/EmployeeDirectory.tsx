@@ -75,6 +75,16 @@ export default function EmployeeDirectory() {
   const [selectedEmployeeForProfile, setSelectedEmployeeForProfile] = useState<Employee | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [avatarViewerEmployee, setAvatarViewerEmployee] = useState<Employee | null>(null);
+  // Deep link from the company chart: /employees?profile=<employee id> opens that person's profile once.
+  const deepLinkHandled = useRef(false);
+  useEffect(() => {
+    if (deepLinkHandled.current || employees.length === 0 || typeof window === "undefined") return;
+    const id = new URLSearchParams(window.location.search).get("profile");
+    if (!id) { deepLinkHandled.current = true; return; }
+    const match = employees.find((row) => row.id === id);
+    deepLinkHandled.current = true;
+    if (match) { setSelectedEmployeeForProfile(match); setProfileModalOpen(true); }
+  }, [employees]);
   // While a profile is open, "this employee" in the AI Assistant means that person.
   usePublishAssistantContext(profileModalOpen && selectedEmployeeForProfile ? { view: "Employee profile", employeeId: selectedEmployeeForProfile.id, employeeName: `${selectedEmployeeForProfile.firstName || ""} ${selectedEmployeeForProfile.lastName || ""}`.trim() } : null);
   const [avatarDownloading, setAvatarDownloading] = useState(false);

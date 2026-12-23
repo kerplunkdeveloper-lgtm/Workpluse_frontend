@@ -2284,4 +2284,7 @@ export const orgChartApi = {
   create: async (payload: any) => (await api.post("/org-chart", payload)).data,
   update: async (id: string, payload: any) => (await api.put(`/org-chart/${id}`, payload)).data,
   remove: async (id: string) => (await api.delete(`/org-chart/${id}`)).data,
+  updateMember: async (memberId: string, payload: { label: string | null }) => (await api.patch(`/org-chart/members/${memberId}`, payload)).data,
+  history: async (params?: { nodeId?: string; employeeId?: string; limit?: number }) => (await api.get("/org-chart/history", { params })).data,
+  transfer: async (payload: { fromEmployeeId: string; toEmployeeId: string; mode: "ACTING" | "PERMANENT"; reason?: string }) => (await api.post("/org-chart/transfer", payload)).data,
 };
