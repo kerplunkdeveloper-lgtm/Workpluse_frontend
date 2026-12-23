@@ -9,21 +9,19 @@ import {
   Play,
   RefreshCw,
   Square,
-  MapPin,
   Timer,
-  ShieldCheck,
   Utensils,
   Wifi,
   WifiOff,
-  Home,
 } from "lucide-react";
 import { useAttendance, PunchOptions } from "@/context/AttendanceContext";
 import { useAuth } from "@/context/AuthContext";
-import { formatTime, INDIA_TIME_ZONE, todayLocalKey } from "@/lib/utils";
-import { overtimeApi, permissionsApi } from "@/lib/api";
+import { formatTime, INDIA_TIME_ZONE } from "@/lib/utils";
+import { overtimeApi } from "@/lib/api";
 import { toast } from "sonner";
 import type { Attendance } from "@/types";
 import PunchConfirmDialog from "./PunchConfirmDialog";
+import PermissionQuickButton from "./PermissionQuickButton";
 import { breakMinutesOf, lunchMinutesOf, formatClock, formatHm, formatHoursWords, formatShiftTime, liveWorkedMs, shiftLengthMinutes } from "./attendanceUtils";
 
 type PunchAction = "CHECK_IN" | "CHECK_OUT";
@@ -34,31 +32,6 @@ export default function PunchClockCard() {
   const ctx = useAttendance();
   const [action, setAction] = useState<PunchAction | null>(null);
   const [overtimeBusy, setOvertimeBusy] = useState(false);
-  const [permissionRequests, setPermissionRequests] = useState<any[]>([]);
-  const [awaySession, setAwaySession] = useState<{ mode: string; label: string } | null>(null);
-  const [permissionBusy, setPermissionBusy] = useState(false);
-  const [permissionTick, setPermissionTick] = useState(() => Date.now());
-
-  const loadApprovedPermission = async () => {
-    if (user?.role !== "EMPLOYEE") return;
-    try {
-      const res = await permissionsApi.my();
-      setPermissionRequests(res?.data?.requests || []);
-      setAwaySession(res?.data?.awaySession || null);
-    } catch {
-      // The attendance clock remains usable if the permissions panel is unavailable.
-    }
-  };
-
-  useEffect(() => {
-    void loadApprovedPermission();
-    const id = window.setInterval(() => {
-      setPermissionTick(Date.now());
-      void loadApprovedPermission();
-    }, 30000);
-    return () => window.clearInterval(id);
-  }, [user?.role]);
-
   const confirmPunch = async (chosen?: PunchOptions) => {
     if (!action) return;
     const options: PunchOptions = {
@@ -144,181 +117,13 @@ export default function PunchClockCard() {
           onEndOvertime={() => void handleOvertimeEnd()}
           overtimeBusy={overtimeBusy}
         />
-        {user?.role === "EMPLOYEE" && (
-          <PermissionSessionCard
-            requests={permissionRequests}
-            awaySession={awaySession}
-            now={permissionTick}
-            currentLocation={ctx.currentLocation}
-            currentPlace={ctx.currentPlace}
-            locationStatus={ctx.locationStatus}
-            isWithinGeofence={ctx.isWithinGeofence}
-            distanceToBranch={ctx.distanceToBranch}
-            busy={permissionBusy}
-            onRefreshLocation={ctx.retryLocation}
-            onStart={async (requestId) => {
-              if (!ctx.currentLocation && !awaySession) {
-                await ctx.retryLocation();
-                return;
-              }
-              setPermissionBusy(true);
-              try {
-                const res = await permissionsApi.start(requestId, { ...ctx.currentLocation, locationLabel: ctx.currentPlace || undefined });
-                if (res?.success) { toast.success("Permission timer started"); await loadApprovedPermission(); }
-                else toast.error(res?.message || "Could not start permission");
-              } catch (error: any) { toast.error(error?.response?.data?.message || error?.message || "Could not start permission"); }
-              finally { setPermissionBusy(false); }
-            }}
-            onEnd={async (requestId) => {
-              if (!ctx.currentLocation && !awaySession) {
-                await ctx.retryLocation();
-                return;
-              }
-              setPermissionBusy(true);
-              try {
-                const res = await permissionsApi.end(requestId, { ...ctx.currentLocation, locationLabel: ctx.currentPlace || undefined });
-                if (res?.success) { toast.success("Permission timer stopped"); await loadApprovedPermission(); }
-                else toast.error(res?.message || "Could not stop permission");
-              } catch (error: any) { toast.error(error?.response?.data?.message || error?.message || "Could not stop permission"); }
-              finally { setPermissionBusy(false); }
-            }}
-          />
-        )}
+        <PermissionQuickButton variant="light" />
         <PunchNotices error={ctx.locationError} pendingPunches={ctx.pendingPunchCount} onSync={() => void ctx.triggerSync()} />
       </div>
       <PunchConfirmDialog action={action} loading={ctx.isActionLoading} onCancel={() => setAction(null)} onConfirm={(o) => void confirmPunch(o)} />
     </>
   );
 }
-
-export function PermissionSessionCard({
-  requests,
-  awaySession = null,
-  now,
-  currentLocation,
-  currentPlace,
-  locationStatus,
-  isWithinGeofence,
-  distanceToBranch,
-  busy,
-  onRefreshLocation,
-  onStart,
-  onEnd,
-}: {
-  requests: any[];
-  /** Set while the employee is punched in away from the office (work from home, client visit, travel, shoot). */
-  awaySession?: { mode: string; label: string } | null;
-  now: number;
-  currentLocation: { latitude: number; longitude: number; accuracy?: number } | null;
-  currentPlace: string | null;
-  locationStatus: "locating" | "ready" | "denied" | "error";
-  isWithinGeofence: boolean;
-  distanceToBranch: number | null;
-  busy: boolean;
-  onRefreshLocation: () => Promise<boolean>;
-  onStart: (id: string) => Promise<void>;
-  onEnd: (id: string) => Promise<void>;
-}) {
-  const today = todayLocalKey();
-  const permission = requests.find((request) => request.date?.slice(0, 10) === today && request.status === "APPROVED" && !request.endedAt);
-  if (!permission) return null;
-
-  const running = Boolean(permission.startedAt);
-  const parseClockMinutes = (value?: string | null) => {
-    if (!value || !/^\d{2}:\d{2}$/.test(value)) return null;
-    const [hour, minute] = value.split(":").map(Number);
-    return hour * 60 + minute;
-  };
-  const currentParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: INDIA_TIME_ZONE,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(now));
-  const currentHour = Number(currentParts.find((part) => part.type === "hour")?.value || 0);
-  const currentMinute = Number(currentParts.find((part) => part.type === "minute")?.value || 0);
-  const currentMinutes = currentHour * 60 + currentMinute;
-  const startMinutes = parseClockMinutes(permission.startTime);
-  const endMinutes = parseClockMinutes(permission.endTime);
-  const hasTimeWindow = startMinutes !== null && endMinutes !== null;
-  const beforeWindow = !running && hasTimeWindow && currentMinutes < startMinutes;
-  const expired = !running && hasTimeWindow && currentMinutes >= endMinutes;
-  if (expired) return null;
-
-  const elapsedMinutes = running ? Math.max(0, Math.floor((now - new Date(permission.startedAt).getTime()) / 60000)) : 0;
-  const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  // Away from the office the geofence does not apply, so nothing about location can block the button.
-  const canUseLocation = Boolean(awaySession) || (Boolean(currentLocation) && isWithinGeofence);
-  const canStart = !beforeWindow && canUseLocation;
-  // Working from home: the approved hours are credited automatically, so there is no timer to start. A timer that was
-  // already started (for example at the office this morning) can still be ended.
-  const creditedAutomatically = Boolean(awaySession) && !running;
-
-  return (
-    <section className="relative overflow-hidden rounded-[26px] border border-indigo-200/80 bg-gradient-to-r from-white via-indigo-50/70 to-cyan-50/80 px-5 py-4 shadow-[0_20px_55px_-30px_rgba(79,70,229,0.55)] ring-1 ring-white/70 sm:px-6" aria-labelledby="permission-session-title">
-      <div className="pointer-events-none absolute -right-10 -top-20 h-44 w-44 rounded-full bg-indigo-200/30 blur-3xl" />
-      <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${running ? "bg-emerald-600" : "bg-indigo-600"} text-white shadow-[0_12px_24px_-8px_rgba(79,70,229,0.7)]`}>
-            {running ? <Timer className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
-          </span>
-          <div className="min-w-0 pt-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 id="permission-session-title" className="text-[15px] font-bold tracking-[-0.01em] text-slate-950">Approved permission</h3>
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider ${running ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}>
-                {running ? "Active" : creditedAutomatically ? "Approved" : "Ready"}
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-medium leading-5 text-slate-600">
-              {running
-                ? `Permission time captured: ${formatDuration(elapsedMinutes)}`
-                : creditedAutomatically
-                  ? `${permission.startTime || "Today"} – ${permission.endTime || "Use when needed"} IST · ${permission.reason}`
-                  : beforeWindow
-                  ? `Starts at ${permission.startTime} IST · ${permission.reason}`
-                  : `${permission.startTime || "Today"} – ${permission.endTime || "Use when needed"} IST · ${permission.reason}`}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500">
-              {awaySession ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-700"><Home className="h-3.5 w-3.5" /> {awaySession.label} · office location not needed</span>
-              ) : (
-                <>
-                  <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-indigo-600" /> Office geofence required</span>
-                  {distanceToBranch !== null && <span>{Math.round(distanceToBranch)}m from office</span>}
-                </>
-              )}
-              {currentPlace && <span className="truncate">{currentPlace}</span>}
-            </div>
-          </div>
-        </div>
-        <div className="flex w-full flex-col gap-2 md:w-auto md:min-w-[208px]">
-          {creditedAutomatically ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-center">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700"><ShieldCheck className="h-4 w-4" /> Credited automatically</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-emerald-700/80">No need to start it while you work from home.</p>
-            </div>
-          ) : (
-          <button
-            type="button"
-            disabled={busy || !canStart}
-            onClick={() => void (running ? onEnd(permission.id) : onStart(permission.id))}
-            className={`inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold text-white shadow-[0_12px_24px_-10px_rgba(79,70,229,0.75)] transition hover:-translate-y-px active:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none ${running ? "bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500" : "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500"}`}
-          >
-            {running ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-            {busy ? "Updating…" : running ? "End permission" : beforeWindow ? `Starts at ${permission.startTime}` : "Start permission"}
-          </button>
-          )}
-          {!awaySession && !canUseLocation && !beforeWindow && (
-            <button type="button" onClick={() => void onRefreshLocation()} className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">
-              <MapPin className="h-3.5 w-3.5" /> {locationStatus === "locating" ? "Finding office location…" : currentLocation ? "Move inside office range" : "Allow GPS to continue"}
-            </button>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 
 /** Deep-ink hero surface. Deliberately has no `bg-white`, which would win over any dark background utility. */
 const HERO =

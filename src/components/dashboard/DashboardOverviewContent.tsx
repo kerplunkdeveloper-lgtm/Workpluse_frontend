@@ -69,7 +69,7 @@ import AnnouncementsCard from "./AnnouncementsCard";
 import PunchConfirmDialog, {
   PunchConfirmAction,
 } from "@/components/attendance/PunchConfirmDialog";
-import DashboardPermissionCard from "./DashboardPermissionCard";
+import PermissionQuickButton from "@/components/attendance/PermissionQuickButton";
 import OvertimeQuickActions from "./OvertimeQuickActions";
 import {
   formatHm,
@@ -1453,6 +1453,8 @@ export default function DashboardOverview() {
                   <Receipt className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
                   <span className="truncate">My payslips</span>
                 </Link>
+                {/* Today's approved permission, only while there is one */}
+                <PermissionQuickButton className="min-[380px]:col-span-2" />
               </div>
             </div>
           ) : (
@@ -1692,7 +1694,6 @@ export default function DashboardOverview() {
           </article>
         </section>
       )}
-      {!canManage && <DashboardPermissionCard />}
       {/* ======================================================== */}
       {/* 2. EXECUTIVE METRIC KPI CARDS (4 Interactive Tiles)     */}
       {/* ======================================================== */}
