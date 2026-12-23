@@ -1212,6 +1212,8 @@ export const supportApi = {
   update: async (id: string, payload: { status?: string; priority?: string; assignedToId?: string | null; expectedDeliveryDate?: string | null }) =>
     (await api.patch(`/support/${id}`, payload)).data,
   close: async (id: string) => (await api.post(`/support/${id}/close`)).data,
+  deleteMessage: async (id: string, messageId: string) => (await api.delete(`/support/${id}/messages/${messageId}`)).data,
+  clearConversation: async (id: string) => (await api.delete(`/support/${id}/messages`)).data,
 };
 
 export const appraisalsApi = {
@@ -1448,6 +1450,25 @@ export const payslipTemplatesApi = {
     const isFormData = typeof FormData !== "undefined" && formDataOrPayload instanceof FormData;
     const res = await api.post("/payroll/templates/upload-html", formDataOrPayload, {
       headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
+    });
+    return res.data;
+  },
+};
+
+export const celebrationTemplatesApi = {
+  get: async () => {
+    const res = await api.get("/organization/celebration-templates");
+    return res.data;
+  },
+  save: async (templates: unknown) => {
+    const res = await api.put("/organization/celebration-templates", templates);
+    return res.data;
+  },
+  uploadBackground: async (kind: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await api.post(`/organization/celebration-assets/${encodeURIComponent(kind)}`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
     return res.data;
   },

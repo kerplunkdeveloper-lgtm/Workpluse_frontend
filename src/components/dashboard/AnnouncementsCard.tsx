@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Megaphone, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { announcementsApi, employeesApi } from "@/lib/api";
+import { announcementsApi, celebrationTemplatesApi, employeesApi } from "@/lib/api";
 import { todayLocalKey, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
@@ -40,10 +40,17 @@ export default function AnnouncementsCard() {
   // Changes when someone new appears on a card, so their photo is fetched without a page reload.
   const celebrantKey = entries.flatMap((e) => (e.type === "celebration" ? e.celebrants.map((c) => c.name) : [])).join("|");
 
-  // Saved templates live in this browser (same key the Celebrations page writes).
+  // Load the same organization-wide templates used by the Celebrations page.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTemplates(readSavedTemplates(orgId));
+    let cancelled = false;
+    void celebrationTemplatesApi.get()
+      .then((response) => {
+        if (cancelled) return;
+        const next = response?.data?.templates || readSavedTemplates(orgId);
+        setTemplates(next);
+      })
+      .catch(() => { if (!cancelled) setTemplates(readSavedTemplates(orgId)); });
+    return () => { cancelled = true; };
   }, [orgId]);
 
   // Photos, roles and departments come from the celebrations feed, only fetched when a celebration is on the board.

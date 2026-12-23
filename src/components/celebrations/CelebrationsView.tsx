@@ -5,7 +5,7 @@ import RoyalPortraitCard from "@/components/celebrations/RoyalPortraitCard";
 import { Cake, CalendarDays, Check, Download, HandHeart, ImagePlus, Loader2, RotateCcw, Search, Share2, Sparkles, Trophy, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { employeesApi } from "@/lib/api";
+import { celebrationTemplatesApi, employeesApi } from "@/lib/api";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import {
   buildMoments,
@@ -24,6 +24,7 @@ import { CARD_STYLES, defaultBackground, fileToBackground, overlayCss } from "@/
 import {
   downloadMomentCard,
   emptySaved,
+  hasSavedTemplates,
   KIND_NOUN,
   momentKindLabel,
   momentSubtitle,
@@ -57,6 +58,7 @@ export default function CelebrationsView() {
   const [sampleKind, setSampleKind] = useState<Kind | null>(null);
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Saved>(emptySaved);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -80,11 +82,38 @@ export default function CelebrationsView() {
     void load();
   }, [load]);
 
-  // Saved template choices belong to the workspace; read them once the workspace is known.
-  // localStorage only exists in the browser, so it cannot seed state during server rendering.
+  // Templates now live on the organization. Migrate an older browser's local copy once
+  // when the organization has no server-side template yet.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSaved(readSavedTemplates(orgId));
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await celebrationTemplatesApi.get();
+        let next = result?.data?.templates as Saved | undefined;
+        if (!result?.data?.saved && hasSavedTemplates(orgId)) {
+          next = readSavedTemplates(orgId);
+          for (const kind of KINDS.map(({ kind }) => kind)) {
+            const background = next[kind].background;
+            if (background?.startsWith("data:image/")) {
+              const response = await fetch(background);
+              const file = new File([await response.blob()], `${kind.toLowerCase().replace(/\s+/g, "-")}-background.jpg`, { type: response.headers.get("content-type") || "image/jpeg" });
+              const uploaded = await celebrationTemplatesApi.uploadBackground(kind, file);
+              next[kind] = { ...next[kind], background: (uploaded.data as Saved)[kind].background };
+            }
+          }
+          const uploaded = await celebrationTemplatesApi.save(next);
+          next = uploaded.data as Saved;
+        }
+        if (!cancelled) {
+          const templates = next || emptySaved();
+          setSaved(templates);
+          writeSavedTemplates(orgId, templates);
+        }
+      } catch {
+        if (!cancelled) setSaved(readSavedTemplates(orgId));
+      }
+    })();
+    return () => { cancelled = true; };
   }, [orgId]);
 
   const persistAll = (next: Saved) => {
@@ -92,6 +121,9 @@ export default function CelebrationsView() {
     if (!writeSavedTemplates(orgId, next)) {
       toast.error("Your browser could not save this template (storage is full or blocked).");
     }
+    saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
+      await celebrationTemplatesApi.save(next);
+    }).catch(() => { toast.error("Could not sync the celebration template. Check your connection and try again."); });
   };
   /** Change one occasion's template, leaving the other untouched. */
   const updateTemplate = (kind: Kind, patch: Partial<Template>) =>
@@ -148,7 +180,13 @@ export default function CelebrationsView() {
   const onUpload = async (file?: File) => {
     if (!file) return;
     try {
-      updateTemplate(editingKind, { background: await fileToBackground(file, template.orientation) });
+      const dataUrl = await fileToBackground(file, template.orientation);
+      const imageResponse = await fetch(dataUrl);
+      const optimizedFile = new File([await imageResponse.blob()], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" });
+      const response = await celebrationTemplatesApi.uploadBackground(editingKind, optimizedFile);
+      const next = response.data as Saved;
+      setSaved(next);
+      writeSavedTemplates(orgId, next);
       toast.success(`Background updated for all ${KIND_NOUN[editingKind]} cards`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not use that image.");

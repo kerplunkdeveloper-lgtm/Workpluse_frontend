@@ -8,6 +8,9 @@ export type Template = { styleId: CardStyleId; background: string | null; orient
 export type SavedTemplates = Record<MomentKind, Template>;
 
 const storageKey = (orgId: string) => `wp-celebration-template:${orgId}`;
+export const hasSavedTemplates = (orgId: string) => {
+  try { return localStorage.getItem(storageKey(orgId)) !== null; } catch { return false; }
+};
 export const emptyTemplate = (): Template => ({ styleId: "default", background: null, orientation: "landscape", format: "card", variant: "announcement" });
 export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "Work anniversary": emptyTemplate(), "New joiner": emptyTemplate() });
 
