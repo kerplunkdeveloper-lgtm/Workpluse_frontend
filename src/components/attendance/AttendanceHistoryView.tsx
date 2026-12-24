@@ -923,6 +923,17 @@ function ReasonCell({ text, maxW = "max-w-[16rem]" }: { text: string; maxW?: str
   );
 }
 
+const isCalendarOnlyRow = (row: Attendance) =>
+  row.id.startsWith("virtual-holiday-") || row.id.startsWith("virtual-weekoff-");
+
+const correctionForRow = (row: Attendance, requests: any[]) => requests.find((request) =>
+  request.attendanceId === row.id || (
+    !isCalendarOnlyRow(row) &&
+    request.employeeId === row.employeeId &&
+    String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)
+  ),
+);
+
 export interface AttendanceLogViewProps {
   rows: Attendance[];
   loading: boolean;
@@ -1028,7 +1039,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                   const mins = workedMinutes(row);
                   const totalMins = totalAttendanceMinutes(row);
                   const late = Number(row.lateMinutes || 0);
-                  const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
+                  const correction = correctionForRow(row, correctionRequests);
+                  const canCorrect = !isCalendarOnlyRow(row) && !(row.status === "HOLIDAY" && !row.checkIn && !row.checkOut);
                   const workMode = workModeDisplay(row);
                   const otSession = plannedOvertimeRequest(row);
                   return (
@@ -1076,8 +1088,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                       )}
                       {isTeamView && (
                         <td className="hidden max-w-[18rem] px-4 py-3 lg:table-cell">
-                          {(row.holidayName || row.correctionReason || correction?.reason) ? (
-                            <ReasonCell text={String(row.holidayName || row.correctionReason || correction?.reason)} maxW="max-w-[16rem]" />
+                          {(row.correctionReason || correction?.reason) ? (
+                            <ReasonCell text={String(row.correctionReason || correction?.reason)} maxW="max-w-[16rem]" />
                           ) : <span className="text-xs text-slate-400">—</span>}
                         </td>
                       )}
@@ -1087,14 +1099,16 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                         {row.holidayName && <p className="mt-1 max-w-[12rem] truncate text-[11px] font-medium text-slate-500" title={row.holidayName}>{row.holidayName}</p>}
                       </td>
                       <td className="py-3 pl-4 pr-5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onCorrect(row)}
-                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 opacity-70 ring-1 ring-slate-200 transition hover:bg-white hover:text-indigo-700 hover:ring-indigo-200 group-hover:opacity-100"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          {isTeamView ? (row.checkIn && !row.checkOut ? "Complete punch-out" : "Correct") : "Request fix"}
-                        </button>
+                        {canCorrect && (
+                          <button
+                            type="button"
+                            onClick={() => onCorrect(row)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 opacity-70 ring-1 ring-slate-200 transition hover:bg-white hover:text-indigo-700 hover:ring-indigo-200 group-hover:opacity-100"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            {isTeamView ? (row.checkIn && !row.checkOut ? "Complete punch-out" : "Correct") : "Request fix"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -1112,7 +1126,8 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
               const mins = workedMinutes(row);
               const totalMins = totalAttendanceMinutes(row);
               const late = Number(row.lateMinutes || 0);
-              const correction = correctionRequests.find((request) => request.attendanceId === row.id || (request.employeeId === row.employeeId && String(request.date || request.attendance?.date || "").slice(0, 10) === recordDateKey(row)));
+              const correction = correctionForRow(row, correctionRequests);
+              const canCorrect = !isCalendarOnlyRow(row) && !(row.status === "HOLIDAY" && !row.checkIn && !row.checkOut);
               const workMode = workModeDisplay(row);
               const otSession = plannedOvertimeRequest(row);
               return (
@@ -1164,9 +1179,11 @@ export function AttendanceLogView({ rows, loading, failed, isTeamView, filtered,
                   )}
                   <div className="mt-2.5 flex items-center justify-between">
                     <span className="text-xs font-medium text-amber-700">{late > 0 ? `${formatHm(late)} late` : ""}</span>
-                    <button type="button" onClick={() => onCorrect(row)} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
-                      <Pencil className="h-3 w-3" /> {isTeamView ? (row.checkIn && !row.checkOut ? "Complete punch-out" : "Correct") : "Request fix"}
-                    </button>
+                    {canCorrect && (
+                      <button type="button" onClick={() => onCorrect(row)} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
+                        <Pencil className="h-3 w-3" /> {isTeamView ? (row.checkIn && !row.checkOut ? "Complete punch-out" : "Correct") : "Request fix"}
+                      </button>
+                    )}
                   </div>
                 </li>
               );
