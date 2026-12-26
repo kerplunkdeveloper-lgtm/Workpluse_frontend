@@ -599,3 +599,12 @@ html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-overtime-m
   background-color: rgba(18, 24, 41, 0.98) !important;
   border-color: #35405b;
 }
+
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas .policy-save-button {
+  background-color: #155e75 !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] body:has(.wp-app-shell, .wp-app-skeleton) .wp-main-canvas .policy-full-pay-badge {
+  background-color: #064e3b !important;
+  color: #a7f3d0 !important;
+}

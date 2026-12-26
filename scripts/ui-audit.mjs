@@ -223,7 +223,7 @@ function inspectPage() {
     if (!bg) continue;
     const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
     const ratio = (a + 0.05) / (b + 0.05);
-    if (ratio < 3 && low++ < 3) problems.push(`low contrast ${ratio.toFixed(2)}:1: ${describe(el)}`);
+    if (ratio < 3 && low++ < 3) problems.push(`low contrast ${ratio.toFixed(2)}:1: ${describe(el)} [${String(el.className || "").slice(0, 100)}]`);
   }
   return { path: location.pathname, problems };
 }
