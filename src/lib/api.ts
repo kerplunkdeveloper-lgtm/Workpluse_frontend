@@ -1176,8 +1176,14 @@ export const announcementsApi = {
     const res = await api.get("/announcements");
     return res.data;
   },
-  create: async (payload: any) => {
-    const res = await api.post("/announcements", payload);
+  create: async (payload: any, image?: File | null) => {
+    let body = payload;
+    if (image) {
+      body = new FormData();
+      for (const [key, value] of Object.entries(payload)) if (value !== null) body.append(key, String(value));
+      body.append("image", image);
+    }
+    const res = await api.post("/announcements", body);
     return res.data;
   },
   update: async (id: string, payload: any) => {
@@ -1390,6 +1396,10 @@ export const aiApi = {
   feedback: async (messageId: string, rating: "UP" | "DOWN" | "NONE", note?: string) => (await api.post(`/ai/messages/${messageId}/feedback`, { rating, note }, { skipGlobalError: true })).data,
   adminOverview: async () => (await api.get("/ai/admin/overview", { skipGlobalError: true })).data,
   updateSettings: async (body: { enabled?: boolean; monthlyBudget?: number | null }) => (await api.put("/ai/admin/settings", body, { skipGlobalError: true })).data,
+  yazhiniStatus: async () => (await api.get("/ai/yazhini/status", { skipGlobalError: true })).data?.data,
+  yazhiniCalls: async () => (await api.get("/ai/yazhini/calls", { skipGlobalError: true })).data?.data || [],
+  yazhiniEmployees: async () => (await api.get("/ai/yazhini/employees", { skipGlobalError: true })).data?.data || [],
+  yazhiniInitiateCall: async (body: { employeeId: string; purpose: string; employeeConsentAcknowledged: boolean }) => (await api.post("/ai/yazhini/calls", body, { skipGlobalError: true })).data?.data,
 };
 
 export const biometricApi = {

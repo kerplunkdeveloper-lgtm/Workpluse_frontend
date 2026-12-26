@@ -271,9 +271,8 @@ export default function AssistantWidget() {
       {chatPanel}
     </div>}
     {!fullScreen && open && chatPanel}
-    {!fullScreen && <button aria-label={open ? "Close Clocked AI Assistant" : "Open Clocked AI Assistant"} onClick={() => setOpen((v) => !v)} className="fixed bottom-5 right-5 z-50 inline-flex h-14 items-center gap-3 rounded-full bg-[#334b6b] px-6 text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-[#293e5b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300">
+    {!fullScreen && <button title={open ? "Close AI Assistant" : "AI Assistant"} aria-label={open ? "Close Clocked AI Assistant" : "Open Clocked AI Assistant"} onClick={() => setOpen((v) => !v)} className="fixed bottom-5 right-5 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#334b6b] text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-[#293e5b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300">
       {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
-      <span className="text-sm font-semibold">{open ? "Close AI Assistant" : "AI Assistant"}</span>
     </button>}
   </>;
 }

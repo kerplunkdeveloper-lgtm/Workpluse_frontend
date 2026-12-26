@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Megaphone, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Megaphone, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { announcementsApi, celebrationTemplatesApi, employeesApi } from "@/lib/api";
 import { todayLocalKey, unwrapList } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
+import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import CelebrationBanner from "@/components/dashboard/CelebrationBanner";
 import CelebrationGroupBanner from "@/components/dashboard/CelebrationGroupBanner";
 import { groupNotices, momentsFor, type CelebrationEntry, type Notice as Announcement } from "@/lib/celebrationGroups";
@@ -16,6 +17,8 @@ import { emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
 const CARD = "rounded-3xl border border-slate-200/90 bg-white shadow-[0_18px_50px_-36px_rgba(15,23,42,0.35)]";
 const INPUT =
   "w-full rounded-xl bg-white px-3 py-2.5 text-sm text-slate-900 ring-1 ring-slate-200 placeholder:text-slate-400 transition hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_IMAGE_MB = 5;
 const errorOf = (err: any, fallback: string) => err?.response?.data?.message || err?.message || fallback;
 
 const when = (iso: string) =>
@@ -211,6 +214,7 @@ export default function AnnouncementsCard() {
                     {item.isExpired && <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Expired</span>}
                   </p>
                   <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-600">{item.body}</p>
+                  {item.imageUrl && <AuthenticatedImage src={item.imageUrl} alt={item.title} className="mt-3 max-h-96 w-full rounded-xl bg-white object-contain ring-1 ring-slate-200" />}
                   <p className="mt-2 text-[11px] text-slate-400">{posted(item)}</p>
                 </div>
                 {editable && (
@@ -246,6 +250,18 @@ export default function AnnouncementsCard() {
 function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const [form, setForm] = useState({ title: "", body: "", expiresAt: "", pinned: false, notify: true });
   const [saving, setSaving] = useState(false);
+  const [image, setImage] = useState<File | null>(null);
+  const preview = useMemo(() => (image ? URL.createObjectURL(image) : ""), [image]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) return void toast.error("Choose a JPG, PNG, WEBP or GIF image.");
+    if (file.size > MAX_IMAGE_MB * 1024 * 1024) return void toast.error(`Image must be ${MAX_IMAGE_MB} MB or smaller.`);
+    setImage(file);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -266,7 +282,7 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
         notify: form.notify,
         // End of the chosen day, so "until 31 Oct" includes 31 Oct.
         expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null,
-      });
+      }, image);
       if (!res?.success) throw new Error(res?.message);
       const notified = res.data?.notified ?? 0;
       toast.success(notified ? `Posted and sent to ${notified} ${notified === 1 ? "person" : "people"}.` : "Announcement posted.");
@@ -280,7 +296,7 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
 
   return (
     <Modal z={60} onClose={onClose}>
-      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="compose-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
+      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="compose-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="compose-title" className="text-base font-semibold text-slate-950">New announcement</h2>
@@ -297,6 +313,22 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
           <textarea required rows={4} maxLength={2000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className={INPUT} />
           <span className="block text-right text-[11px] text-slate-400">{form.body.length} / 2000</span>
         </label>
+        <div className="space-y-1.5">
+          <span className="block text-xs font-semibold text-slate-600">Image (optional)</span>
+          {image ? (
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="Selected image preview" className="max-h-48 w-full rounded-xl bg-slate-50 object-contain ring-1 ring-slate-200" />
+              <button type="button" onClick={() => setImage(null)} aria-label="Remove image" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-500 shadow hover:text-rose-600"><X className="h-4 w-4" /></button>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600 focus-within:ring-2 focus-within:ring-indigo-500">
+              <ImagePlus className="h-4 w-4" /> Add image
+              <input type="file" accept={IMAGE_TYPES.join(",")} onChange={pickImage} className="sr-only" />
+            </label>
+          )}
+          <span className="block text-[11px] text-slate-400">JPG, PNG, WEBP or GIF, up to {MAX_IMAGE_MB} MB.</span>
+        </div>
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-slate-600">Show until (optional)</span>
           <input type="date" min={today} value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className={INPUT} />

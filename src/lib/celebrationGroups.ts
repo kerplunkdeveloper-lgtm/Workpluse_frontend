@@ -8,6 +8,7 @@ export type Notice = {
   id: string;
   title: string;
   body: string;
+  imageUrl?: string | null;
   pinned: boolean;
   isExpired?: boolean;
   expiresAt?: string | null;

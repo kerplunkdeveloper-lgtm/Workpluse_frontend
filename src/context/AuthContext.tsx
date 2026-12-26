@@ -297,6 +297,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const completeTwoFactorLogin = async (code: string): Promise<boolean> => {
+    authOperationRef.current += 1;
     setIsLoading(true);
     try {
       const challengeToken = sessionStorage.getItem("workpulse_2fa_challenge");
@@ -356,9 +357,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loginWithGoogle = async (idToken: string): Promise<boolean> => {
+    authOperationRef.current += 1;
     setIsLoading(true);
     try {
       const res = await authApi.loginWithGoogle(idToken);
+      if (res?.success && res?.data?.twoFactorRequired && res?.data?.challengeToken) {
+        sessionStorage.setItem("workpulse_2fa_challenge", res.data.challengeToken);
+        go("/two-factor");
+        return false;
+      }
       if (res?.success && (res?.data?.accessToken || res?.data?.token)) {
         const receivedToken = res.data.accessToken || res.data.token;
         const receivedRefresh = res.data.refreshToken;

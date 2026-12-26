@@ -14,7 +14,7 @@ const ROUTES_BY_ROLE = {
     "/dashboard", "/attendance", "/employees", "/leaves", "/payroll", "/reports", "/approvals", "/assets",
     "/branches", "/chat", "/departments", "/expenses", "/holidays", "/loans", "/offboarding", "/onboarding",
     "/overtime", "/audit", "/permissions", "/policy", "/profile", "/settings", "/shifts", "/statutory", "/appraisals",
-    "/change-password", "/", "/login", "/register", "/forgot-password", "/verify-email", "/this-page-does-not-exist",
+    "/yazhini", "/change-password", "/", "/login", "/register", "/forgot-password", "/verify-email", "/this-page-does-not-exist",
   ],
   EMPLOYEE: ["/dashboard", "/attendance", "/leaves", "/payroll", "/expenses", "/profile", "/chat"],
   SUPER_ADMIN: ["/platform/clients", "/platform/billing", "/platform/activity"],
@@ -85,6 +85,9 @@ function reply(url, method, role) {
   if (p === "/auth/me") { const me = meFor(role); return { success: true, data: me, user: me }; }
   if (method !== "GET") return ok({});
   if (/attendance\/(today|status)/.test(p)) return ok({ attendance: attendanceToday, hasCheckedIn: true, hasCheckedOut: false, isOnBreak: false, shift, locationPolicy: { mode: "OFFICE_ONLY", allowWfh: true, branchName: branch.name, radiusMeters: 1500 } });
+  if (p === "/offboarding/my-exit") return ok(null); // no resignation on file
+  if (p === "/ai/yazhini/status") return ok({ configured: false, liveCallsEnabled: false, canInitiate: false, missing: ["PROVIDER_KEY", "PROVIDER_TOKEN"], recurringCallsEnabled: false, supportedPurposes: [] });
+  if (p === "/ai/yazhini/employees") return ok(employees);
   if (/^\/employees\/?$/.test(p)) return page(employees);
   if (/^\/employees\/[^/]+$/.test(p)) return ok(employees[1]);
   if (/^\/attendance(\/history|\/my|\/records|\/team|\/all)?\/?$/.test(p)) return page(history);
@@ -261,6 +264,10 @@ for (const role of ROLES) {
       }, THEME, signedIn);
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e.message).split("\n")[0].slice(0, 140)));
+      // Error boundaries swallow render crashes, so no "pageerror" fires; look for the fallback screen too.
+      const consoleErrors = [];
+      page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().replace(/\s+/g, " ").slice(0, 300)); });
+      const crashed = () => page.evaluate(() => /This screen couldn.t load/.test(document.body.innerText));
       await page.setRequestInterception(true);
       page.on("request", (req) => {
         const url = req.url();
@@ -276,6 +283,7 @@ for (const role of ROLES) {
       await new Promise((r) => setTimeout(r, 900));
       const result = await page.evaluate(inspectPage);
       const problems = [...errors.map((e) => `runtime error: ${e}`), ...result.problems];
+      if (await crashed()) problems.push(`screen crashed: ${consoleErrors.find((e) => /Error/.test(e)) || "see console"}`);
       // Open every in-page tab in turn and check the view it reveals.
       const tabCount = await page.evaluate(() => document.querySelectorAll("[role=tablist] button, [role=tab]").length);
       for (let i = 0; i < Math.min(tabCount, 12); i++) {
@@ -289,6 +297,7 @@ for (const role of ROLES) {
         await new Promise((r) => setTimeout(r, 500));
         if (SHOTS) await page.screenshot({ path: path.join(OUT, `${THEME}-${role}${route.replace(/\//g, "_") || "_root"}@${width}-tab${i + 1}.png`), fullPage: true });
         const tabResult = await page.evaluate(inspectPage);
+        if (await crashed()) problems.push(`[tab "${label}"] screen crashed`);
         for (const p of tabResult.problems) if (!problems.includes(p)) problems.push(`[tab "${label}"] ${p}`);
       }
       if (SHOTS) await page.screenshot({ path: path.join(OUT, `${THEME}-${role}${route.replace(/\//g, "_") || "_root"}@${width}.png`), fullPage: true });

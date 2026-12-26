@@ -38,7 +38,7 @@ export default function PayrollView() {
   const [disbursingPayslipId, setDisbursingPayslipId] = useState<string | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<"RECORDS" | "SALARY" | "TEMPLATES">("RECORDS");
-  const [expandedDailyId, setExpandedDailyId] = useState<string | null>(null);
+  const [previewSlipId, setPreviewSlipId] = useState<string | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [payrollEmployees, setPayrollEmployees] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState("ALL");
@@ -915,7 +915,7 @@ export default function PayrollView() {
                     <td className="py-3.5 px-4 font-mono text-indigo-700">
                       <div className="flex items-center gap-2">
                         <span>{Number(slip.overtimeHours ?? 0).toFixed(2)} hrs / {formatCurrency(Number(slip.overtimePay ?? 0))}</span>
-                        {canFinalizePayroll && !['APPROVED', 'DISBURSED', 'PAID'].includes(String(slip.status)) && (
+                        {canFinalizePayroll && !showingPreview && !['APPROVED', 'DISBURSED', 'PAID'].includes(String(slip.status)) && (
                           <span className="group relative inline-flex shrink-0">
                             <button
                               type="button"
@@ -998,8 +998,8 @@ export default function PayrollView() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {showingPreview ? (
-                        <button type="button" onClick={() => setExpandedDailyId(expandedDailyId === slip.id ? null : slip.id)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-                          {expandedDailyId === slip.id ? "Hide daily audit" : "View daily audit"}
+                        <button type="button" onClick={() => setPreviewSlipId(slip.id)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                          Preview payslip
                         </button>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
@@ -1035,13 +1035,6 @@ export default function PayrollView() {
                       )}
                     </td>
                   </tr>
-                  {expandedDailyId === slip.id && (
-                    <tr>
-                      <td colSpan={16} className="bg-slate-50 px-4 py-4">
-                        <DailyPayrollAudit rows={(slip as any).dailyPayroll || []} />
-                      </td>
-                    </tr>
-                  )}
                   </React.Fragment>
                 ))
               )}
@@ -1062,6 +1055,13 @@ export default function PayrollView() {
       </>
       )}
 
+      {showingPreview && previewSlipId && (
+        <PayslipPreviewModal
+          slip={previewRows.find((row) => row.id === previewSlipId)}
+          onClose={() => setPreviewSlipId(null)}
+        />
+      )}
+
       {/* Formatted Letterhead Payslip Modal */}
       <PayslipModal
         payslip={selectedPayslip}
@@ -1072,35 +1072,98 @@ export default function PayrollView() {
   );
 }
 
-function DailyPayrollAudit({ rows }: { rows: any[] }) {
-  if (!rows.length) return <p className="text-xs text-slate-500">No daily payroll rows available.</p>;
+// A day counts once it is over. Today counts only after the employee has punched out.
+function isCompletedDay(row: any, today: string) {
+  return row.date < today || (row.date === today && Boolean(row.punchOut));
+}
+
+function PayslipPreviewModal({ slip, onClose }: { slip?: Payslip; onClose: () => void }) {
+  const [completedOnly, setCompletedOnly] = useState(true);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!slip) return null;
+
+  const allRows: any[] = (slip as any).dailyPayroll || [];
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
+  const completed = allRows.filter((row) => isCompletedDay(row, today));
+  const rows = completedOnly ? completed : allRows;
+  const sum = (key: string) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
+  const deducted = sum("lopDeduction") + sum("lateDeduction") + sum("hoursShortfallDeduction") + sum("pauseDeduction");
+  const minutes = sum("workingMinutes");
+  const hoursText = (value: number) => (value ? `${Math.floor(value / 60)}h ${value % 60}m` : "—");
+  const minus = (value: number) => (value ? `-${formatCurrency(value)}` : formatCurrency(0));
+  const stats = [
+    { label: completedOnly ? "Completed days" : "Days shown", value: String(rows.length), tone: "text-slate-900" },
+    { label: "Hours logged", value: hoursText(minutes), tone: "text-slate-900" },
+    { label: "Attendance deductions", value: minus(deducted), tone: "text-rose-600" },
+    { label: "Earned from days", value: formatCurrency(sum("earnedSalary")), tone: "text-emerald-700" },
+  ];
+
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div><h3 className="text-sm font-bold text-slate-900">Daily salary audit</h3><p className="text-xs text-slate-500">Per-day salary, attendance status, late marks and LOP impact.</p></div>
-        <span className="text-xs font-semibold text-slate-500">{rows.length} calendar days</span>
-      </div>
-      <div className="max-h-80 overflow-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[820px] text-left text-xs">
-          <thead className="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wider text-slate-500">
-              <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Working</th><th className="px-3 py-2 text-right">Per-day salary</th><th className="px-3 py-2 text-right">LOP deduction</th><th className="px-3 py-2 text-right">Late deduction</th><th className="px-3 py-2 text-right">Pause deduction</th><th className="px-3 py-2 text-right">Earned salary</th></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((row: any) => {
-              const tone = row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" ? "text-amber-700" : "text-emerald-700";
-              return <tr key={row.date}>
-                <td className="px-3 py-2 font-medium text-slate-700">{row.date}</td>
-                <td className={`px-3 py-2 font-semibold ${tone}`}>{row.status}<span className="ml-1 font-normal text-slate-400">{row.note ? `· ${row.note}` : ""}</span></td>
-                <td className="px-3 py-2 text-slate-600">{row.workingMinutes ? `${Math.floor(row.workingMinutes / 60)}h ${row.workingMinutes % 60}m` : "—"}</td>
-                <td className="px-3 py-2 text-right font-mono text-slate-700">{formatCurrency(Number(row.perDaySalary || 0))}</td>
-                <td className="px-3 py-2 text-right font-mono text-rose-600">{Number(row.lopDeduction || 0) ? `-${formatCurrency(Number(row.lopDeduction))}` : formatCurrency(0)}</td>
-                <td className="px-3 py-2 text-right font-mono text-amber-600">{Number(row.lateDeduction || 0) ? `-${formatCurrency(Number(row.lateDeduction))}` : formatCurrency(0)}</td>
-                <td className="px-3 py-2 text-right font-mono text-orange-600">{Number(row.pauseDeduction || 0) ? `-${formatCurrency(Number(row.pauseDeduction))}` : formatCurrency(0)}</td>
-                <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td>
-              </tr>;
-            })}
-          </tbody>
-        </table>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Payslip preview" className="flex max-h-[90vh] w-full max-w-5xl flex-col gap-4 overflow-hidden rounded-3xl bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Payslip preview · {slip.employee?.firstName} {slip.employee?.lastName}</h3>
+            <p className="text-xs text-slate-500">{slip.employee?.employeeCode} · Month {slip.month} / {slip.year} · Not an official payslip</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close preview" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-2xl border border-slate-200 p-3">
+              <p className="text-xs text-slate-500">{stat.label}</p>
+              <p className={`text-lg font-semibold tabular-nums ${stat.tone}`}>{stat.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">Day-wise pay only. Allowances, statutory deductions, permission charges, reimbursements and loan recovery are not in these totals.</p>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <input type="checkbox" checked={completedOnly} onChange={(event) => setCompletedOnly(event.target.checked)} />
+            Completed days only
+          </label>
+        </div>
+        <div className="min-h-0 overflow-auto rounded-xl border border-slate-200">
+          {rows.length === 0 ? <p className="p-4 text-xs text-slate-500">No completed days yet in this cycle.</p> : (
+            <table className="w-full min-w-[900px] whitespace-nowrap text-left text-xs">
+              <thead className="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wider text-slate-500">
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Working</th><th className="px-3 py-2 text-right">Per-day salary</th><th className="px-3 py-2 text-right">LOP</th><th className="px-3 py-2 text-right">Late</th><th className="px-3 py-2 text-right">Short hours</th><th className="px-3 py-2 text-right">Pause</th><th className="px-3 py-2 text-right">Earned</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((row) => {
+                  const tone = row.status === "ABSENT" || row.status.includes("UNPAID") || row.status === "HALF_DAY" ? "text-rose-700" : row.status === "LATE" ? "text-amber-700" : "text-emerald-700";
+                  return <tr key={row.date}>
+                    <td className="px-3 py-2 font-medium text-slate-700">{row.date}</td>
+                    <td className={`px-3 py-2 font-semibold ${tone}`}>{row.status}<span className="ml-1 font-normal text-slate-400">{row.note ? `· ${row.note}` : ""}</span></td>
+                    <td className="px-3 py-2 text-slate-600">{hoursText(Number(row.workingMinutes || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono text-slate-700">{formatCurrency(Number(row.perDaySalary || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono text-rose-600">{minus(Number(row.lopDeduction || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono text-amber-600">{minus(Number(row.lateDeduction || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono text-violet-600">{minus(Number(row.hoursShortfallDeduction || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono text-orange-600">{minus(Number(row.pauseDeduction || 0))}</td>
+                    <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{formatCurrency(Number(row.earnedSalary || 0))}</td>
+                  </tr>;
+                })}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-slate-100 font-semibold text-slate-900">
+                <tr>
+                  <td className="px-3 py-2" colSpan={2}>Total ({rows.length} days)</td>
+                  <td className="px-3 py-2">{hoursText(minutes)}</td>
+                  <td className="px-3 py-2 text-right font-mono">{formatCurrency(sum("perDaySalary"))}</td>
+                  <td className="px-3 py-2 text-right font-mono">{minus(sum("lopDeduction"))}</td>
+                  <td className="px-3 py-2 text-right font-mono">{minus(sum("lateDeduction"))}</td>
+                  <td className="px-3 py-2 text-right font-mono">{minus(sum("hoursShortfallDeduction"))}</td>
+                  <td className="px-3 py-2 text-right font-mono">{minus(sum("pauseDeduction"))}</td>
+                  <td className="px-3 py-2 text-right font-mono text-emerald-700">{formatCurrency(sum("earnedSalary"))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
       </div>
     </div>
   );

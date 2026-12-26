@@ -16,6 +16,7 @@ export default function TravelAllowanceSettings() {
   const [multiplier, setMultiplier] = useState("1");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [editingLocationId, setEditingLocationId] = useState<string | null>(null);
@@ -23,14 +24,22 @@ export default function TravelAllowanceSettings() {
   const [savingLocationId, setSavingLocationId] = useState<string | null>(null);
   const [newLocation, setNewLocation] = useState({ name: "", address: "", travelHours: "0" });
 
-  const load = async () => {
-    setLoading(true);
+  // keepEdits: after adding, renaming or removing one row, keep the hours and settings not yet saved.
+  const load = async (keepEdits = false) => {
+    if (!keepEdits) setLoading(true);
     try {
       const payload = unwrap(await travelAllowancesApi.locations());
-      setLocations(Array.isArray(payload?.locations) ? payload.locations.map((location: LocationRow) => ({ ...location, travelHours: location.travelHours ?? 0 })) : []);
-      setEnabled(payload?.enabled !== false);
-      setMultiplier(String(payload?.multiplier ?? 1));
-    } catch (error) { toast.error(messageOf(error)); }
+      if (!Array.isArray(payload?.locations)) throw new Error("Could not load travel locations");
+      setLocations((current) => {
+        const edited = new Map(keepEdits ? current.map((row) => [row.id, row.travelHours]) : []);
+        return payload.locations.map((location: LocationRow) => ({ ...location, travelHours: edited.has(location.id) ? edited.get(location.id) : location.travelHours ?? 0 }));
+      });
+      if (!keepEdits) {
+        setEnabled(payload?.enabled !== false);
+        setMultiplier(String(payload?.multiplier ?? 1));
+      }
+      setLoadFailed(false);
+    } catch (error) { setLoadFailed(true); toast.error(messageOf(error)); }
     finally { setLoading(false); }
   };
 
@@ -47,7 +56,7 @@ export default function TravelAllowanceSettings() {
       if (result?.success === false) throw new Error(result?.message || "Could not update location");
       toast.success(`${name} updated.`);
       setEditingLocationId(null);
-      await load();
+      await load(true);
     } catch (error) { toast.error(messageOf(error)); }
     finally { setSavingLocationId(null); }
   };
@@ -65,7 +74,7 @@ export default function TravelAllowanceSettings() {
       toast.success("Location and travel hours added.");
       setNewLocation({ name: "", address: "", travelHours: "0" });
       setAddOpen(false);
-      await load();
+      await load(true);
     } catch (error) { toast.error(messageOf(error)); }
     finally { setAdding(false); }
   };
@@ -75,7 +84,7 @@ export default function TravelAllowanceSettings() {
       const result = await travelAllowancesApi.removeLocation(row.id);
       if (result?.success === false) throw new Error(result?.message || "Could not remove destination");
       toast.success(`${row.name} removed from travel locations.`);
-      await load();
+      await load(true);
     } catch (error) { toast.error(messageOf(error)); }
   };
   const save = async () => {
@@ -103,10 +112,12 @@ export default function TravelAllowanceSettings() {
           <span className="rounded-2xl bg-sky-600 p-2.5 text-white"><Plane className="h-5 w-5" /></span>
           <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-sky-700">Company travel policy</p><h2 id="travel-allowance-heading" className="mt-1 text-lg font-bold text-slate-950">Location-based travel allowance</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Add the places your team travels to. These are separate from your branches, so they never appear in the branch list or on the branch map. Employees choose a location and the configured travel hours fill in automatically.</p></div>
         </div>
-        <button type="button" onClick={() => void save()} disabled={saving || loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={() => void save()} disabled={saving || loading || loadFailed} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "Saving…" : "Save travel policy"}
         </button>
       </header>
+
+      {loadFailed && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"><span>Travel settings could not be loaded. Saving is off so they are not overwritten.</span><button type="button" onClick={() => void load()} className="font-semibold underline">Try again</button></div>}
 
       <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_220px]">
         <label className="flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">

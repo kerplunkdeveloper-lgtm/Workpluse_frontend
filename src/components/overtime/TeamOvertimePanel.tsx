@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowDownToLine, Building2, CalendarClock, ChevronLeft, ChevronRight, Clock3, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { ArrowDownToLine, Building2, CalendarClock, ChevronLeft, ChevronRight, Clock3, ExternalLink, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { employeesApi, overtimeApi } from "@/lib/api";
 import { unwrapList } from "@/lib/utils";
+import EmployeeAttendanceAnalysis from "@/components/overtime/EmployeeAttendanceAnalysis";
 
 type Employee = { id: string; firstName?: string; lastName?: string; employeeCode?: string; workEmail?: string; user?: { email?: string }; department?: { name?: string }; branch?: { id: string; name?: string } };
 type Request = { id: string; employeeId?: string; employee?: Employee; status: string; requestedMinutes?: number; approvedMinutes?: number; plannedDate?: string; plannedStartTime?: string; otCheckIn?: string; otCheckOut?: string; attendance?: { date?: string }; createdAt?: string; reason?: string; reviewNote?: string };
@@ -71,7 +72,7 @@ export default function TeamOvertimePanel() {
   const load = useCallback(async () => {
     try {
       const [peopleResult, overtimeResult] = await Promise.all([
-        employeesApi.getAll({ limit: 500, status: "WORKING" }),
+        employeesApi.getAll({ limit: 500, status: "WORKING", view: "picker" }),
         overtimeApi.getAll({ status: "ALL" }),
       ]);
       setEmployees(unwrapList(peopleResult).filter((employee: Employee & { status?: string }) => employee.id && employee.status !== "TERMINATED"));
@@ -356,7 +357,12 @@ export default function TeamOvertimePanel() {
         {selectedEmployee && <section aria-live="polite" className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-indigo-50/50">
           <div className="flex flex-col justify-between gap-3 border-b border-indigo-100 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
             <div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-600">Overtime history · all dates</p><h3 className="mt-1 text-base font-extrabold text-slate-900">{fullName(selectedEmployee)}</h3><p className="mt-1 text-xs text-slate-600">{employeeEmail(selectedEmployee) || "Email not available"} · {selectedEmployee.employeeCode || "Employee"} · {selectedEmployee.branch?.name || "Unassigned branch"}</p><p className="mt-1.5 text-xs font-medium text-indigo-700">Approved entries can be edited. Pending entries are waiting for review.</p></div>
-            <button type="button" onClick={closeEmployeeLog} className="w-fit rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100">Close log</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={`/attendance?range=all&employee=${encodeURIComponent(selectedEmployee.id)}&employeeName=${encodeURIComponent(fullName(selectedEmployee))}`} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2">
+                <ExternalLink className="h-3.5 w-3.5" /> View full attendance log
+              </a>
+              <button type="button" onClick={closeEmployeeLog} className="w-fit rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100">Close OT log</button>
+            </div>
           </div>
           <div className="max-h-64 overflow-auto">
             {logLoading ? <div className="space-y-3 px-5 py-5" aria-label="Loading overtime history"><div className="skeleton-shimmer h-4 rounded-md" /><div className="skeleton-shimmer h-4 w-3/4 rounded-md" /></div> : logError ? <p role="alert" className="px-5 py-8 text-center text-sm font-medium text-rose-700">{logError}</p> : selectedEmployeeLog.length === 0 ? <p className="px-5 py-8 text-center text-sm text-slate-500">No overtime requests or adjustments have been recorded for this employee.</p> : <ul className="divide-y divide-indigo-100">
@@ -367,6 +373,7 @@ export default function TeamOvertimePanel() {
               </li>)}
             </ul>}
           </div>
+          <EmployeeAttendanceAnalysis key={selectedEmployee.id} employeeId={selectedEmployee.id} />
         </section>}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div><h3 className="text-lg font-extrabold text-slate-900">Team hours</h3><p className="mt-1 text-xs text-slate-500">Click an employee to view their OT history. Filter by a day, month, or all dates; pending requests stay separate.</p></div>

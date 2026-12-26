@@ -1142,19 +1142,6 @@ export default function DashboardOverview() {
         </div>
       )}
 
-      {isAdmin && (
-        <SetupChecklist
-          organizationId={user?.organization?.id}
-          hasCompanyProfile={Boolean(
-            String(user?.organization?.name || "").trim() &&
-            (String(user?.organization?.email || "").trim() ||
-              String(user?.organization?.phone || "").trim()),
-          )}
-          isPlanLocked={isPlanLocked}
-          onUnlock={() => setShowUnlockModal(true)}
-        />
-      )}
-
       <section className="wp-dashboard-hero relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-6 sm:p-9 shadow-2xl border border-slate-800">
         {/* Subtle decorative background glow patterns */}
         <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
@@ -1563,6 +1550,19 @@ export default function DashboardOverview() {
           )}
         </div>
       </section>
+
+      {isAdmin && (
+        <SetupChecklist
+          organizationId={user?.organization?.id}
+          hasCompanyProfile={Boolean(
+            String(user?.organization?.name || "").trim() &&
+            (String(user?.organization?.email || "").trim() ||
+              String(user?.organization?.phone || "").trim()),
+          )}
+          isPlanLocked={isPlanLocked}
+          onUnlock={() => setShowUnlockModal(true)}
+        />
+      )}
 
       <AnnouncementsCard />
 

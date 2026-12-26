@@ -473,6 +473,7 @@ export default function AttendanceHistoryView() {
   const [pageSize, setPageSize] = useState(20);
   const [rows, setRows] = useState<Attendance[]>([]);
   const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState<{ label: string; count: number }[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -529,6 +530,7 @@ export default function AttendanceHistoryView() {
         const nextMeta = attendancePageMeta(res, nextRows.length, pageSize);
         setRows(nextRows);
         setTotal(nextMeta.total);
+        setSummary(Array.isArray(res?.summary) ? res.summary : []);
         setTotalPages(nextMeta.totalPages);
         if (page > nextMeta.totalPages) setPage(nextMeta.totalPages);
         setFailed(false);
@@ -762,6 +764,16 @@ useEffect(() => {
         </div>
       </div>
 
+      {summary.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Day summary for the selected dates">
+          {summary.map((item) => (
+            <li key={item.label} className="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 ring-1 ring-slate-900/[0.08]">
+              {item.label} <span className="ml-1 text-sm font-bold text-slate-950">{item.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <AttendanceLogView
         rows={sortAttendanceRows(rows)}
         loading={loading}
@@ -924,7 +936,7 @@ function ReasonCell({ text, maxW = "max-w-[16rem]" }: { text: string; maxW?: str
 }
 
 const isCalendarOnlyRow = (row: Attendance) =>
-  row.id.startsWith("virtual-holiday-") || row.id.startsWith("virtual-weekoff-");
+  row.id.startsWith("virtual-holiday-") || row.id.startsWith("virtual-weekoff-") || row.id.startsWith("virtual-leave-");
 
 const correctionForRow = (row: Attendance, requests: any[]) => requests.find((request) =>
   request.attendanceId === row.id || (

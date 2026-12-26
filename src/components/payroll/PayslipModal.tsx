@@ -489,19 +489,19 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
             <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Employee Code</span>
               <span className="block break-words font-bold text-slate-900 font-mono">
-                {details?.employee?.employeeCode || payslip.employee?.employeeCode || "WP-EMP-001"}
+                {details?.employee?.employeeCode || payslip.employee?.employeeCode || "—"}
               </span>
             </div>
             <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Designation</span>
               <span className="block break-words font-semibold text-slate-800">
-                {details?.employee?.designation || (payslip.employee as any)?.designation || "Staff Professional"}
+                {details?.employee?.designation || (payslip.employee as any)?.designation || "—"}
               </span>
             </div>
             <div className="min-w-0">
               <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Department</span>
               <span className="block break-words font-semibold text-slate-800">
-                {details?.employee?.department || payslip.employee?.department?.name || "General Operations"}
+                {details?.employee?.department || payslip.employee?.department?.name || "—"}
               </span>
             </div>
 
@@ -510,13 +510,13 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
                 <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Bank Name</span>
                   <span className="font-semibold text-slate-800">
-                    {details?.employee?.bankName || "Salary Account"}
+                    {details?.employee?.bankName || "—"}
                   </span>
                 </div>
                 <div className="min-w-0">
                   <span className="text-slate-400 block text-xs uppercase font-bold tracking-wider">Account Number</span>
                   <span className="font-semibold text-slate-800 font-mono">
-                    {details?.employee?.accountNumber || "••••••••4892"}
+                    {details?.employee?.accountNumber || "—"}
                   </span>
                 </div>
               </>
@@ -871,7 +871,7 @@ export default function PayslipModal({ payslip, isOpen, onClose }: PayslipModalP
               <div className="flex max-w-full shrink-0 items-center gap-2.5 bg-white/10 backdrop-blur-xs px-3.5 py-2 rounded-xl text-xs font-mono border border-white/15">
                 <QrCode className="w-5 h-5 text-white shrink-0" />
                 <div>
-                  <span className="block font-bold text-white">AUTHENTICATED</span>
+                  <span className="block font-bold text-white">PAYSLIP REFERENCE</span>
                   <span className="text-white/80 text-xs">ID #{payslip.id.slice(-8).toUpperCase()}</span>
                 </div>
               </div>
