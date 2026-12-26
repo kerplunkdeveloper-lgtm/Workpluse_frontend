@@ -1626,6 +1626,7 @@ export default function LeavesView() {
             </div>
 
             <form onSubmit={handleApplySubmit} autoComplete="off" className="space-y-4">
+              {canApprove && !applyEmployeeId && <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">This request is filed for you, not for a team member.</p>}
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Select Leave Category <span className="text-rose-500">*</span>

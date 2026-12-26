@@ -64,6 +64,7 @@ const DEFAULTS = {
   requireOtApproval: false,
   otCashPayoutEnabled: true,
   geofenceStrict: false,
+  requireTrustedDevice: false,
   deviceVerificationEnabled: true,
   deviceConflictAlertEnabled: true,
   deviceConflictAutoBlock: false,
@@ -97,6 +98,8 @@ export default function PolicyView() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
+  // Saving is only safe over values that came from the server, never over DEFAULTS.
+  const [loadError, setLoadError] = useState("");
   // The company weekly off saves on its own (it updates every shift), not with the main "Save policy" button.
   const [weeklyOff, setWeeklyOff] = useState("0");
   const [customCycle, setCustomCycle] = useState(false);
@@ -112,7 +115,8 @@ export default function PolicyView() {
   const loadLateRules = async () => {
     try {
       const res = await policyApi.listLateComingLop();
-      setLateRules(res?.rules || res?.data || []);
+      const rules = res?.rules ?? res?.data;
+      setLateRules(Array.isArray(rules) ? rules : []);
     } catch (err: unknown) {
       toast.error(errorMessage(err, "Failed to load late-coming rules"));
     } finally {
@@ -224,13 +228,14 @@ export default function PolicyView() {
         ? form.workingDaysPerMonth
         : example.days;
 
-  useEffect(() => {
-    (async () => {
+  const loadPolicy = async () => {
+      setLoading(true);
+      setLoadError("");
       try {
         const res = await policyApi.get();
         const policy = unwrapItem<PolicyRecord>(res, ["policy"]) || res?.policy;
-        if (policy) {
-          setForm({
+        if (res?.success === false || !policy) throw new Error(res?.message || "Failed to load policy");
+        setForm({
             workingDaysPerMonth: Number(policy.workingDaysPerMonth ?? DEFAULTS.workingDaysPerMonth),
             probationMonths: Number(policy.probationMonths ?? DEFAULTS.probationMonths),
             monthlyPaidLeaveDays: Number(policy.monthlyPaidLeaveDays ?? DEFAULTS.monthlyPaidLeaveDays),
@@ -263,6 +268,7 @@ export default function PolicyView() {
             requireOtApproval: Boolean(policy.requireOtApproval),
             otCashPayoutEnabled: Boolean(policy.otCashPayoutEnabled ?? DEFAULTS.otCashPayoutEnabled),
             geofenceStrict: Boolean(policy.geofenceStrict),
+            requireTrustedDevice: Boolean(policy.requireTrustedDevice ?? DEFAULTS.requireTrustedDevice),
             deviceVerificationEnabled: Boolean(policy.deviceVerificationEnabled ?? DEFAULTS.deviceVerificationEnabled),
             deviceConflictAlertEnabled: Boolean(policy.deviceConflictAlertEnabled ?? DEFAULTS.deviceConflictAlertEnabled),
             deviceConflictAutoBlock: Boolean(policy.deviceConflictAutoBlock ?? DEFAULTS.deviceConflictAutoBlock),
@@ -282,14 +288,15 @@ export default function PolicyView() {
           });
           setWeeklyOff(String(policy.weeklyOffDays ?? "0"));
           setIsDefault(Boolean(policy.isDefault));
-        }
       } catch (err: unknown) {
-        toast.error(errorMessage(err, "Failed to load policy"));
+        setLoadError(errorMessage(err, "Failed to load policy"));
       } finally {
         setLoading(false);
       }
-    })();
-  }, []);
+  };
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  useEffect(() => { void loadPolicy(); }, []);
 
   const setNum = (key: keyof typeof DEFAULTS, value: string) => {
     setForm((prev) => ({ ...prev, [key]: Number(value) }));
@@ -349,6 +356,19 @@ export default function PolicyView() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="mx-auto w-full max-w-[1240px] space-y-5">
+        <PageHeader icon={SlidersHorizontal} title="Attendance policy" description="Control attendance, payroll, leave, device security and break deductions from one policy workspace." />
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+          <p className="font-semibold">Your policy could not be loaded.</p>
+          <p className="mt-1 text-xs">{loadError}. Nothing can be saved until it loads, so current settings stay as they are.</p>
+          <button type="button" onClick={() => void loadPolicy()} className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">Try again</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1240px] space-y-5">
     <form onSubmit={handleSave} className="space-y-5">
@@ -394,7 +414,7 @@ export default function PolicyView() {
             <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-800">Grace (minutes)</span><input type="number" min="0" max="1440" value={lateRuleForm.graceMinutes} onChange={(e) => setLateRuleForm((p) => ({ ...p, graceMinutes: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /><span className="text-xs text-slate-400">Punch-in after shift start + grace counts as late.</span></label>
             <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-800">Status</span><Select value={lateRuleForm.isActive ? "true" : "false"} onChange={(e) => setLateRuleForm((p) => ({ ...p, isActive: e.target.value === "true" }))} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm"><option value="true">Active</option><option value="false">Inactive</option></Select></label>
             <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-800">Remarks</span><input value={lateRuleForm.remarks} onChange={(e) => setLateRuleForm((p) => ({ ...p, remarks: e.target.value }))} placeholder="Optional note" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
-            <div className="flex gap-3 pt-1"><button disabled={lateRuleSaving} type="button" onClick={() => void saveLateRule()} className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-600 disabled:opacity-60"><CheckCircle2 className="h-4 w-4" />{lateRuleSaving ? "Saving..." : editingLateRuleId ? "Update Rule" : "Save Policy"}</button>{editingLateRuleId && <button type="button" onClick={resetLateRuleForm} className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-600">Cancel</button>}</div>
+            <div className="flex gap-3 pt-1"><button disabled={lateRuleSaving} type="button" onClick={() => void saveLateRule()} className="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60"><CheckCircle2 className="h-4 w-4" />{lateRuleSaving ? "Saving..." : editingLateRuleId ? "Update Rule" : "Save Policy"}</button>{editingLateRuleId && <button type="button" onClick={resetLateRuleForm} className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-600">Cancel</button>}</div>
           </div>
         </div>
         <div className={`${PANEL} overflow-x-auto`}>

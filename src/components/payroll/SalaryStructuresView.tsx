@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { employeesApi, payrollApi } from "@/lib/api";
 import { formatCurrency, unwrapList, unwrapItem } from "@/lib/utils";
 import { Employee } from "@/types";
@@ -28,6 +28,9 @@ function IndividualSalaryView() {
   const [selected, setSelected] = useState<Employee | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  // "error" keeps the form locked: saving a blank form would overwrite the stored structure.
+  const [structureState, setStructureState] = useState<"loading" | "ready" | "error">("ready");
+  const openRequestRef = useRef(0);
   const [preview, setPreview] = useState<any>(null);
   const [previewing, setPreviewing] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState("");
@@ -73,11 +76,17 @@ function IndividualSalaryView() {
   }, []);
 
   const openEmployee = async (emp: Employee) => {
+    const request = ++openRequestRef.current;
     setSelected(emp);
     setPreview(null);
+    setPreviewing(false);
     setForm(emptyForm);
+    setStructureState("loading");
     try {
       const res = await payrollApi.getSalaryStructure(emp.id);
+      // A slower answer for an employee opened earlier must not fill this form.
+      if (request !== openRequestRef.current) return;
+      if (!res?.success) throw new Error(res?.message);
       const s = unwrapItem<any>(res);
       if (s) {
         setForm({
@@ -94,8 +103,10 @@ function IndividualSalaryView() {
           overtimeRate: s.overtimeRate ?? "1.5",
         });
       }
+      setStructureState("ready");
     } catch {
-      // no structure yet
+      // "No structure yet" is a successful empty answer, so this is a real failure.
+      if (request === openRequestRef.current) setStructureState("error");
     }
   };
 
@@ -103,7 +114,7 @@ function IndividualSalaryView() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || structureState !== "ready") return;
     if (form.baseSalary === "") {
       toast.error("Basic salary is required");
       return;
@@ -138,6 +149,7 @@ function IndividualSalaryView() {
 
   const handlePreview = async () => {
     if (!selected) return;
+    const request = openRequestRef.current;
     setPreviewing(true);
     try {
       const res = await payrollApi.calculatePreview({
@@ -145,15 +157,16 @@ function IndividualSalaryView() {
         month,
         year,
       });
+      if (request !== openRequestRef.current) return;
       if (res?.success) {
         setPreview(unwrapItem(res) || res.data);
       } else {
         toast.error(res?.message || "Preview failed");
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Preview failed");
+      if (request === openRequestRef.current) toast.error(err.response?.data?.message || err.message || "Preview failed");
     } finally {
-      setPreviewing(false);
+      if (request === openRequestRef.current) setPreviewing(false);
     }
   };
 
@@ -226,7 +239,14 @@ function IndividualSalaryView() {
               </h3>
               <p className="text-xs text-slate-500">{selected.employeeCode}</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {structureState === "loading" && <p role="status" className="text-xs text-slate-500">Loading salary structure…</p>}
+            {structureState === "error" && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <span>Could not load this employee&apos;s salary structure. Saving is off so it is not overwritten.</span>
+                <button type="button" onClick={() => openEmployee(selected)} className="font-semibold underline">Try again</button>
+              </div>
+            )}
+            <fieldset disabled={structureState !== "ready"} className="grid grid-cols-2 gap-3 disabled:opacity-60">
               {(
                 [
                   ["annualCtc", "Annual CTC"],
@@ -253,11 +273,11 @@ function IndividualSalaryView() {
                   />
                 </label>
               ))}
-            </div>
+            </fieldset>
             <div className="flex flex-wrap gap-2">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || structureState !== "ready"}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}

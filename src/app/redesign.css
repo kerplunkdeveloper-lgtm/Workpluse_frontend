@@ -1,0 +1,49 @@
+/* Workspace redesign. Loaded after globals.css; delete the import in layout.tsx to undo it.
+   Light theme rules are scoped with :not([data-theme="dark"]) so dark mode keeps its own palette. */
+
+:root {
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+  --wp-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --wp-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --wp-shadow-lg: 0 12px 32px -16px rgba(16, 24, 40, 0.18);
+}
+
+/* ── Canvas, top bar, cards ───────────────────────────────────────────── */
+html:not([data-theme="dark"]) .wp-app-shell,
+html:not([data-theme="dark"]) .wp-app-shell .wp-main-canvas { background: #f8f9fb !important; }
+html:not([data-theme="dark"]) .wp-app-shell .wp-topbar {
+  background: #fff !important;
+  box-shadow: none;
+  border-bottom: 1px solid #e6e8ee;
+  backdrop-filter: none;
+}
+.wp-app-shell .wp-main-canvas { padding-top: clamp(1rem, 2vw, 1.75rem); }
+.wp-main-canvas > * { max-width: 1320px; margin-inline: auto; }
+
+/* ── Sidebar: stays dark in both themes (styled in globals.css) ──────── */
+:is(.wp-sidebar, .wp-mobile-drawer) .wp-nav-link { min-height: 2.25rem; border-radius: 0.5rem; }
+
+/* ── Page headings and primary actions ────────────────────────────────── */
+.wp-main-canvas .wp-page-header { border-bottom: 0; padding-bottom: 0; margin-bottom: 1.25rem; }
+.wp-main-canvas button.bg-indigo-600 { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
+
+/* ── Tables ───────────────────────────────────────────────────────────── */
+.wp-main-canvas table thead th {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+html:not([data-theme="dark"]) .wp-main-canvas table thead th { color: #667085; background: #f9fafb; }
+html:not([data-theme="dark"]) .wp-main-canvas table tbody tr:hover { background: #f9fafb; }
+
+
+
+
+/* ── Dashboard ────────────────────────────────────────────────────────── */
+.wp-main-canvas .wp-dashboard-v2 .wp-dashboard-hero { border-radius: 1rem; box-shadow: none; }
+/* The banner stays dark in both themes (styled by its own classes and globals.css). */
+.wp-main-canvas .wp-dashboard-hero > .relative.grid { align-items: start; }

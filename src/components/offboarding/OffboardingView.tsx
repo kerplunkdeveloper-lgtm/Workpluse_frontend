@@ -19,6 +19,7 @@ import { ArrowLeft, UserMinus, Plus, Clock, FileText, DollarSign, ShieldCheck, X
 import { toast } from "sonner";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
+import { confirmDialog } from "@/components/ui/confirmDialog";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import OffboardingCommandCenter from "./OffboardingCommandCenter";
 
@@ -84,6 +85,8 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
   const [otherEarningsInput, setOtherEarningsInput] = useState("0");
   const [otherDeductionsInput, setOtherDeductionsInput] = useState("0");
   const [isCalculatingSettlement, setIsCalculatingSettlement] = useState(false);
+  // Disbursal pays the saved statement, so it waits until worksheet edits are saved.
+  const [worksheetDirty, setWorksheetDirty] = useState(false);
 
   // Disburse & Terminate State
   const [disburseModalOpen, setDisburseModalOpen] = useState(false);
@@ -174,6 +177,7 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
         setNoticeDaysInput(String(exit.noticePeriodDays || 30));
         setIsNoticeWaivedInput(Boolean(exit.isNoticeWaived));
         setHrNotesInput(exit.hrNotes || "");
+        setWorksheetDirty(false);
 
         // Set settlement defaults if available
         if (exit.finalSettlement) {
@@ -230,6 +234,9 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
       toast.error("Please select an employee and state the reason");
       return;
     }
+
+    if (initiateExitType === "TERMINATION" && terminateImmediately
+      && !(await confirmDialog({ title: "Terminate immediately?", message: "This ends the employment without a notice period and starts the exit now.", confirmLabel: "Terminate" }))) return;
 
     setIsSubmittingExit(true);
     try {
@@ -302,7 +309,9 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
       });
       if (res?.success) {
         toast.success("Clearance updated");
-        openExitDetails(selectedExit.id);
+        // Refresh the case only; reloading the forms would discard unsaved notes and worksheet figures.
+        const fresh = await offboardingApi.getById(selectedExit.id);
+        if (fresh?.success && fresh.data) setSelectedExit(fresh.data);
         loadExits();
       }
     } catch (err: any) {
@@ -348,7 +357,7 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
     try {
       const res = await offboardingApi.completeExit(selectedExit.id, {
         ...(selectedExit.finalSettlement
-          ? { paymentReference: paymentReferenceInput || `NEFT-WP-${Date.now().toString().slice(-6)}` }
+          ? { paymentReference: paymentReferenceInput.trim(), expectedNetPayable: Number(selectedExit.finalSettlement.netPayable) }
           : { skipSettlement: true }),
         remarks: disburseRemarksInput,
       });
@@ -1106,10 +1115,12 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
                         Save / Recalculate Statement
                       </button>
 
-                      {selectedExit.finalSettlement?.status !== "DISBURSED" && !["SETTLED", "TERMINATED"].includes(selectedExit.status) && (
+                      {selectedExit.finalSettlement?.status !== "DISBURSED" && !["SETTLED", "TERMINATED", "WITHDRAWN", "REJECTED"].includes(selectedExit.status) && (
                         <button
                           onClick={() => setDisburseModalOpen(true)}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 transition"
+                          disabled={Boolean(selectedExit.finalSettlement) && worksheetDirty}
+                          title={selectedExit.finalSettlement && worksheetDirty ? "Save / Recalculate the statement first" : undefined}
+                          className="disabled:cursor-not-allowed disabled:opacity-50 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 transition"
                         >
                           <DollarSign className="w-3.5 h-3.5" />
                           {selectedExit.finalSettlement ? `Disburse & ${exitCompletionAction(selectedExit.exitType)}` : "Complete Exit Without Settlement"}
@@ -1118,8 +1129,10 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
                     </div>
                   </div>
 
+                  {selectedExit.finalSettlement && worksheetDirty && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">You have unsaved changes. Save / Recalculate the statement before disbursing.</p>}
+
                   {/* Settlement Worksheet Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div onChange={() => setWorksheetDirty(true)} className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Column 1: Earnings */}
                     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3 text-xs">
                       <h4 className="font-bold text-emerald-700 border-b border-slate-100 pb-2">
