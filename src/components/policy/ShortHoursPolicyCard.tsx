@@ -70,7 +70,7 @@ function PayChart({ tiers, shift }: { tiers: Tier[]; shift: number }) {
         {steps.filter((s) => s.to > s.from).map((s, index) => (
           <div key={index} className="flex h-full flex-col justify-end" style={{ width: `${((s.to - s.from) / total) * 100}%` }}>
             <div className={`relative rounded-t-md transition-all duration-500 ${s.pay >= 100 ? "bg-emerald-400" : s.pay === 0 ? "bg-rose-200" : "bg-indigo-400"}`} style={{ height: `${Math.max(s.pay, 3)}%` }}>
-              <span className="absolute -top-5 left-0 right-0 text-center text-[10px] font-bold text-slate-600">{s.pay}%</span>
+              <span className="policy-tier-percent absolute -top-5 left-0 right-0 z-10 rounded bg-slate-900 px-1 text-center text-[10px] font-bold text-white shadow-sm">{s.pay}%</span>
             </div>
           </div>
         ))}
@@ -235,7 +235,7 @@ export default function ShortHoursPolicyCard({ canEdit = true }: { canEdit?: boo
               </div>
 
               <ol className="relative mt-5 space-y-2 border-l-2 border-dashed border-slate-200 pl-5">
-                <li className="relative rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800"><span className="absolute -left-[27px] top-3.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />Full shift or more <span className="float-right rounded-md bg-white px-2 py-0.5 text-emerald-700">100%</span></li>
+                <li className="relative rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800"><span className="absolute -left-[27px] top-3.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />Full shift or more <span className="policy-full-pay-badge float-right rounded-md bg-white px-2 py-0.5 text-emerald-700">100%</span></li>
                 {rows.map((row, index) => {
                   return (
                     <li key={index} className="relative flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">

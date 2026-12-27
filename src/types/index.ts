@@ -253,7 +253,7 @@ export interface Attendance {
   holidayName?: string | null;
   holidayType?: "HOLIDAY" | "COMPANY_LEAVE" | null;
 }
-/** Today is closed for self-service punching because of approved leave or a non-working day. */
+/** Day-off context and any authorization that permits punching. */
 export interface DayOffInfo {
   kind: "PERSONAL_LEAVE" | "WEEK_OFF" | "HOLIDAY" | "COMPANY_LEAVE";
   /** The leave type, weekday, holiday name or company-leave title. */
@@ -269,8 +269,9 @@ export interface DayOffInfo {
     reasonType: string;
     note?: string | null;
     reviewNote?: string | null;
+    approvalAfterWork?: boolean;
   } | null;
-  /** True once HR or an admin approved work today. */
+  /** True when a pre-approval or next-day review request permits today's punch. */
   canPunch: boolean;
 }
 

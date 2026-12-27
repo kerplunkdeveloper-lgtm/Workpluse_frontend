@@ -88,6 +88,10 @@ function reply(url, method, role) {
   if (p === "/offboarding/my-exit") return ok(null); // no resignation on file
   if (p === "/ai/yazhini/status") return ok({ configured: false, liveCallsEnabled: false, canInitiate: false, missing: ["PROVIDER_KEY", "PROVIDER_TOKEN"], recurringCallsEnabled: false, supportedPurposes: [] });
   if (p === "/ai/yazhini/employees") return ok(employees);
+  // Keep the audit responses aligned with the shapes consumed by these report screens.
+  if (p === "/analytics/attendance") return ok({ scope: "organization", totals: {}, byStatus: {}, daily: [], byBranch: [], employees: [] });
+  if (p === "/employees/documents/skill-kpi") return ok({ people: [], totalPoints: 0, pendingSkillDocuments: 0 });
+  if (p === "/loans/overview") return ok({ selectedYear: new Date().getFullYear(), years: [], months: [], totals: {} });
   if (/^\/employees\/?$/.test(p)) return page(employees);
   if (/^\/employees\/[^/]+$/.test(p)) return ok(employees[1]);
   if (/^\/attendance(\/history|\/my|\/records|\/team|\/all)?\/?$/.test(p)) return page(history);
@@ -219,7 +223,7 @@ function inspectPage() {
     if (!bg) continue;
     const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
     const ratio = (a + 0.05) / (b + 0.05);
-    if (ratio < 3 && low++ < 3) problems.push(`low contrast ${ratio.toFixed(2)}:1: ${describe(el)}`);
+    if (ratio < 3 && low++ < 3) problems.push(`low contrast ${ratio.toFixed(2)}:1: ${describe(el)} [${String(el.className || "").slice(0, 100)}]`);
   }
   return { path: location.pathname, problems };
 }

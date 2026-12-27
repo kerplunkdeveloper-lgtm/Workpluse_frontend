@@ -141,7 +141,7 @@ function PunchConfirmGate(props: PunchConfirmDialogProps) {
   if (props.action === "CHECK_IN" && dayOff?.kind === "PERSONAL_LEAVE" && !dayOff.halfDayPeriod && !todayStatus?.hasCheckedIn) {
     return <ApprovedLeaveDialog onCancel={props.onCancel} />;
   }
-  if (props.action === "CHECK_IN" && dayOff && !dayOff.canPunch && !todayStatus?.hasCheckedIn) {
+  if (props.action === "CHECK_IN" && dayOff && (!dayOff.canPunch || dayOff.workRequest?.approvalAfterWork && dayOff.workRequest.status === "PENDING") && !todayStatus?.approvedShoot && !todayStatus?.hasCheckedIn) {
     return <DayOffRequestDialog onCancel={props.onCancel} />;
   }
   // Mounting the body per open resets the work-mode choice each time.
