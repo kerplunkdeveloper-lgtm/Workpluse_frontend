@@ -25,17 +25,23 @@ interface DayOffRequestDialogProps {
 /**
  * Shown instead of the punch form when today is a weekly off, holiday or company leave.
  * Punching is closed: the employee can ask HR or an admin to approve working today (shoot, travel, client
- * work). Once it is approved the normal punch form opens.
+ * work). Weekly-off work can also be punched now and reviewed after checkout.
  */
 export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogProps) {
-  const { todayStatus, refreshStatus } = useAttendance();
+  const { todayStatus, refreshStatus, checkIn } = useAttendance();
   const dayOff = todayStatus?.dayOff;
   const request = dayOff?.workRequest || null;
-  const [reason, setReason] = useState<Reason>("SHOOT");
-  const [note, setNote] = useState("");
+  const [reason, setReason] = useState<Reason>(() => REASONS.some((item) => item.value === request?.reasonType) ? request!.reasonType as Reason : "SHOOT");
+  const [note, setNote] = useState(request?.note || "");
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!request?.approvalAfterWork) return;
+    if (REASONS.some((item) => item.value === request.reasonType)) setReason(request.reasonType as Reason);
+    setNote(request.note || "");
+  }, [request?.id, request?.approvalAfterWork, request?.reasonType, request?.note]);
 
   const pending = request?.status === "PENDING";
   const rejected = request?.status === "REJECTED";
@@ -78,6 +84,40 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Could not send your request.");
       void refreshStatus();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const punchWithExistingHoursRequest = async () => {
+    const workMode = reason === "SHOOT" ? "SHOOT" : reason === "TRAVEL" ? "TRAVEL" : reason === "CLIENT_VISIT" ? "CLIENT_VISIT" : "OFFICE";
+    const punched = await checkIn({ workMode, note: note.trim() || undefined });
+    if (punched) onCancel();
+    return punched;
+  };
+
+  const punchAndRequestHoursApproval = async () => {
+    if (needsNote) {
+      toast.error("Tell us what the work is.");
+      return;
+    }
+    setSending(true);
+    try {
+      await dayOffWorkApi.request({ reasonType: reason, note: note.trim() || undefined, approvalAfterWork: true });
+      const punched = await punchWithExistingHoursRequest();
+      if (!punched) await refreshStatus();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Could not start your weekly-off work session.");
+      void refreshStatus();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const retryWeeklyOffPunch = async () => {
+    setSending(true);
+    try {
+      await punchWithExistingHoursRequest();
     } finally {
       setSending(false);
     }
@@ -135,7 +175,9 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
           {pending ? (
             <>
               <p className="text-sm leading-relaxed text-slate-600">
-                Your request to work on this {kindText} was sent to HR and your admin. You can punch in as soon as it is approved. This page checks for the decision by itself.
+                {request?.approvalAfterWork
+                  ? `Your weekly-off hours will be reviewed after you punch out. Punch in and out as usual; HR or an admin can approve the recorded hours tomorrow.`
+                  : `Your request to work on this ${kindText} was sent to HR and your admin. You can punch in as soon as it is approved. This page checks for the decision by itself.`}
               </p>
               <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm ring-1 ring-amber-200">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">You asked to work on</p>
@@ -153,7 +195,9 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
                 </div>
               ) : (
                 <p className="text-sm leading-relaxed text-slate-600">
-                  Working anyway today, on a shoot, travelling or on other company work? Tell us why and HR or your admin will approve it. Every hour you work today is logged as overtime.
+                  {dayOff.kind === "WEEK_OFF"
+                    ? "Need to work today? Ask for approval before you punch in, or punch in now and submit your completed hours for HR or admin approval tomorrow."
+                    : "Working anyway today, on a shoot, travelling or on other company work? Tell us why and HR or your admin will approve it. Every hour you work today is logged as overtime."}
                 </p>
               )}
 
@@ -204,7 +248,8 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
           )}
         </div>
 
-        <div className="shrink-0 flex items-center gap-2.5 border-t border-slate-100 bg-slate-50/95 backdrop-blur-md px-4 py-3 sm:px-6 sm:py-4">
+        <div className={`shrink-0 border-t border-slate-100 bg-slate-50/95 backdrop-blur-md px-4 py-3 sm:px-6 sm:py-4 ${dayOff.kind === "WEEK_OFF" && !pending ? "space-y-2" : ""}`}>
+          <div className="flex items-center gap-2.5">
           <button
             ref={cancelRef}
             type="button"
@@ -214,7 +259,17 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
           >
             {pending ? "Close" : "I am not working"}
           </button>
-          {pending ? (
+          {pending && request?.approvalAfterWork ? (
+            <button
+              type="button"
+              onClick={retryWeeklyOffPunch}
+              disabled={sending}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition disabled:opacity-60"
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {sending ? "Punching in…" : "Punch in now"}
+            </button>
+          ) : pending ? (
             <button
               type="button"
               onClick={check}
@@ -233,6 +288,18 @@ export default function DayOffRequestDialog({ onCancel }: DayOffRequestDialogPro
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {sending ? "Sending..." : rejected ? "Send a new request" : "Ask for approval"}
+            </button>
+          )}
+          </div>
+          {dayOff.kind === "WEEK_OFF" && !pending && (
+            <button
+              type="button"
+              onClick={punchAndRequestHoursApproval}
+              disabled={sending || needsNote}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {sending ? "Starting your work session…" : "Punch in & submit hours for approval"}
             </button>
           )}
         </div>

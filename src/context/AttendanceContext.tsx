@@ -350,6 +350,7 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
           activePauseStartedAt: raw.activePauseStartedAt || null,
           isWorkFromHome,
           attendance: raw.attendance,
+          approvedShoot: raw.approvedShoot || null,
           totalBreakMinutes: raw.totalBreakMinutes || raw.attendance?.breakMinutes || 0,
           totalLunchMinutes: raw.totalLunchMinutes || raw.attendance?.lunchMinutes || 0,
           totalPauseMinutes,

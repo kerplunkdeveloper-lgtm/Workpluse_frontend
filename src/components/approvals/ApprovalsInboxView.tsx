@@ -1826,7 +1826,7 @@ export default function ApprovalsInboxView() {
             )
           ) : (
             <TableShell
-              heads={["Employee", "Day", "Working on", "Details", "Action"]}
+              heads={["Employee", "Day", "Working on", "Details", "Actual hours", "Action"]}
             >
               {pagedDayOffWork.map((req) => (
                 <tr key={req.id} className={rowClass}>
@@ -1840,12 +1840,25 @@ export default function ApprovalsInboxView() {
                     </p>
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-900">
-                    {DAY_REASON_LABEL[req.reasonType] || req.reasonType}
+                    {req.approvalAfterWork ? `Review hours · ${DAY_REASON_LABEL[req.reasonType] || req.reasonType}` : DAY_REASON_LABEL[req.reasonType] || req.reasonType}
                   </td>
                   <ReasonCell text={req.note} />
+                  <td className="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                    {req.approvalAfterWork
+                      ? req.approvalReady
+                        ? `${Math.floor(Number(req.actualWorkedMinutes || 0) / 60)}h ${Number(req.actualWorkedMinutes || 0) % 60}m`
+                        : "Pending punch-out"
+                      : "—"}
+                  </td>
                   {String(req.status || "PENDING").toUpperCase() !== "PENDING" ? (
                     <td className="px-4 py-4 text-right">
                       <StatusBadge status={String(req.status).toUpperCase()} />
+                    </td>
+                  ) : req.approvalAfterWork && !req.approvalReady ? (
+                    <td className="px-4 py-4 text-right">
+                      <span className="text-[11px] font-semibold text-amber-700">
+                        Completed punch-out is required; review opens the next day.
+                      </span>
                     </td>
                   ) : req.approvalWindowClosed ? (
                     <td className="px-4 py-4 text-right">

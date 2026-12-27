@@ -510,8 +510,8 @@ export const attendanceApi = {
 };
 
 export const dayOffWorkApi = {
-  /** Ask HR or an admin to approve full-day work on a weekly off, holiday or company leave. */
-  request: async (payload: { reasonType: string; note?: string; date?: string }) => {
+  /** Ask for pre-approval, or submit weekly-off hours for review after punching out. */
+  request: async (payload: { reasonType: string; note?: string; date?: string; approvalAfterWork?: boolean }) => {
     const res = await api.post("/attendance/day-off-work", payload);
     return res.data;
   },
