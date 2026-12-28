@@ -88,12 +88,18 @@ jobs:
         env:
           INSTANCE_ID: ${{ vars.ALPHA_INSTANCE_ID }}
           DEPLOY_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
 
-          REMOTE_COMMAND=$(cat <<'REMOTE_SCRIPT'
-          sudo -iu ubuntu env NODE_OPTIONS="--max-old-space-size=2048" /home/ubuntu/bin/deploy-alpha-frontend.sh __DEPLOY_SHA__
+          # The alpha host fetches the private repository itself. Give that one
+          # fetch a short-lived, read-only token from this workflow instead of
+          # relying on credentials persisted on the EC2 instance.
+          GH_BASIC=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$GH_BASIC"
+          REMOTE_COMMAND=$(cat <<REMOTE_SCRIPT
+          sudo -iu ubuntu env NODE_OPTIONS="--max-old-space-size=2048" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $GH_BASIC" /home/ubuntu/bin/deploy-alpha-frontend.sh __DEPLOY_SHA__
           REMOTE_SCRIPT
           )
           REMOTE_COMMAND="${REMOTE_COMMAND//__DEPLOY_SHA__/$DEPLOY_SHA}"
