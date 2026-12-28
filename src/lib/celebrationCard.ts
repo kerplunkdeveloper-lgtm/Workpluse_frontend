@@ -65,6 +65,18 @@ export async function fileToBackground(file: File, orientation: CardOrientation 
   }
 }
 
+/** Converts a browser data URL to a File without issuing a network-style fetch. */
+export function dataUrlToFile(dataUrl: string, filename: string): File {
+  const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(dataUrl);
+  if (!match) throw new Error("That image could not be read.");
+  const mimeType = match[1] || "application/octet-stream";
+  const payload = match[3];
+  const bytes = match[2]
+    ? Uint8Array.from(atob(payload), (character) => character.charCodeAt(0))
+    : new TextEncoder().encode(decodeURIComponent(payload));
+  return new File([bytes], filename, { type: mimeType });
+}
+
 export type CardInput = {
   background: string;
   customBackground?: boolean;
