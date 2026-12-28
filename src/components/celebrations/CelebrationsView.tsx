@@ -20,7 +20,7 @@ import {
   type Moment,
   type MomentKind,
 } from "@/lib/celebrations";
-import { CARD_STYLES, defaultBackground, fileToBackground, overlayCss } from "@/lib/celebrationCard";
+import { CARD_STYLES, dataUrlToFile, defaultBackground, fileToBackground, overlayCss } from "@/lib/celebrationCard";
 import {
   downloadMomentCard,
   emptySaved,
@@ -95,8 +95,7 @@ export default function CelebrationsView() {
           for (const kind of KINDS.map(({ kind }) => kind)) {
             const background = next[kind].background;
             if (background?.startsWith("data:image/")) {
-              const response = await fetch(background);
-              const file = new File([await response.blob()], `${kind.toLowerCase().replace(/\s+/g, "-")}-background.jpg`, { type: response.headers.get("content-type") || "image/jpeg" });
+              const file = dataUrlToFile(background, `${kind.toLowerCase().replace(/\s+/g, "-")}-background.jpg`);
               const uploaded = await celebrationTemplatesApi.uploadBackground(kind, file);
               next[kind] = { ...next[kind], background: (uploaded.data as Saved)[kind].background };
             }
@@ -181,8 +180,7 @@ export default function CelebrationsView() {
     if (!file) return;
     try {
       const dataUrl = await fileToBackground(file, template.orientation);
-      const imageResponse = await fetch(dataUrl);
-      const optimizedFile = new File([await imageResponse.blob()], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" });
+      const optimizedFile = dataUrlToFile(dataUrl, file.name.replace(/\.[^.]+$/, ".jpg"));
       const response = await celebrationTemplatesApi.uploadBackground(editingKind, optimizedFile);
       const next = response.data as Saved;
       setSaved(next);
