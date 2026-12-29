@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AppLayout from "@/components/layout/AppLayout";
 import { aiApi } from "@/lib/api";
-import { callHistoryView, readSettledLoad } from "@/lib/yazhiniLoadState";
+import { actionableProviderSettings, callFormBlocker, callHistoryView, providerConfigurationDetail, readSettledLoad, shouldShowMissingProviderSettings, shouldShowTemporaryBridgeNotice } from "@/lib/yazhiniLoadState";
 import { employeeFilterOptions, filterYazhiniEmployees, type YazhiniEmployee } from "@/lib/yazhiniEmployeeFilter";
 import { useAuth } from "@/context/AuthContext";
 import { AlertTriangle, Check, CheckCircle2, PhoneCall, RefreshCw, Search, ShieldCheck } from "lucide-react";
@@ -33,7 +34,6 @@ function YazhiniDashboard() {
   const historyView = callHistoryView(loading, loadErrors.calls, calls.length);
 
   const load = useCallback(async () => {
-    setLoading(true);
     const [statusResult, employeesResult, callsResult] = await Promise.allSettled([aiApi.yazhiniStatus(), aiApi.yazhiniEmployees(), aiApi.yazhiniCalls()]);
     const errors: { status?: string; employees?: string; calls?: string } = {};
     const statusLoad = readSettledLoad(statusResult, "Could not verify the provider status.");
@@ -54,8 +54,9 @@ function YazhiniDashboard() {
       await aiApi.yazhiniInitiateCall({ employeeId, purpose, employeeConsentAcknowledged: true });
       toast.success("Clocked call request sent.");
       setConsent(false);
+      setLoading(true);
       await load();
-    } catch (error: any) { toast.error(error?.response?.data?.message || "Could not start the call."); }
+    } catch (error: unknown) { toast.error((isAxiosError<{ message?: string }>(error) && error.response?.data?.message) || "Could not start the call."); }
     finally { setSubmitting(false); }
   };
 
@@ -82,17 +83,13 @@ function YazhiniDashboard() {
   };
   const initials = (employee: Employee) => `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
   const FIELD = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-60";
-  const blocker = !canManage ? "Only HR and company admins can start calls."
-    : loadErrors.status ? "Provider status could not be checked."
-    : !status?.canInitiate ? "Live calling is switched off. Complete the setup above."
-    : !employeeId ? "Choose an employee."
-    : !consent ? "Confirm the employee's consent."
-    : "";
+  const blocker = callFormBlocker({ canManage, loading, statusError: Boolean(loadErrors.status), canInitiate: Boolean(status?.canInitiate), employeeSelected: Boolean(employeeId), consented: consent });
+  const actionableMissing = actionableProviderSettings(status?.missing || []);
   const checks = [
-    { name: "Phone provider", ok: Boolean(status?.configured), detail: status?.configured ? "Connected" : "Setup needed" },
-    { name: "Live calling", ok: Boolean(status?.liveCallsEnabled), detail: status?.liveCallsEnabled ? "Switched on" : "Switched off" },
-    { name: "Employee list", ok: !loadErrors.employees, detail: loadErrors.employees ? "Unavailable" : `${employees.length} with a phone number` },
-    { name: "Call history", ok: !loadErrors.calls, detail: loadErrors.calls ? "Unavailable" : "Ready" },
+    { name: "Provider configuration", detail: providerConfigurationDetail(Boolean(status?.configured), status?.missing || []) },
+    { name: "Server live-call switch", detail: status?.liveCallsEnabled ? "On" : "Off" },
+    { name: "Employee list", detail: loadErrors.employees ? "Unavailable" : `${employees.length} with a phone number` },
+    { name: "Call history", detail: loadErrors.calls ? "Unavailable" : "Ready" },
   ];
   const ready = !loading && !loadErrors.status && Boolean(status?.canInitiate);
   const step = (number: number, title: string, done: boolean) => (
@@ -108,26 +105,28 @@ function YazhiniDashboard() {
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300">Voice desk · Tamil and English</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">Clocked voice agent</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">One-off HR support calls. You choose the person and the reason; nothing is called automatically.</p>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">One-off HR support calls. Provider configuration and the server switch describe settings only; they do not report whether calling is available.</p>
+          {/* TEMPORARY: remove this notice when the backend hard deny is lifted. */}
+          {shouldShowTemporaryBridgeNotice({ statusAvailable: Boolean(status), loading, statusError: Boolean(loadErrors.status), canInitiate: Boolean(status?.canInitiate) }) && <p className="mt-2 max-w-xl text-xs leading-5 text-amber-200">Current backend limitation: secure per-call binding has not been verified, so outbound calling is temporarily unavailable.</p>}
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-semibold text-white ring-1 ring-white/15 hover:bg-white/15"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</button>
+        <button type="button" onClick={() => { setLoading(true); void load(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-semibold text-white ring-1 ring-white/15 hover:bg-white/15"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</button>
       </div>
 
-      <section aria-label="Calling readiness" className="mt-6 border-t border-white/10 pt-5">
+      <section aria-label="Call availability and configuration" className="mt-6 border-t border-white/10 pt-5">
         <div className="flex items-start gap-3">
           {ready ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" /> : <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />}
           <div>
-            <h2 className="text-sm font-semibold text-white">{loading ? "Checking setup…" : loadErrors.status ? "Provider status could not be checked" : ready ? "Ready to call" : "Live calling is disabled"}</h2>
-            <p className="text-xs text-slate-300">{loadErrors.status || (ready ? "Each call still needs HR to confirm consent." : "No employee will be contacted until setup is complete.")}</p>
+            <h2 className="text-sm font-semibold text-white">{loading ? "Checking call availability…" : loadErrors.status ? "Provider status could not be checked" : ready ? "Ready to call" : "Calling is currently unavailable"}</h2>
+            <p className="text-xs text-slate-300">{loadErrors.status || (ready ? "Each call still needs HR to confirm consent." : "Configuration indicators do not mean calling is available.")}</p>
           </div>
         </div>
         {!loading && !loadErrors.status && <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {checks.map((check) => <li key={check.name} className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/10">
-            <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${check.ok ? "bg-emerald-400" : "bg-amber-400"}`} />
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400" />
             <span className="min-w-0"><span className="block text-sm font-semibold text-white">{check.name}</span><span className="block text-xs text-slate-300">{check.detail}</span></span>
           </li>)}
         </ul>}
-        {status && !status.configured && <details className="mt-3 text-xs text-slate-300"><summary className="cursor-pointer font-semibold">Technical details for your server operator</summary><p className="mt-2 break-words">Missing settings: {status.missing?.join(", ")}</p></details>}
+        {shouldShowMissingProviderSettings({ statusAvailable: Boolean(status), loading, statusError: Boolean(loadErrors.status), configured: Boolean(status?.configured), missingCount: actionableMissing.length }) && <details className="mt-3 text-xs text-slate-300"><summary className="cursor-pointer font-semibold">Technical details for your server operator</summary><p className="mt-2 break-words">Missing settings: {actionableMissing.join(", ")}</p></details>}
       </section>
     </header>
 
@@ -184,7 +183,7 @@ function YazhiniDashboard() {
             {step(3, "Review and call", consent)}
             <div className="rounded-2xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200/70">
               <p className="text-slate-600">{selected ? <><strong className="text-slate-950">{fullName(selected)}</strong> · {purposeTitle(purpose)}</> : "No employee chosen yet."}</p>
-              <p className="mt-2 text-xs font-semibold text-slate-500">The agent can see</p>
+              <p className="mt-2 text-xs font-semibold text-slate-500">Information the agent would receive if call context were enabled</p>
               <p className="mt-1 flex flex-wrap gap-1.5">{purposeInfo.shares.map((item) => <span key={item} className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">{item}</span>)}</p>
             </div>
             {recent && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">This person was already called in the last 24 hours ({purposeTitle(recent.purpose)}, {recent.status.replaceAll("_", " ").toLowerCase()}). Check before calling again.</p>}
@@ -198,7 +197,7 @@ function YazhiniDashboard() {
       <CallHistory calls={calls} view={historyView} error={loadErrors.calls} onCallAgain={callAgain} />
     </div>
 
-    <p className="flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />Clocked records a missing-punch reason only through its outcome tool. It cannot approve leave, change attendance, alter salary or apply penalties.</p>
+    <p className="flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />Call outcome capture is currently unavailable. Clocked cannot approve leave, change attendance, alter salary or apply penalties.</p>
   </main></AppLayout></ProtectedRoute>;
 }
 

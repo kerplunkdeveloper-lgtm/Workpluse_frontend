@@ -22,6 +22,7 @@ import Modal from "@/components/ui/Modal";
 import { confirmDialog } from "@/components/ui/confirmDialog";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import OffboardingCommandCenter from "./OffboardingCommandCenter";
+import RejoinedEmployees from "./RejoinedEmployees";
 
 /** With an exitId the view is the full exit case page (/offboarding/<exitId>); without it, the exits list. */
 export default function OffboardingView({ exitId: pageExitId, initialTab }: { exitId?: string; initialTab?: string } = {}) {
@@ -543,6 +544,7 @@ export default function OffboardingView({ exitId: pageExitId, initialTab }: { ex
         onInitiate={() => setInitiateModalOpen(true)}
         onOpenExit={(exitId, tab) => router.push(`/offboarding/${exitId}${tab ? `?tab=${tab}` : ""}`)}
       />}
+      {!pageMode && isAdmin && <RejoinedEmployees />}
       {pageMode && !selectedExit && (
         <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           {pageLoaded ? "This exit case could not be found." : "Loading exit case…"}

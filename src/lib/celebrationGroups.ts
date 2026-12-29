@@ -14,6 +14,10 @@ export type Notice = {
   expiresAt?: string | null;
   createdAt: string;
   createdByUserId?: string | null;
+  likeCount?: number;
+  likedByMe?: boolean;
+  likers?: { userId: string; name: string; photoUrl: string | null }[];
+  commentCount?: number;
 };
 
 export type Celebrant = { name: string; years?: number; postedAt: string };

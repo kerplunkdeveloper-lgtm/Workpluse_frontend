@@ -1171,7 +1171,15 @@ export const companyRequestsApi = {
   setBudget: async (monthlyBudget: number | string) => (await api.put("/company-requests/settings/budget", { monthlyBudget })).data,
 };
 
+export type PostPerson = { userId: string; name: string; photoUrl: string | null };
+export type PostComment = { id: string; announcementId: string; body: string; createdAt: string; author: PostPerson; canDelete: boolean };
+
 export const announcementsApi = {
+  likes: async (id: string) => (await api.get(`/announcements/${id}/likes`)).data,
+  setLike: async (id: string, liked: boolean) => (await api.put(`/announcements/${id}/like`, { liked })).data,
+  comments: async (id: string) => (await api.get(`/announcements/${id}/comments`)).data,
+  addComment: async (id: string, body: string) => (await api.post(`/announcements/${id}/comments`, { body })).data,
+  removeComment: async (id: string, commentId: string) => (await api.delete(`/announcements/${id}/comments/${commentId}`)).data,
   list: async () => {
     const res = await api.get("/announcements");
     return res.data;
@@ -2189,6 +2197,10 @@ export const offboardingApi = {
   },
   rehire: async (id: string, payload: { email?: string; designation?: string; expectedJoinDate: string; proposedGrossMonthly: number }) => {
     const res = await api.post(`/offboarding/${id}/rehire`, payload);
+    return res.data;
+  },
+  rehires: async () => {
+    const res = await api.get("/offboarding/rehires");
     return res.data;
   },
   getDocument: async (id: string, docType: string) => {

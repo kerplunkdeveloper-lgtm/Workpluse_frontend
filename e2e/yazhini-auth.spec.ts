@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test';
+test.use({ serviceWorkers: 'block' });
+
+test('Yazhini redirects unauthenticated users', async ({ page }) => {
+    await page.route((url) => url.origin !== 'http://127.0.0.1:3000' || !(['/yazhini', '/login'].includes(url.pathname) || url.pathname.startsWith('/_next/')), (route) => route.abort());
+    await page.goto('/yazhini');
+    await expect(page).toHaveURL(/\/login(?:[?#]|$)/);
+});
+
+test('synthetic HR sees calling unavailable while status denies initiation', async ({ page }) => {
+    const requests: string[] = [];
+    await page.addInitScript(() => localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh'));
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (url.pathname.startsWith('/api/')) requests.push(method + ' ' + url.pathname);
+        if (method === 'POST' && url.pathname === '/api/auth/refresh') return route.fulfill({ json: { success: true, data: { accessToken: 'synthetic-access' } } });
+        if (method === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: { id: 'synthetic-hr', role: 'HR', firstName: 'Test', lastName: 'HR' } } });
+        if (method === 'GET' && url.pathname === '/api/ai/yazhini/status') return route.fulfill({ json: { data: { configured: false, liveCallsEnabled: false, canInitiate: false, missing: [] } } });
+        if (method === 'GET' && ['/api/ai/yazhini/employees', '/api/ai/yazhini/calls'].includes(url.pathname)) return route.fulfill({ json: { data: [] } });
+        if (method === 'GET' && (url.pathname === '/yazhini' || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico')) return route.continue();
+        return route.abort();
+    });
+    await page.goto('/yazhini');
+    await expect(page.locator('#yazhini-blocker')).toHaveText('Calling is currently unavailable.');
+    await expect(page.getByRole('button', { name: 'Call with Clocked' })).toBeDisabled();
+    expect(requests).toContain('GET /api/ai/yazhini/status');
+    expect(requests.filter((request) => request.startsWith('POST /api/ai/yazhini/'))).toEqual([]);
+
+});
+
+test('synthetic consent gates a mocked call request', async ({ page }) => {
+    const posts: unknown[] = [];
+    await page.addInitScript(() => localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh'));
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (method === 'POST' && url.pathname === '/api/auth/refresh') return route.fulfill({ json: { success: true, data: { accessToken: 'synthetic-access' } } });
+        if (method === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: { id: 'synthetic-hr', role: 'HR', firstName: 'Test', lastName: 'HR' } } });
+        if (method === 'GET' && url.pathname === '/api/ai/yazhini/status') return route.fulfill({ json: { data: { configured: true, liveCallsEnabled: true, canInitiate: true, missing: [] } } });
+        if (method === 'GET' && url.pathname === '/api/ai/yazhini/employees') return route.fulfill({ json: { data: [{ id: 'synthetic-employee', firstName: 'Test', lastName: 'Employee', phone: '0000000000' }] } });
+        if (method === 'GET' && url.pathname === '/api/ai/yazhini/calls') return route.fulfill({ json: { data: [] } });
+        if (method === 'POST' && url.pathname.startsWith('/api/ai/yazhini/')) { posts.push(route.request().postDataJSON()); return route.fulfill({ json: { success: true, data: {} } }); }
+        if (method === 'GET' && (url.pathname === '/yazhini' || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico')) return route.continue();
+        return route.abort();
+    });
+    await page.goto('/yazhini');
+    const callButton = page.getByRole('button', { name: 'Call with Clocked' });
+    await expect(callButton).toBeDisabled();
+    await page.locator('#new-call').getByRole('button', { name: /Test Employee/ }).click();
+    await expect(callButton).toBeDisabled();
+    await page.locator('#new-call').getByRole('checkbox').check();
+    await expect(callButton).toBeEnabled();
+    await callButton.click();
+    await expect.poll(() => posts).toEqual([{ employeeId: 'synthetic-employee', purpose: 'MISSING_PUNCH', employeeConsentAcknowledged: true }]);
+    await expect(page.locator('#new-call').getByRole('checkbox')).not.toBeChecked();
+});
