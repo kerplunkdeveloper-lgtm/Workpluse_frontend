@@ -2345,3 +2345,10 @@ table, .type-kpi { font-variant-numeric: tabular-nums; }
   .wp-dialog-backdrop, .wp-dialog-in, .wp-dialog-icon::after, .wp-mode-pop, .wp-mode-lift, .wp-success-card, .wp-success-disc, .wp-success-ring, .wp-success-rise, .wp-success-bar { animation: none !important; }
   .wp-success-check path { animation: none !important; stroke-dashoffset: 0; }
 }
+
+/* Notice board likes: the heart pops on tap and bursts over the post on double-tap. */
+@keyframes wp-heart-pop { 0% { transform: scale(0.6); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes wp-heart-burst { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
+.wp-heart-pop { animation: wp-heart-pop 0.35s ease-out; }
+.wp-heart-burst { opacity: 0; animation: wp-heart-burst 0.85s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wp-heart-pop, .wp-heart-burst { animation: none; } }

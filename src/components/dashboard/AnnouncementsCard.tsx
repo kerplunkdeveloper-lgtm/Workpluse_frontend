@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import Modal from "@/components/ui/Modal";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import CelebrationBanner from "@/components/dashboard/CelebrationBanner";
+import PostSocial from "@/components/dashboard/PostSocial";
 import CelebrationGroupBanner from "@/components/dashboard/CelebrationGroupBanner";
 import { groupNotices, momentsFor, type CelebrationEntry, type Notice as Announcement } from "@/lib/celebrationGroups";
 import { buildMoments, buildNewJoinerMoments, type CelebrationPerson } from "@/lib/celebrations";
@@ -19,6 +20,9 @@ const INPUT =
   "w-full rounded-xl bg-white px-3 py-2.5 text-sm text-slate-900 ring-1 ring-slate-200 placeholder:text-slate-400 transition hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500";
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_IMAGE_MB = 5;
+// The board shows images full width and at most 384px tall, so a wide banner fills it without side gaps.
+const IDEAL_WIDTH = 1600;
+const IDEAL_HEIGHT = 450;
 const errorOf = (err: any, fallback: string) => err?.response?.data?.message || err?.message || fallback;
 
 const when = (iso: string) =>
@@ -157,7 +161,7 @@ export default function AnnouncementsCard() {
     const people = moments.length === 1 ? moments[0].name : `${moments.length} people`;
     return (
       <li key={entry.key} className={`wp-dark-surface ${surface(entry.pinned, entry.isExpired)}`}>
-        <div className="relative">
+        <PostSocial items={entry.items} me={user?.id} celebration onChanged={() => void load()}>
           {moments.length === 1 ? (
             <CelebrationBanner moment={moments[0]} template={templates[entry.kind]} companyName={companyName} logoUrl={logoUrl} />
           ) : (
@@ -168,7 +172,7 @@ export default function AnnouncementsCard() {
               {actions(entry.items, entry.pinned, `Delete the ${entry.kind.toLowerCase()} card for ${people}? This cannot be undone.`, "bg-white/85 text-slate-500 backdrop-blur hover:bg-white")}
             </div>
           )}
-        </div>
+        </PostSocial>
         <p className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[11px] text-slate-400 sm:px-5">
           {entry.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
           <span>{posted(entry.items[0])}</span>
@@ -206,8 +210,9 @@ export default function AnnouncementsCard() {
             const { item } = entry;
             const editable = mayChange([item]);
             return (
-              <li key={entry.key} className={`relative p-4 sm:p-5 ${surface(item.pinned, item.isExpired)}`}>
-                <div className={`min-w-0 ${editable ? "pr-16" : ""}`}>
+              <li key={entry.key} className={`relative ${surface(item.pinned, item.isExpired)}`}>
+                <PostSocial items={[item]} me={user?.id} onChanged={() => void load()}>
+                <div className={`min-w-0 p-4 sm:p-5 ${editable ? "pr-16" : ""}`}>
                   <p className="flex flex-wrap items-center gap-2 break-words text-sm font-semibold text-slate-950">
                     {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
                     <span className="min-w-0 break-words">{item.title}</span>
@@ -217,6 +222,7 @@ export default function AnnouncementsCard() {
                   {item.imageUrl && <AuthenticatedImage src={item.imageUrl} alt={item.title} className="mt-3 max-h-96 w-full rounded-xl bg-white object-contain ring-1 ring-slate-200" />}
                   <p className="mt-2 text-[11px] text-slate-400">{posted(item)}</p>
                 </div>
+                </PostSocial>
                 {editable && (
                   <div className="absolute right-3 top-3 flex items-center gap-1">
                     {actions([item], item.pinned, `Delete "${item.title}"? This cannot be undone.`, "text-slate-400 hover:bg-white")}
@@ -247,10 +253,26 @@ export default function AnnouncementsCard() {
   );
 }
 
+/** Tells the author how the chosen image will look. A different size can still be posted. */
+function SizeCheck({ width, height }: { width: number; height: number }) {
+  const ratio = width / height / (IDEAL_WIDTH / IDEAL_HEIGHT);
+  const problem =
+    ratio < 0.85 ? "too tall, so it will show with empty space on the sides"
+    : ratio > 1.15 ? "very wide, so it will look short and small on phones"
+    : width < 1200 ? "small, so it may look blurry"
+    : "";
+  return (
+    <span role="status" className={`block rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${problem ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>
+      Your image is {width} × {height} px: {problem || "good fit"}.
+    </span>
+  );
+}
+
 function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const [form, setForm] = useState({ title: "", body: "", expiresAt: "", pinned: false, notify: true });
   const [saving, setSaving] = useState(false);
   const [image, setImage] = useState<File | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const preview = useMemo(() => (image ? URL.createObjectURL(image) : ""), [image]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -260,6 +282,7 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
     if (!file) return;
     if (!IMAGE_TYPES.includes(file.type)) return void toast.error("Choose a JPG, PNG, WEBP or GIF image.");
     if (file.size > MAX_IMAGE_MB * 1024 * 1024) return void toast.error(`Image must be ${MAX_IMAGE_MB} MB or smaller.`);
+    setSize(null);
     setImage(file);
   };
 
@@ -318,7 +341,7 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
           {image ? (
             <div className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="Selected image preview" className="max-h-48 w-full rounded-xl bg-slate-50 object-contain ring-1 ring-slate-200" />
+              <img src={preview} alt="Selected image preview" onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} className="max-h-48 w-full rounded-xl bg-slate-50 object-contain ring-1 ring-slate-200" />
               <button type="button" onClick={() => setImage(null)} aria-label="Remove image" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-500 shadow hover:text-rose-600"><X className="h-4 w-4" /></button>
             </div>
           ) : (
@@ -327,7 +350,11 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
               <input type="file" accept={IMAGE_TYPES.join(",")} onChange={pickImage} className="sr-only" />
             </label>
           )}
+          <span className="block text-[11px] text-slate-500">
+            Best size: <b className="font-semibold text-slate-700">{IDEAL_WIDTH} × {IDEAL_HEIGHT} px</b> (wide banner). Keep text near the centre and large enough to read on a phone.
+          </span>
           <span className="block text-[11px] text-slate-400">JPG, PNG, WEBP or GIF, up to {MAX_IMAGE_MB} MB.</span>
+          {image && size && <SizeCheck {...size} />}
         </div>
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-slate-600">Show until (optional)</span>
