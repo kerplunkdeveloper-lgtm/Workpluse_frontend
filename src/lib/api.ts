@@ -1408,6 +1408,9 @@ export const aiApi = {
   yazhiniCalls: async () => (await api.get("/ai/yazhini/calls", { skipGlobalError: true })).data?.data || [],
   yazhiniEmployees: async () => (await api.get("/ai/yazhini/employees", { skipGlobalError: true })).data?.data || [],
   yazhiniInitiateCall: async (body: { employeeId: string; purpose: string; employeeConsentAcknowledged: boolean }) => (await api.post("/ai/yazhini/calls", body, { skipGlobalError: true })).data?.data,
+  yazhiniIdentityPending: async () => (await api.get("/ai/yazhini/identity/pending", { skipGlobalError: true })).data?.data || [],
+  yazhiniRequestOtp: async (callId: string) => (await api.post(`/ai/yazhini/identity/${encodeURIComponent(callId)}/otp`, {}, { skipGlobalError: true })).data?.data,
+  yazhiniVerifyOtp: async (callId: string, otp: string) => (await api.post(`/ai/yazhini/identity/${encodeURIComponent(callId)}/verify`, { otp }, { skipGlobalError: true })).data?.data,
 };
 
 export const biometricApi = {
@@ -2307,6 +2310,7 @@ export const orgChartApi = {
   update: async (id: string, payload: any) => (await api.put(`/org-chart/${id}`, payload)).data,
   remove: async (id: string) => (await api.delete(`/org-chart/${id}`)).data,
   updateMember: async (memberId: string, payload: { label: string | null }) => (await api.patch(`/org-chart/members/${memberId}`, payload)).data,
+  autoArrange: async () => (await api.post("/org-chart/auto-arrange")).data,
   history: async (params?: { nodeId?: string; employeeId?: string; limit?: number }) => (await api.get("/org-chart/history", { params })).data,
   transfer: async (payload: { fromEmployeeId: string; toEmployeeId: string; mode: "ACTING" | "PERMANENT"; reason?: string }) => (await api.post("/org-chart/transfer", payload)).data,
 };

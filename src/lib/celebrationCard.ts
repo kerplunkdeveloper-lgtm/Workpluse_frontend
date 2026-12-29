@@ -1,4 +1,5 @@
 import { royalLayout, ROYAL, royalNameSize, royalScript, royalShowsKindLine, royalTitle, royalTitleSize } from "./royalPortrait";
+import { drawDesign, isDesign } from "./celebrationDesigns";
 /** Card look shared by the on-screen preview and the PNG export. */
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
@@ -15,8 +16,15 @@ export const CARD_STYLES = [
   { id: "sunrise", name: "Warm sunrise", overlay: ["rgba(249,115,22,0.35)", "rgba(190,18,60,0.70)"] },
   { id: "midnight", name: "Midnight", overlay: ["rgba(2,6,23,0.55)", "rgba(2,6,23,0.88)"] },
   { id: "royalPortrait", name: "Royal portrait", overlay: ["rgba(5,25,190,0.02)", "rgba(3,12,105,0.04)"] },
+  { id: "royalLandscape", name: "Royal landscape", overlay: ["rgba(5,25,190,0.02)", "rgba(3,12,105,0.04)"] },
+  { id: "elegant", name: "Elegant gold", overlay: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] },
+  { id: "confetti", name: "Confetti", overlay: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] },
 ] as const;
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
+
+/** Royal layouts are drawn for one orientation only; every other style works in both. */
+export const styleFits = (id: CardStyleId, orientation: CardOrientation) =>
+  id === "royalPortrait" ? orientation === "portrait" : id === "royalLandscape" ? orientation === "landscape" : true;
 
 export const defaultBackground = (kind: "Birthday" | "Work anniversary" | "New joiner") =>
   kind === "Birthday" ? "/celebrations/birthday-v2.webp" : kind === "New joiner" ? "/celebrations/welcome.svg" : "/celebrations/anniversary-v2.webp";
@@ -282,6 +290,11 @@ async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasE
     input.logoUrl && (allowRemote || !isRemote(input.logoUrl)) ? loadImage(input.logoUrl) : null,
     input.photoUrl && (allowRemote || !isRemote(input.photoUrl)) ? loadImage(input.photoUrl) : null,
   ]);
+  if (isDesign(input.styleId)) {
+    drawDesign(context, input.styleId, width, height, { ...input, announcement: input.variant === "announcement" }, logo, photo);
+    return canvas;
+  }
+
   const portrait = input.orientation === "portrait";
   const announcement = input.variant === "announcement";
   const royalPortrait = portrait && input.styleId === "royalPortrait";

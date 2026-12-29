@@ -1,5 +1,5 @@
 import { resolveImageForCanvas } from "@/components/ui/AuthenticatedImage";
-import { CARD_STYLES, defaultBackground, renderCardPng, type CardOrientation, type CardStyleId } from "./celebrationCard";
+import { CARD_STYLES, defaultBackground, renderCardPng, styleFits, type CardOrientation, type CardStyleId } from "./celebrationCard";
 import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKind } from "./celebrations";
 
  
@@ -22,8 +22,8 @@ function cleanTemplate(value: unknown): Template {
   const orientation = raw.orientation === "portrait" ? "portrait" : "landscape";
   const royal = raw.styleId === "royalPortrait" && orientation === "portrait";
   return {
-    // Royal portrait is a portrait-only style: it is kept for portrait cards and dropped for landscape ones.
-    styleId: CARD_STYLES.some((s) => s.id === raw.styleId && (s.id !== "royalPortrait" || orientation === "portrait")) ? (raw.styleId as CardStyleId) : "default",
+    // A royal style saved against the other orientation is dropped.
+    styleId: CARD_STYLES.some((s) => s.id === raw.styleId && styleFits(s.id, orientation)) ? (raw.styleId as CardStyleId) : "default",
     background: typeof raw.background === "string" ? raw.background : null,
     orientation,
     // WhatsApp-status size exists only for the Royal portrait layout.

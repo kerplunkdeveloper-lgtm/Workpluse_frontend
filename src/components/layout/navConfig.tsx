@@ -62,6 +62,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Attendance", href: "/attendance", icon: Clock, hint: "Review attendance, punches, and timesheets", keywords: ["punch", "clock", "timesheet"], roles: [...COMPANY_ADMIN_ROLES, "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"] },
       { label: "Leaves", href: "/leaves", icon: CalendarDays, hint: "Apply for leave, complete travel claims, and review your time-off history", keywords: ["leave", "vacation", "time off", "shoot", "travel allowance"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "HR", "EMPLOYEE"] },
       { label: "Chat", href: "/chat", icon: MessageSquare, hint: "Company communication and announcements", keywords: ["message", "inbox"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"], badge: "Live", badgeColor: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
+      { label: "Verify Yazhini call", href: "/yazhini/verify", icon: ShieldCheck, hint: "Verify your identity for a Clocked HR voice call", keywords: ["Yazhini", "OTP", "voice", "call verification"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"] },
     ],
   },
   {

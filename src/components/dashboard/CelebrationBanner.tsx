@@ -26,7 +26,7 @@ export function BannerShell({
   children: React.ReactNode;
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const royal = template.orientation === "portrait" && template.styleId === "royalPortrait";
+  const royal = template.styleId === "royalPortrait" || template.styleId === "royalLandscape";
   const artwork = template.background || defaultBackground(kind);
 
   return (
