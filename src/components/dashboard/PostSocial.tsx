@@ -105,8 +105,13 @@ export default function PostSocial({ items, me, celebration, onChanged, children
     }
   };
 
-  const doubleTap = (event: React.MouseEvent) => {
+  // Counted from plain clicks: phones do not fire dblclick reliably.
+  const lastTap = useRef(0);
+  const tap = (event: React.MouseEvent) => {
     if ((event.target as HTMLElement).closest("button, a, input")) return;
+    const second = event.timeStamp - lastTap.current < 350;
+    lastTap.current = second ? 0 : event.timeStamp;
+    if (!second) return;
     window.getSelection()?.removeAllRanges();
     setBurst((n) => n + 1);
     void setLike(true);
@@ -155,7 +160,7 @@ export default function PostSocial({ items, me, celebration, onChanged, children
 
   return (
     <>
-      <div className="relative" onDoubleClick={doubleTap}>
+      <div className="relative touch-manipulation select-none" onClick={tap}>
         {children}
         {burst > 0 && (
           <span key={burst} aria-hidden="true" className="wp-heart-burst pointer-events-none absolute inset-0 z-20 grid place-items-center">

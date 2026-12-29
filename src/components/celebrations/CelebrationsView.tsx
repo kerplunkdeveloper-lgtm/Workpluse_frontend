@@ -20,7 +20,9 @@ import {
   type Moment,
   type MomentKind,
 } from "@/lib/celebrations";
-import { CARD_STYLES, dataUrlToFile, defaultBackground, fileToBackground, overlayCss } from "@/lib/celebrationCard";
+import { CARD_STYLES, dataUrlToFile, defaultBackground, fileToBackground, overlayCss, styleFits } from "@/lib/celebrationCard";
+import { isDesign } from "@/lib/celebrationDesigns";
+import DesignedCard from "@/components/celebrations/DesignedCard";
 import {
   downloadMomentCard,
   emptySaved,
@@ -164,6 +166,7 @@ export default function CelebrationsView() {
   const isAnnouncementTemplate = template.variant === "announcement";
   const background = template.background || defaultBackground(editingKind);
   const isRoyalPortrait = isPortraitTemplate && template.styleId === "royalPortrait";
+  const designed = isDesign(template.styleId);
   const firstOfKind = (kind: Kind) => moments.find((m) => m.kind === kind);
   /** Copies this occasion's look to the other two, so a company can use one design everywhere. */
   const useSameForAll = () => {
@@ -352,8 +355,10 @@ export default function CelebrationsView() {
               </div>
 
               <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-900/10">
-                <div className={`relative mx-auto w-full ${isPortraitTemplate ? "max-w-[380px]" : "max-w-[760px]"}`} style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? (isRoyalPortrait && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
-                  {isRoyalPortrait ? (
+                <div className={`relative mx-auto w-full ${isPortraitTemplate ? "max-w-[380px]" : "max-w-[760px]"}`} style={{ containerType: "inline-size", aspectRatio: template.orientation === "portrait" ? (isRoyalPortrait && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait || designed ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
+                  {designed ? (
+                    <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel, name: selected.name, subtitle, message: isAnnouncementTemplate ? "" : message, companyName, dateLabel: momentWhen(selected), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(selected.name) }} />
+                  ) : isRoyalPortrait ? (
                     <RoyalPortraitCard kindLabel={kindLabel} name={selected.name} subtitle={subtitle} message={message} dateLabel={selected ? momentWhen(selected) : ""} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(selected.name)} announcement={isAnnouncementTemplate} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed((p) => ({ ...p, [selected.id]: true }))} />
                   ) : (
                   <>
@@ -403,7 +408,7 @@ export default function CelebrationsView() {
                   </p>
                   <p className="mb-2 text-xs font-bold text-slate-700">Card style</p>
                   <div className="flex flex-wrap gap-2">
-                    {CARD_STYLES.filter((s) => s.id !== "royalPortrait" || isPortraitTemplate).map((s) => (
+                    {CARD_STYLES.filter((s) => styleFits(s.id, template.orientation)).map((s) => (
                       <button key={s.id} onClick={() => updateTemplate(editingKind, { styleId: s.id })} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${template.styleId === s.id ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600 hover:border-indigo-200"}`}>{s.name}</button>
                     ))}
                   </div>
@@ -416,10 +421,10 @@ export default function CelebrationsView() {
                         aria-pressed={template.orientation === orientation}
                         onClick={() => {
                           if (template.orientation === orientation) return;
-                          // Royal portrait only exists for portrait cards: pick it on the way in, drop it on the way out.
+                          // Royal has one layout per orientation, so switching keeps the same look.
                           const styleId = orientation === "portrait"
-                            ? "royalPortrait"
-                            : template.styleId === "royalPortrait" ? "default" : template.styleId;
+                            ? template.styleId === "elegant" || template.styleId === "confetti" ? template.styleId : "royalPortrait"
+                            : template.styleId === "royalPortrait" ? "royalLandscape" : template.styleId;
                           updateTemplate(editingKind, { orientation, styleId });
                         }}
                         className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${template.orientation === orientation ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600 hover:border-indigo-200"}`}
@@ -461,7 +466,7 @@ export default function CelebrationsView() {
                     <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => void onUpload(e.target.files?.[0])} />
                   </div>
                   <p className="mt-2 text-[11px] leading-4 text-slate-400">
-                    {template.background ? "Using your custom background." : "Using the default background."} Remembered in this browser.
+                    {designed || isRoyalPortrait ? "This design has its own artwork. Choose Brand default, Warm sunrise or Midnight to use an uploaded background." : template.background ? "Using your custom background." : "Using the default background."}
                   </p>
                   <button onClick={useSameForAll} className="mt-3 text-[11px] font-bold text-indigo-600 hover:underline">
                     Use this style and background for the other card types too

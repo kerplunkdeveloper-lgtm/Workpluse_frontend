@@ -3,7 +3,9 @@
 import { useState } from "react";
 import RoyalPortraitCard from "@/components/celebrations/RoyalPortraitCard";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
+import DesignedCard from "@/components/celebrations/DesignedCard";
 import { defaultBackground, overlayCss } from "@/lib/celebrationCard";
+import { isDesign } from "@/lib/celebrationDesigns";
 import { momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { defaultMessage, momentWhen, personInitials, type Moment } from "@/lib/celebrations";
 
@@ -24,6 +26,7 @@ export default function CelebrationCardPreview({
   const portrait = template.orientation === "portrait";
   const announcement = template.variant === "announcement";
   const royal = portrait && template.styleId === "royalPortrait";
+  const designed = isDesign(template.styleId);
   const background = template.background || defaultBackground(moment.kind);
   const subtitle = momentSubtitle(moment);
   const photoUrl = photoFailed ? null : moment.person.photoUrl;
@@ -37,13 +40,15 @@ export default function CelebrationCardPreview({
           containerType: "inline-size",
           aspectRatio: portrait ? (royal && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630",
           backgroundColor: royal ? "#071bc4" : undefined,
-          backgroundImage: royal ? undefined : `url(${background})`,
+          backgroundImage: royal || designed ? undefined : `url(${background})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
           fontFamily: '"Segoe UI", system-ui, sans-serif',
         }}
       >
-        {royal ? (
+        {designed ? (
+          <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: announcement ? "" : defaultMessage(moment, companyName), companyName, dateLabel: momentWhen(moment), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(moment.name) }} />
+        ) : royal ? (
           <RoyalPortraitCard kindLabel={momentKindLabel(moment)} name={moment.name} subtitle={subtitle} message={defaultMessage(moment, companyName)} dateLabel={momentWhen(moment)} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(moment.name)} announcement={announcement} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed(true)} />
         ) : (
         <>

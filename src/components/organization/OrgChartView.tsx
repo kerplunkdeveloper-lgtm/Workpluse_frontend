@@ -530,6 +530,23 @@ export default function OrgChartView() {
     }
   };
 
+  // New joiners are placed by the server; this catches up people who were hired before.
+  const autoArrange = async () => {
+    if (!window.confirm("Add everyone who is not on the chart yet, under their department? People already on the chart are not moved.")) return;
+    setSaving(true);
+    try {
+      const { added, withoutDepartment, chartFull } = (await orgChartApi.autoArrange()).data;
+      toast.success(added ? `Added ${added} ${added === 1 ? "person" : "people"} to the chart.` : "Nobody new to add.");
+      if (withoutDepartment) toast.warning(`${withoutDepartment} without a department. Set it in their profile.`);
+      if (chartFull) toast.warning(`The chart is full, so ${chartFull} could not be added.`);
+      await load();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Could not arrange the chart.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // A starter layout so a new company is not faced with a blank page. Editable like any other box.
   const addSample = async () => {
     setSaving(true);
@@ -678,6 +695,10 @@ export default function OrgChartView() {
               <button type="button" onClick={() => { setShowHistory(true); void loadHistory(); }} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600">
                 <History className="h-4 w-4" />
                 History
+              </button>
+              <button type="button" disabled={saving} onClick={() => void autoArrange()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-60">
+                <Sparkles className="h-4 w-4" />
+                Add by department
               </button>
               <button
                 type="button"
