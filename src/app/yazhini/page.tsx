@@ -8,16 +8,18 @@ import { aiApi } from "@/lib/api";
 import { actionableProviderSettings, callFormBlocker, callHistoryView, providerConfigurationDetail, readSettledLoad, shouldShowMissingProviderSettings, shouldShowTemporaryBridgeNotice } from "@/lib/yazhiniLoadState";
 import { employeeFilterOptions, filterYazhiniEmployees, type YazhiniEmployee } from "@/lib/yazhiniEmployeeFilter";
 import { useAuth } from "@/context/AuthContext";
+import { VOICE_VERIFY_ENABLED } from "@/lib/features";
 import { AlertTriangle, Check, CheckCircle2, PhoneCall, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import CallHistory from "@/components/yazhini/CallHistory";
 import CallInsights from "@/components/yazhini/CallInsights";
+import IdentityVerification from "@/components/yazhini/IdentityVerification";
 import { PURPOSES, purposeTitle, recentCallTo, type CallRecord } from "@/lib/yazhiniAnalytics";
 import { toast } from "sonner";
 
 type AgentStatus = { configured: boolean; liveCallsEnabled: boolean; canInitiate: boolean; missing: string[]; recurringCallsEnabled: boolean; supportedPurposes: string[] };
 type Employee = YazhiniEmployee;
-function YazhiniDashboard() {
-  const { role } = useAuth();
+// Rendered for HR and company admins only.
+function VoiceDesk() {
   const [status, setStatus] = useState<AgentStatus>();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [calls, setCalls] = useState<CallRecord[]>([]);
@@ -30,7 +32,6 @@ function YazhiniDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<{ status?: string; employees?: string; calls?: string }>({});
   const [submitting, setSubmitting] = useState(false);
-  const canManage = ["HR", "COMPANY_ADMIN", "SUPER_ADMIN"].includes(String(role));
   const historyView = callHistoryView(loading, loadErrors.calls, calls.length);
 
   const load = useCallback(async () => {
@@ -83,7 +84,7 @@ function YazhiniDashboard() {
   };
   const initials = (employee: Employee) => `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
   const FIELD = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-60";
-  const blocker = callFormBlocker({ canManage, loading, statusError: Boolean(loadErrors.status), canInitiate: Boolean(status?.canInitiate), employeeSelected: Boolean(employeeId), consented: consent });
+  const blocker = callFormBlocker({ canManage: true, loading, statusError: Boolean(loadErrors.status), canInitiate: Boolean(status?.canInitiate), employeeSelected: Boolean(employeeId), consented: consent });
   const actionableMissing = actionableProviderSettings(status?.missing || []);
   const checks = [
     { name: "Provider configuration", detail: providerConfigurationDetail(Boolean(status?.configured), status?.missing || []) },
@@ -99,7 +100,7 @@ function YazhiniDashboard() {
     </span>
   );
 
-  return <ProtectedRoute><AppLayout><main className="mx-auto w-full max-w-[1320px] space-y-5 pb-10">
+  return <>
     <header className="wp-dark-surface overflow-hidden rounded-[28px] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -129,6 +130,8 @@ function YazhiniDashboard() {
         {shouldShowMissingProviderSettings({ statusAvailable: Boolean(status), loading, statusError: Boolean(loadErrors.status), configured: Boolean(status?.configured), missingCount: actionableMissing.length }) && <details className="mt-3 text-xs text-slate-300"><summary className="cursor-pointer font-semibold">Technical details for your server operator</summary><p className="mt-2 break-words">Missing settings: {actionableMissing.join(", ")}</p></details>}
       </section>
     </header>
+
+    {VOICE_VERIFY_ENABLED && <IdentityVerification hideWhenEmpty />}
 
     {!loading && !loadErrors.calls && <CallInsights calls={calls} />}
 
@@ -198,7 +201,19 @@ function YazhiniDashboard() {
     </div>
 
     <p className="flex items-start gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />Call outcome capture is currently unavailable. Clocked cannot approve leave, change attendance, alter salary or apply penalties.</p>
-  </main></AppLayout></ProtectedRoute>;
+  </>;
 }
 
-export default function YazhiniPage() { return <YazhiniDashboard />; }
+export default function YazhiniPage() {
+  const { role } = useAuth();
+  const canManage = ["HR", "COMPANY_ADMIN", "SUPER_ADMIN"].includes(String(role));
+  return <ProtectedRoute><AppLayout><main className="mx-auto w-full max-w-[1320px] space-y-5 pb-10">
+    {canManage ? <VoiceDesk /> : <>
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Clocked voice agent</h1>
+        <p className="mt-1 text-sm text-slate-600">{VOICE_VERIFY_ENABLED ? "Verify your identity for an HR support call." : "Voice calls are not available yet."}</p>
+      </header>
+      {VOICE_VERIFY_ENABLED && <IdentityVerification />}
+    </>}
+  </main></AppLayout></ProtectedRoute>;
+}

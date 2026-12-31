@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Bot, Copy, Maximize2, MessageCircle, MessageSquare, Plus, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { BarChart3, Bot, Copy, Headset, Maximize2, MessageCircle, MessageSquare, Plus, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { aiApi, type AssistantChatBody } from "@/lib/api";
+import { aiApi, supportApi, type AssistantChatBody } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useAssistantContext } from "@/lib/assistantContext";
 import AssistantMarkdown from "./AssistantMarkdown";
@@ -22,6 +22,8 @@ type Message = {
   choices?: string[];
   streaming?: boolean;
   status?: string;
+  offerExpert?: boolean;
+  ticket?: { id: string; reference: string };
 };
 type AssistantStatus = { enabled: boolean; providerConfigured: boolean; model: string; timeoutMs: number; canViewInsights?: boolean };
 type ConversationSummary = { id: string; title?: string | null; updatedAt: string };
@@ -31,6 +33,7 @@ const TEAM_ROLES = ["MANAGER", "HR", "COMPANY_ADMIN", "SUPER_ADMIN"];
 const SALARY_ROLES = ["HR", "COMPANY_ADMIN", "SUPER_ADMIN"];
 const CONTINUE_OPTIONS = ["Show my last punch in and punch out", "Show today's attendance summary", "Show pending approvals", "How many leaves are remaining?"];
 const needsContinuation = (content: string) => /couldn't find enough verified information|could not answer|temporarily unavailable|not configured|provider.*unavailable/i.test(content);
+const asksForExpert = (text: string) => /\b(talk|chat|speak|connect)( me)? (to|with) (an? |the )?(human|person|someone|expert|agent|support|customer care)\b/i.test(text);
 const promptLibrary = ["Give me today's exception briefing", "What is my attendance status?", "How many leaves are remaining?", "Why is my punch-in not working?", "Show my punch in and punch out today", "Show yesterday's attendance", "Where do I apply for a shoot request?", "Show all pending approvals", "Apply casual leave from 2026-12-21 to 2026-12-22 for personal work", "Apply permission tomorrow for 2 hours for bank work", "Request work from home tomorrow", "I forgot to punch out yesterday, correct it to 18:30", "Request overtime today from 19:00 to 21:00", "Claim 450 travel expense for a client visit today", "Cancel my pending leave request", "What are my total working hours this month?", "Explain my salary deductions", "What is the company leave policy?", "Compare attendance this month with last month", "Explain this report", "Run a payroll pre-check for this month", "Overtime by department this month", "Who is absent today?", "Who is on leave today?"];
 
 function suggestionsFor(pathname: string, role: string, employeeName?: string): string[] {
@@ -63,6 +66,7 @@ export default function AssistantWidget() {
   const [history, setHistory] = useState<ConversationSummary[]>([]);
   const [noteFor, setNoteFor] = useState<string>();
   const [note, setNote] = useState("");
+  const [escalating, setEscalating] = useState(false);
   const hydratedHistory = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -145,7 +149,7 @@ export default function AssistantWidget() {
       if (fullScreen) void loadHistory();
     } catch (error: any) {
       if (controller.signal.aborted) return;
-      updateLast(() => ({ role: "assistant", content: errorText(error), choices: error?.status === 429 ? undefined : CONTINUE_OPTIONS }));
+      updateLast(() => ({ role: "assistant", content: errorText(error), offerExpert: true, choices: error?.status === 429 ? undefined : CONTINUE_OPTIONS }));
     } finally { setBusy(false); }
   };
 
@@ -198,6 +202,27 @@ export default function AssistantWidget() {
     } catch (error) { toast.error(errorText(error)); }
   };
 
+  // Only the user's own questions go on the ticket: answers can hold salary or
+  // team data, and managers can read the organisation's support queue.
+  const chatWithExpert = async () => {
+    const questions = messages.filter((m) => m.role === "user").map((m) => m.content).slice(-5);
+    setEscalating(true);
+    try {
+      const response = await supportApi.create({
+        subject: `Assistant help: ${questions[questions.length - 1] || "I need to talk to someone"}`.slice(0, 160),
+        description: `The AI Assistant could not resolve this. Recent questions:\n${questions.map((q) => `- ${q}`).join("\n")}`.slice(0, 5000),
+        category: "CHAT",
+        priority: "NORMAL",
+        sourcePage: pathname,
+        metadata: { conversationId },
+      });
+      const ticket = response.data;
+      setMessages((list) => [...list, { role: "assistant", content: `I've sent your questions to the support team (${ticket.reference}). They'll reply on the ticket and you'll get a notification.`, ticket: { id: ticket.id, reference: ticket.reference } }]);
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally { setEscalating(false); }
+  };
+
   const newConversation = () => { abortRef.current?.abort(); hydratedHistory.current = true; setBusy(false); setConversationId(undefined); setMessages([{ role: "assistant", content: "New conversation started. What would you like to know?" }]); };
   const removeConversation = async (id: string) => {
     try {
@@ -236,6 +261,8 @@ export default function AssistantWidget() {
             {m.pendingAction && <PendingActionCard action={m.pendingAction} onConfirm={() => confirmAction(m.pendingAction!)} onCancel={() => cancelAction(m.pendingAction!)} />}
             {m.actionResult && <ActionResultBadge result={m.actionResult} />}
             {m.choices && <select defaultValue="" onChange={(event) => { if (event.target.value) void send(event.target.value); }} className="mt-3 w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-2 text-xs font-semibold text-indigo-700 outline-none focus:border-indigo-400"><option value="">Continue with…</option>{m.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}</select>}
+            {m.ticket && <a href={`/support?ticket=${m.ticket.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"><MessageSquare className="h-3.5 w-3.5" /> Open chat</a>}
+            {!m.streaming && i === messages.length - 1 && !m.ticket && (m.offerExpert || m.feedback === "DOWN" || needsContinuation(m.content) || (messages[i - 1]?.role === "user" && asksForExpert(messages[i - 1].content))) && <button type="button" disabled={escalating} onClick={() => void chatWithExpert()} className="mt-2 flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"><Headset className="h-3.5 w-3.5" /> {escalating ? "Connecting…" : "Chat with an expert"}</button>}
             {!m.streaming && m.content && <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-400">
               <button onClick={() => navigator.clipboard?.writeText(m.content).then(() => toast.success("Copied"))} className="inline-flex items-center gap-1 opacity-0 transition group-hover:opacity-100 focus:opacity-100"><Copy className="h-3 w-3" /> Copy</button>
               {m.id && <>

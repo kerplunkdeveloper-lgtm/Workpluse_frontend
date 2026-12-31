@@ -1172,13 +1172,14 @@ export const companyRequestsApi = {
 };
 
 export type PostPerson = { userId: string; name: string; photoUrl: string | null };
-export type PostComment = { id: string; announcementId: string; body: string; createdAt: string; author: PostPerson; canDelete: boolean };
+export type PostComment = { id: string; announcementId: string; body: string; createdAt: string; author: PostPerson; canDelete: boolean; parentId: string | null; likeCount: number; likedByMe: boolean };
 
 export const announcementsApi = {
   likes: async (id: string) => (await api.get(`/announcements/${id}/likes`)).data,
   setLike: async (id: string, liked: boolean) => (await api.put(`/announcements/${id}/like`, { liked })).data,
   comments: async (id: string) => (await api.get(`/announcements/${id}/comments`)).data,
-  addComment: async (id: string, body: string) => (await api.post(`/announcements/${id}/comments`, { body })).data,
+  addComment: async (id: string, body: string, parentId?: string) => (await api.post(`/announcements/${id}/comments`, { body, parentId })).data,
+  setCommentLike: async (id: string, commentId: string, liked: boolean) => (await api.put(`/announcements/${id}/comments/${commentId}/like`, { liked })).data,
   removeComment: async (id: string, commentId: string) => (await api.delete(`/announcements/${id}/comments/${commentId}`)).data,
   list: async () => {
     const res = await api.get("/announcements");
@@ -1485,10 +1486,11 @@ export const celebrationTemplatesApi = {
     const res = await api.put("/organization/celebration-templates", templates);
     return res.data;
   },
-  uploadBackground: async (kind: string, file: File) => {
+  uploadBackground: async (kind: string, file: File, orientation: "landscape" | "portrait") => {
     const formData = new FormData();
     formData.append("file", file);
     const res = await api.post(`/organization/celebration-assets/${encodeURIComponent(kind)}`, formData, {
+      params: { orientation },
       headers: { "Content-Type": "multipart/form-data" },
     });
     return res.data;

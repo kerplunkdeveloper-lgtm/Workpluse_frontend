@@ -19,10 +19,21 @@ export const CARD_STYLES = [
   { id: "royalLandscape", name: "Royal landscape", overlay: ["rgba(5,25,190,0.02)", "rgba(3,12,105,0.04)"] },
   { id: "elegant", name: "Elegant gold", overlay: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] },
   { id: "confetti", name: "Confetti", overlay: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] },
+  { id: "photoFrame", name: "My own design", overlay: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] },
 ] as const;
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
 
-/** Royal layouts are drawn for one orientation only; every other style works in both. */
+/**
+ * "My own design": the uploaded artwork is used untouched, at its own shape, and only the
+ * employee's photo is added. The circle is stored as fractions: centre of the card, radius of its width.
+ */
+export type PhotoCircle = { cx: number; cy: number; r: number };
+export const DEFAULT_CIRCLE: Record<CardOrientation, PhotoCircle> = {
+  portrait: { cx: 0.5, cy: 0.461, r: 0.228 },
+  landscape: { cx: 0.5, cy: 0.45, r: 0.16 },
+};
+
+/** Royal and own-design layouts are drawn for one orientation only; every other style works in both. */
 export const styleFits = (id: CardStyleId, orientation: CardOrientation) =>
   id === "royalPortrait" ? orientation === "portrait" : id === "royalLandscape" ? orientation === "landscape" : true;
 
@@ -46,31 +57,79 @@ export function loadImage(src: string, crossOrigin = true): Promise<HTMLImageEle
   });
 }
 
-/**
- * Turns an uploaded picture into a card background: cropped to the card's shape and
- * shrunk to a size that is cheap to store and to export.
- */
-export async function fileToBackground(file: File, orientation: CardOrientation = "landscape"): Promise<string> {
+const isStoryShaped = (image: { width: number; height: number }) => image.height / image.width > 1.6;
+
+export async function isStoryImage(file: File): Promise<boolean> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await loadImage(objectUrl, false);
+    return Boolean(image && isStoryShaped(image));
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+const MAX_ARTWORK_SIDE = 1920;
+
+/** Shrinks an uploaded picture to a size that is cheap to store. Nothing is cropped or stretched. */
+export async function fileToBackground(file: File): Promise<{ dataUrl: string; orientation: CardOrientation; circle: PhotoCircle | null }> {
   if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
   if (file.size > 2 * 1024 * 1024) throw new Error("Choose an image under 2 MB.");
   const objectUrl = URL.createObjectURL(file);
   try {
     const image = await loadImage(objectUrl, false);
     if (!image) throw new Error("That image could not be read.");
+    const shrink = Math.min(1, MAX_ARTWORK_SIDE / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
-    const dimensions = cardDimensions(orientation);
-    canvas.width = dimensions.width;
-    canvas.height = dimensions.height;
+    canvas.width = Math.round(image.width * shrink);
+    canvas.height = Math.round(image.height * shrink);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Your browser cannot process images.");
-    const scale = Math.max(dimensions.width / image.width, dimensions.height / image.height);
-    const w = image.width * scale;
-    const h = image.height * scale;
-    context.drawImage(image, (dimensions.width - w) / 2, (dimensions.height - h) / 2, w, h);
-    return canvas.toDataURL("image/jpeg", 0.82);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return { dataUrl: canvas.toDataURL("image/jpeg", 0.86), orientation: image.height > image.width ? "portrait" : "landscape", circle: findPhotoCircle(image) };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+/** Finds the blank white circle a design leaves for the photo. Null when there is none. */
+function findPhotoCircle(image: HTMLImageElement): PhotoCircle | null {
+  const W = 240;
+  const H = Math.max(1, Math.round((image.height / image.width) * W));
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0, W, H);
+  const pixels = context.getImageData(0, 0, W, H).data;
+  const light = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) light[i] = Math.min(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) > 222 ? 1 : 0;
+
+  let best: (PhotoCircle & { area: number }) | null = null;
+  const stack: number[] = [];
+  for (let start = 0; start < W * H; start++) {
+    if (!light[start]) continue;
+    light[start] = 0;
+    stack.push(start);
+    let area = 0, left = W, right = 0, top = H, bottom = 0;
+    while (stack.length) {
+      const index = stack.pop()!;
+      const x = index % W, y = (index - x) / W;
+      area++;
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      for (const next of [x > 0 ? index - 1 : -1, x < W - 1 ? index + 1 : -1, index - W, index + W]) {
+        if (next >= 0 && next < W * H && light[next]) { light[next] = 0; stack.push(next); }
+      }
+    }
+    const width = right - left + 1, height = bottom - top + 1;
+    const round = width / height > 0.88 && width / height < 1.14 && area / (width * height) > 0.68 && area / (width * height) < 0.86;
+    const touchesEdge = left === 0 || top === 0 || right === W - 1 || bottom === H - 1;
+    if (!round || touchesEdge || width < Math.min(W, H) * 0.15) continue;
+    if (!best || area > best.area) best = { cx: (left + width / 2) / W, cy: (top + height / 2) / H, r: (width + height) / 4 / W, area };
+  }
+  return best ? { cx: best.cx, cy: best.cy, r: best.r } : null;
 }
 
 /** Converts a browser data URL to a File without issuing a network-style fetch. */
@@ -101,6 +160,9 @@ export type CardInput = {
   logoUrl?: string | null;
   photoUrl?: string | null;
   initials: string;
+  /** Own design only: where the photo goes, and whether the name is written under it. */
+  circle?: PhotoCircle | null;
+  showName?: boolean;
 };
 
 function wrapText(context: CanvasRenderingContext2D, text: string, maxWidth: number) {
@@ -276,8 +338,48 @@ function drawRoyalPortrait(context: CanvasRenderingContext2D, input: CardInput, 
   }
 }
 
+function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height: number, input: CardInput, photo: HTMLImageElement | null) {
+  const circle = input.circle || DEFAULT_CIRCLE[input.orientation || "landscape"];
+  const cx = width * circle.cx;
+  const cy = height * circle.cy;
+  const r = width * circle.r;
+  context.textAlign = "center";
+  context.save();
+  context.beginPath();
+  context.arc(cx, cy, r, 0, Math.PI * 2);
+  context.clip();
+  if (photo) {
+    const scale = Math.max((r * 2) / photo.width, (r * 2) / photo.height);
+    context.drawImage(photo, cx - (photo.width * scale) / 2, cy - (photo.height * scale) / 2, photo.width * scale, photo.height * scale);
+  } else {
+    context.fillStyle = "#e0e7ff";
+    context.fillRect(cx - r, cy - r, r * 2, r * 2);
+    context.fillStyle = "#312e81";
+    context.font = `800 ${Math.round(r * 0.6)}px ${FONT}`;
+    context.textBaseline = "middle";
+    context.fillText(input.initials, cx, cy);
+  }
+  context.restore();
+  if (!input.showName) return;
+
+  const unit = Math.min(width, height);
+  const nameY = cy + r + unit * 0.065;
+  context.textBaseline = "alphabetic";
+  context.shadowColor = "rgba(0,0,0,0.55)";
+  context.shadowBlur = 12;
+  context.fillStyle = "#ffd23f";
+  context.font = `800 ${Math.round(unit * 0.052)}px ${FONT}`;
+  context.fillText(input.name.slice(0, 26), cx, nameY, width * 0.8);
+  if (input.subtitle) {
+    context.fillStyle = "#ffffff";
+    context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
+    context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+  }
+}
+
 async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasElement> {
-  const { width, height } = cardDimensions(input.orientation || "landscape", input.format);
+  const framed = input.styleId === "photoFrame";
+  let { width, height } = cardDimensions(input.orientation || "landscape", input.format);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -292,6 +394,17 @@ async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasE
   ]);
   if (isDesign(input.styleId)) {
     drawDesign(context, input.styleId, width, height, { ...input, announcement: input.variant === "announcement" }, logo, photo);
+    return canvas;
+  }
+
+  if (framed) {
+    // The card takes the artwork's own size, so nothing is cropped or stretched.
+    if (background) {
+      width = canvas.width = background.width;
+      height = canvas.height = background.height;
+      context.drawImage(background, 0, 0);
+    }
+    drawPhotoFrame(context, width, height, input, photo);
     return canvas;
   }
 

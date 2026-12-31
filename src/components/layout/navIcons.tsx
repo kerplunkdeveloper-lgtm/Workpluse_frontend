@@ -1,0 +1,71 @@
+// Material icons for the menu. The wrapper lets the usual size classes apply over MUI's own styles.
+import type { ElementType } from "react";
+import DashboardIcon from "@mui/icons-material/DashboardRounded";
+import AccessTimeIcon from "@mui/icons-material/AccessTimeRounded";
+import EventNoteIcon from "@mui/icons-material/EventNoteRounded";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLongRounded";
+import GroupsIcon from "@mui/icons-material/GroupsRounded";
+import BusinessIcon from "@mui/icons-material/BusinessRounded";
+import DateRangeIcon from "@mui/icons-material/DateRangeRounded";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonthRounded";
+import TuneIcon from "@mui/icons-material/TuneRounded";
+import PersonAddIcon from "@mui/icons-material/PersonAddRounded";
+import PersonIcon from "@mui/icons-material/PersonRounded";
+import BarChartIcon from "@mui/icons-material/BarChartRounded";
+import SettingsIcon from "@mui/icons-material/SettingsRounded";
+import HistoryIcon from "@mui/icons-material/HistoryRounded";
+import VerifiedUserIcon from "@mui/icons-material/VerifiedUserRounded";
+import KeyIcon from "@mui/icons-material/KeyRounded";
+import PlaceIcon from "@mui/icons-material/PlaceRounded";
+import MoreTimeIcon from "@mui/icons-material/MoreTimeRounded";
+import PersonRemoveIcon from "@mui/icons-material/PersonRemoveRounded";
+import LaptopIcon from "@mui/icons-material/LaptopRounded";
+import AccountTreeIcon from "@mui/icons-material/AccountTreeRounded";
+import ChatIcon from "@mui/icons-material/ChatRounded";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalanceRounded";
+import SavingsIcon from "@mui/icons-material/SavingsRounded";
+import CreditCardIcon from "@mui/icons-material/CreditCardRounded";
+import EmojiEventsIcon from "@mui/icons-material/EmojiEventsRounded";
+import CelebrationIcon from "@mui/icons-material/CelebrationRounded";
+import SupportAgentIcon from "@mui/icons-material/SupportAgentRounded";
+import ChecklistIcon from "@mui/icons-material/ChecklistRounded";
+import LanIcon from "@mui/icons-material/LanRounded";
+import PhoneInTalkIcon from "@mui/icons-material/PhoneInTalkRounded";
+
+function menuIcon(Icon: ElementType) {
+  return function MenuIcon({ className }: { className?: string }) {
+    return <span aria-hidden="true" className={`inline-flex shrink-0 ${className ?? ""}`}><Icon style={{ width: "100%", height: "100%" }} /></span>;
+  };
+}
+
+export const LayoutDashboard = menuIcon(DashboardIcon);
+export const Clock = menuIcon(AccessTimeIcon);
+export const CalendarDays = menuIcon(EventNoteIcon);
+export const Receipt = menuIcon(ReceiptLongIcon);
+export const Users = menuIcon(GroupsIcon);
+export const Building2 = menuIcon(BusinessIcon);
+export const CalendarRange = menuIcon(DateRangeIcon);
+export const Calendar = menuIcon(CalendarMonthIcon);
+export const SlidersHorizontal = menuIcon(TuneIcon);
+export const UserPlus = menuIcon(PersonAddIcon);
+export const UserRound = menuIcon(PersonIcon);
+export const BarChart3 = menuIcon(BarChartIcon);
+export const Settings = menuIcon(SettingsIcon);
+export const History = menuIcon(HistoryIcon);
+export const ShieldCheck = menuIcon(VerifiedUserIcon);
+export const KeyRound = menuIcon(KeyIcon);
+export const MapPin = menuIcon(PlaceIcon);
+export const Layers = menuIcon(MoreTimeIcon);
+export const UserMinus = menuIcon(PersonRemoveIcon);
+export const Laptop = menuIcon(LaptopIcon);
+export const FolderTree = menuIcon(AccountTreeIcon);
+export const MessageSquare = menuIcon(ChatIcon);
+export const Landmark = menuIcon(AccountBalanceIcon);
+export const HandCoins = menuIcon(SavingsIcon);
+export const CreditCard = menuIcon(CreditCardIcon);
+export const Award = menuIcon(EmojiEventsIcon);
+export const Sparkles = menuIcon(CelebrationIcon);
+export const LifeBuoy = menuIcon(SupportAgentIcon);
+export const ListChecks = menuIcon(ChecklistIcon);
+export const Network = menuIcon(LanIcon);
+export const PhoneCall = menuIcon(PhoneInTalkIcon);

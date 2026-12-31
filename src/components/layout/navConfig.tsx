@@ -3,6 +3,7 @@
 import React from "react";
 
 import { INDIA_TIME_ZONE } from "../../lib/utils";
+import { VOICE_VERIFY_ENABLED } from "../../lib/features";
 
 
 
@@ -62,7 +63,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Attendance", href: "/attendance", icon: Clock, hint: "Review attendance, punches, and timesheets", keywords: ["punch", "clock", "timesheet"], roles: [...COMPANY_ADMIN_ROLES, "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"] },
       { label: "Leaves", href: "/leaves", icon: CalendarDays, hint: "Apply for leave, complete travel claims, and review your time-off history", keywords: ["leave", "vacation", "time off", "shoot", "travel allowance"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "HR", "EMPLOYEE"] },
       { label: "Chat", href: "/chat", icon: MessageSquare, hint: "Company communication and announcements", keywords: ["message", "inbox"], roles: [...COMPANY_ADMIN_ROLES, "EMPLOYEE"], badge: "Live", badgeColor: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
-      { label: "Verify Yazhini call", href: "/yazhini/verify", icon: ShieldCheck, hint: "Verify your identity for a Clocked HR voice call", keywords: ["Yazhini", "OTP", "voice", "call verification"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"] },
     ],
   },
   {
@@ -90,7 +90,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Approvals", href: "/approvals", icon: ShieldCheck, hint: "HR clearance inbox for leaves and expenses", keywords: ["inbox", "requests"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "FINANCE_PAYROLL_ADMIN", "MANAGER", "HR"], badge: "Inbox", badgeColor: "bg-amber-500/20 text-amber-300 border border-amber-500/30" },
       { label: "My Team", href: "/employees", icon: Users, hint: "View your department or team members", keywords: ["employee", "staff", "team"], roles: ["DEPARTMENT_MANAGER", "TEAM_LEADER"] },
       { label: "Employees", href: "/employees", icon: Users, hint: "Full employee directory and staff directory", keywords: ["employee", "staff", "directory"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "MANAGER", "HR"] },
-      { label: "Clocked voice agent", href: "/yazhini", icon: PhoneCall, hint: "Review employee support calls and start a consented one-off call", keywords: ["Clocked", "voice", "phone", "Tamil", "English", "HR agent"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
+      { label: "Clocked voice agent", href: "/yazhini", icon: PhoneCall, hint: "HR voice calls and identity verification", keywords: ["clocked", "voice", "phone", "tamil", "english", "hr agent", "otp", "verify"], roles: VOICE_VERIFY_ENABLED ? [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"] : ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
       { label: "Celebrations", href: "/celebrations", icon: Sparkles, hint: "Birthdays, work anniversaries, new-joiner welcomes, and branded wishes", keywords: ["birthday", "anniversary", "welcome", "new joiner", "wishes", "cards", "recognition"], roles: COMPANY_ADMIN_ROLES },
       { label: "Departments", href: "/departments", icon: FolderTree, hint: "Organizational structure and teams", keywords: ["team", "org"], roles: ["SUPER_ADMIN", "COMPANY_ADMIN", "HR"] },
       { label: "Company structure", href: "/company-structure", icon: Network, hint: "Who is who: the company chart from founder to every team", keywords: ["org chart", "hierarchy", "founder", "reporting", "roles", "flow chart", "branch view"], roles: [...COMPANY_ADMIN_ROLES, "FINANCE_PAYROLL_ADMIN", "DEPARTMENT_MANAGER", "TEAM_LEADER", "EMPLOYEE"], badge: "New", badgeColor: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
