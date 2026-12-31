@@ -45,6 +45,7 @@ export default function CallHistory({ calls, view, error, onCallAgain }: { calls
           : <ul className="space-y-1.5">
             {shown.map((call) => {
               const open = openId === call.id;
+              const hasReport = call.hrQueryCategory != null || call.resolutionStatus != null || call.reportedVerificationStatus != null || call.hrEscalation != null || call.conversationLanguage != null || call.callSummary != null;
               return (
                 <li key={call.id} className={`rounded-2xl ring-1 ${open ? "bg-slate-50 ring-slate-200" : "ring-transparent hover:bg-slate-50"}`}>
                   <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : call.id)} className="flex w-full items-center gap-3 p-3 text-left">
@@ -58,6 +59,18 @@ export default function CallHistory({ calls, view, error, onCallAgain }: { calls
                   {open && <div className="space-y-2 px-3 pb-3 text-xs text-slate-700">
                     <p><strong>Outcome:</strong> {call.outcomeCode?.replaceAll("_", " ").toLowerCase() || "Not recorded"}</p>
                     <p className="break-words"><strong>Employee response:</strong> {call.capturedReason || "Not recorded"}</p>
+                    {hasReport && <section aria-label="Exotel session report" className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                      <h3 className="font-semibold text-slate-900">Session report</h3>
+                      <dl className="grid gap-2 sm:grid-cols-2">
+                        <div><dt className="font-medium text-slate-500">HR query category</dt><dd>{call.hrQueryCategory || "Not reported"}</dd></div>
+                        <div><dt className="font-medium text-slate-500">Resolution status</dt><dd>{call.resolutionStatus || "Not reported"}</dd></div>
+                        <div><dt className="font-medium text-slate-500">Reported verification status</dt><dd>{call.reportedVerificationStatus || "Not reported"}</dd></div>
+                        <div><dt className="font-medium text-slate-500">HR escalation</dt><dd>{call.hrEscalation == null ? "Not reported" : call.hrEscalation ? "Yes" : "No"}</dd></div>
+                        <div><dt className="font-medium text-slate-500">Conversation language</dt><dd>{call.conversationLanguage || "Not reported"}</dd></div>
+                        <div className="sm:col-span-2"><dt className="font-medium text-slate-500">Call summary</dt><dd className="break-words">{call.callSummary || "Not reported"}</dd></div>
+                      </dl>
+                      <p className="text-[11px] text-slate-500">Reported verification status is call-report data and does not grant Clocked employee authorization.</p>
+                    </section>}
                     <button type="button" onClick={() => onCallAgain(call)} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50"><RotateCcw className="h-3.5 w-3.5" /> Set up this call again</button>
                   </div>}
                 </li>

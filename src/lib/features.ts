@@ -1,2 +1,2 @@
-/** Turn on when outbound voice calls work; it shows the OTP verification step and opens the menu to all staff. */
-export const VOICE_VERIFY_ENABLED: boolean = false;
+/** Employee access to Clocked's in-app identity verification screen. This does not enable calls or OTP delivery. */
+export const VOICE_VERIFY_ENABLED: boolean = true;

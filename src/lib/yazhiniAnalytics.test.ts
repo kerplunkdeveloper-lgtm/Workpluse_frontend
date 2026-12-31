@@ -21,4 +21,13 @@ describe("call analytics", () => {
   it("neutralises spreadsheet formulas", () => {
     expect(callsToCsv([call("1", "COMPLETED", 1, { capturedReason: "=HYPERLINK(1)" })])).toContain("\"'=HYPERLINK(1)\"");
   });
+
+  it("exports the six structured session-report fields without changing verification state", () => {
+    const csv = callsToCsv([call("1", "COMPLETED", 1, {
+      hrQueryCategory: "attendance", resolutionStatus: "resolved", reportedVerificationStatus: "unverified",
+      hrEscalation: false, conversationLanguage: "English", callSummary: "Synthetic summary",
+    })]);
+    expect(csv).toContain('"HR query category","Resolution status","Reported verification status","HR escalation","Conversation language","Call summary"');
+    expect(csv).toContain('"attendance","resolved","unverified","No","English","Synthetic summary"');
+  });
 });

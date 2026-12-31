@@ -1,6 +1,8 @@
 export type CallRecord = {
   id: string; employeeId: string; purpose: string; status: string;
   outcomeCode?: string | null; capturedReason?: string | null; createdAt: string;
+  hrQueryCategory?: string | null; resolutionStatus?: string | null; reportedVerificationStatus?: string | null;
+  hrEscalation?: boolean | null; conversationLanguage?: string | null; callSummary?: string | null;
   employee?: { firstName?: string; lastName?: string | null; employeeCode?: string | null };
 };
 
@@ -63,6 +65,7 @@ export function callsToCsv(calls: CallRecord[]) {
   const rows = calls.map((call) => [
     [call.employee?.firstName, call.employee?.lastName].filter(Boolean).join(" "),
     call.employee?.employeeCode, purposeTitle(call.purpose), call.status, call.outcomeCode, call.capturedReason, call.createdAt,
+    call.hrQueryCategory, call.resolutionStatus, call.reportedVerificationStatus, call.hrEscalation == null ? "" : call.hrEscalation ? "Yes" : "No", call.conversationLanguage, call.callSummary,
   ]);
-  return [["Employee", "Code", "Purpose", "Status", "Outcome", "Response", "Created"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+  return [["Employee", "Code", "Purpose", "Status", "Outcome", "Response", "Created", "HR query category", "Resolution status", "Reported verification status", "HR escalation", "Conversation language", "Call summary"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }
