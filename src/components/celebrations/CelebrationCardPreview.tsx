@@ -6,7 +6,7 @@ import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import DesignedCard from "@/components/celebrations/DesignedCard";
 import { defaultBackground, overlayCss } from "@/lib/celebrationCard";
 import { isDesign } from "@/lib/celebrationDesigns";
-import { momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
+import { backgroundOf, circleOf, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { defaultMessage, momentWhen, personInitials, type Moment } from "@/lib/celebrations";
 
 /** The saved celebration template rendered for one person: their photo, name, role and the company branding. */
@@ -26,8 +26,9 @@ export default function CelebrationCardPreview({
   const portrait = template.orientation === "portrait";
   const announcement = template.variant === "announcement";
   const royal = portrait && template.styleId === "royalPortrait";
-  const designed = isDesign(template.styleId);
-  const background = template.background || defaultBackground(moment.kind);
+  const framed = template.styleId === "photoFrame";
+  const designed = isDesign(template.styleId) || framed;
+  const background = backgroundOf(template) || defaultBackground(moment.kind);
   const subtitle = momentSubtitle(moment);
   const photoUrl = photoFailed ? null : moment.person.photoUrl;
 
@@ -38,7 +39,7 @@ export default function CelebrationCardPreview({
         style={{
           // The card itself is the size container, so every cqw unit scales with the card, not the page width.
           containerType: "inline-size",
-          aspectRatio: portrait ? (royal && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630",
+          aspectRatio: framed ? undefined : portrait ? (royal && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630",
           backgroundColor: royal ? "#071bc4" : undefined,
           backgroundImage: royal || designed ? undefined : `url(${background})`,
           backgroundSize: "cover",
@@ -47,14 +48,14 @@ export default function CelebrationCardPreview({
         }}
       >
         {designed ? (
-          <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: announcement ? "" : defaultMessage(moment, companyName), companyName, dateLabel: momentWhen(moment), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(moment.name) }} />
+          <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: announcement ? "" : defaultMessage(moment, companyName), companyName, dateLabel: momentWhen(moment), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural={framed} />
         ) : royal ? (
           <RoyalPortraitCard kindLabel={momentKindLabel(moment)} name={moment.name} subtitle={subtitle} message={defaultMessage(moment, companyName)} dateLabel={momentWhen(moment)} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(moment.name)} announcement={announcement} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed(true)} />
         ) : (
         <>
         <div
           className="pointer-events-none absolute inset-0"
-          style={{ backgroundImage: overlayCss(template.styleId, Boolean(template.background)) }}
+          style={{ backgroundImage: overlayCss(template.styleId, Boolean(backgroundOf(template))) }}
         />
         <div
           className="absolute min-w-0 overflow-hidden text-white"

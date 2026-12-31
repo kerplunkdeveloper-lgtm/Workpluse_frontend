@@ -60,6 +60,8 @@ export default function PostSocial({ items, me, celebration, onChanged, children
   const [comments, setComments] = useState<PostComment[] | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [replyTo, setReplyTo] = useState<PostComment | null>(null);
+  const liking = useRef(new Set<string>());
   const [likesList, setLikesList] = useState<PostPerson[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const listEnd = useRef<HTMLLIElement>(null);
@@ -123,10 +125,12 @@ export default function PostSocial({ items, me, celebration, onChanged, children
     if (!body || sending) return;
     setSending(true);
     try {
-      const res = await announcementsApi.addComment(data.anchorId, body);
+      // A reply goes to the notice its comment belongs to.
+      const res = await announcementsApi.addComment(replyTo?.announcementId ?? data.anchorId, body, replyTo?.id);
       setComments((current) => [...(current || []), res.data]);
       setDraft("");
-      requestAnimationFrame(() => listEnd.current?.scrollIntoView({ block: "nearest" }));
+      setReplyTo(null);
+      if (!replyTo) requestAnimationFrame(() => listEnd.current?.scrollIntoView({ block: "nearest" }));
       onChanged();
     } catch (err) {
       toast.error(errorOf(err, "Could not post your comment."));
@@ -136,14 +140,39 @@ export default function PostSocial({ items, me, celebration, onChanged, children
   };
 
   const removeComment = async (comment: PostComment) => {
-    if (!window.confirm("Delete this comment?")) return;
+    const hasReplies = comments?.some((c) => c.parentId === comment.id);
+    if (!window.confirm(hasReplies ? "Delete this comment and its replies?" : "Delete this comment?")) return;
     try {
       await announcementsApi.removeComment(comment.announcementId, comment.id);
-      setComments((current) => (current || []).filter((c) => c.id !== comment.id));
+      setComments((current) => (current || []).filter((c) => c.id !== comment.id && c.parentId !== comment.id));
+      if (replyTo && (replyTo.id === comment.id || replyTo.parentId === comment.id)) setReplyTo(null);
       onChanged();
     } catch (err) {
       toast.error(errorOf(err, "Could not delete the comment."));
     }
+  };
+
+  const likeComment = async (comment: PostComment) => {
+    if (liking.current.has(comment.id)) return;
+    liking.current.add(comment.id);
+    const next = !comment.likedByMe;
+    const apply = (likedByMe: boolean, likeCount: number) =>
+      setComments((current) => (current || []).map((c) => (c.id === comment.id ? { ...c, likedByMe, likeCount } : c)));
+    apply(next, comment.likeCount + (next ? 1 : -1));
+    try {
+      const res = await announcementsApi.setCommentLike(comment.announcementId, comment.id, next);
+      apply(res.data.liked, res.data.likeCount);
+    } catch (err) {
+      apply(comment.likedByMe, comment.likeCount);
+      toast.error(errorOf(err, "Could not save your like."));
+    } finally {
+      liking.current.delete(comment.id);
+    }
+  };
+
+  const startReply = (comment: PostComment) => {
+    setReplyTo(comment);
+    requestAnimationFrame(() => input.current?.focus());
   };
 
   const showLikes = async () => {
@@ -157,6 +186,31 @@ export default function PostSocial({ items, me, celebration, onChanged, children
   };
 
   const total = Math.max(data.commentCount, comments?.length || 0);
+  // A reply whose parent is older than the loaded page is shown on its own.
+  const loadedIds = new Set((comments || []).map((c) => c.id));
+  const threads = (comments || []).filter((c) => !c.parentId || !loadedIds.has(c.parentId));
+
+  const renderComment = (comment: PostComment, isReply = false) => (
+    <div className="group flex items-start gap-2.5">
+      <Avatar person={comment.author} className={isReply ? "h-6 w-6 text-[9px]" : undefined} />
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-sm leading-5 text-slate-700"><b className="mr-1.5 font-semibold text-slate-950">{comment.author.name}</b>{comment.body}</p>
+        <div className="mt-0.5 flex items-center gap-3 text-[11px] text-slate-400">
+          <span>{ago(comment.createdAt)}</span>
+          {comment.likeCount > 0 && <span className="tabular-nums">{comment.likeCount} {comment.likeCount === 1 ? "like" : "likes"}</span>}
+          <button type="button" onClick={() => startReply(comment)} className="py-1 font-semibold text-slate-500 hover:text-slate-800">Reply</button>
+        </div>
+      </div>
+      {comment.canDelete && (
+        <button type="button" onClick={() => void removeComment(comment)} aria-label="Delete comment" className="rounded-lg p-1 text-slate-300 transition hover:text-rose-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+      <button type="button" onClick={() => void likeComment(comment)} aria-pressed={comment.likedByMe} aria-label={comment.likedByMe ? "Unlike comment" : "Like comment"} className="rounded-lg p-1 text-slate-400 transition hover:text-rose-600 active:scale-90">
+        <Heart className={`h-3.5 w-3.5 ${comment.likedByMe ? "fill-rose-500 text-rose-500" : ""}`} />
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -210,17 +264,15 @@ export default function PostSocial({ items, me, celebration, onChanged, children
               <Loader2 className="mt-3 h-4 w-4 animate-spin text-slate-400" aria-label="Loading comments" />
             ) : (
               <ul className="mt-3 max-h-72 space-y-3 overflow-y-auto">
-                {comments.map((comment) => (
-                  <li key={comment.id} className="group flex items-start gap-2.5">
-                    <Avatar person={comment.author} />
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm leading-5 text-slate-700"><b className="mr-1.5 font-semibold text-slate-950">{comment.author.name}</b>{comment.body}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">{ago(comment.createdAt)}</p>
-                    </div>
-                    {comment.canDelete && (
-                      <button type="button" onClick={() => void removeComment(comment)} aria-label="Delete comment" className="rounded-lg p-1 text-slate-300 transition hover:text-rose-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                {threads.map((comment) => (
+                  <li key={comment.id}>
+                    {renderComment(comment)}
+                    {comments.some((reply) => reply.parentId === comment.id) && (
+                      <ul className="mt-3 space-y-3 pl-10">
+                        {comments.filter((reply) => reply.parentId === comment.id).map((reply) => (
+                          <li key={reply.id}>{renderComment(reply, true)}</li>
+                        ))}
+                      </ul>
                     )}
                   </li>
                 ))}
@@ -234,8 +286,14 @@ export default function PostSocial({ items, me, celebration, onChanged, children
                 </button>
               ))}
             </div>
+            {replyTo && (
+              <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600">
+                <span>Replying to <b className="font-semibold text-slate-900">{replyTo.author.name}</b></span>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="rounded p-0.5 text-slate-400 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            )}
             <form onSubmit={send} className="mt-1 flex items-center gap-2 rounded-full bg-slate-50 py-1 pl-4 pr-1.5 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-indigo-500">
-              <input ref={input} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Add a comment..." aria-label="Add a comment" className="h-8 min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+              <input ref={input} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder={replyTo ? "Write a reply..." : "Add a comment..."} aria-label={replyTo ? "Write a reply" : "Add a comment"} className="h-8 min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" />
               <button disabled={!draft.trim() || sending} className="rounded-full px-3 py-1 text-sm font-bold text-indigo-600 transition hover:bg-indigo-50 disabled:opacity-40">
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post"}
               </button>

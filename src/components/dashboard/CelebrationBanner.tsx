@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarHeart } from "lucide-react";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import { defaultBackground } from "@/lib/celebrationCard";
-import { momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
+import { backgroundOf, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKind } from "@/lib/celebrations";
 
 const ROYAL_BACKGROUND = "linear-gradient(135deg, #071bc4 0%, #1b3bff 55%, #0a2a8a 100%)";
@@ -26,8 +26,9 @@ export function BannerShell({
   children: React.ReactNode;
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const royal = template.styleId === "royalPortrait" || template.styleId === "royalLandscape";
-  const artwork = template.background || defaultBackground(kind);
+  // A story design would be cropped to a meaningless strip in this wide banner, so it gets the plain blue too.
+  const royal = template.styleId === "royalPortrait" || template.styleId === "royalLandscape" || template.styleId === "photoFrame";
+  const artwork = backgroundOf(template) || defaultBackground(kind);
 
   return (
     <div

@@ -6,7 +6,7 @@ import { resolveImageForCanvas } from "@/components/ui/AuthenticatedImage";
 import { renderCardPng, type CardInput } from "@/lib/celebrationCard";
 
 /** Preview of a drawn design: shows exactly the image that "Download card" produces. */
-export default function DesignedCard({ input }: { input: CardInput }) {
+export default function DesignedCard({ input, natural }: { input: CardInput; natural?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const key = JSON.stringify(input);
 
@@ -32,7 +32,7 @@ export default function DesignedCard({ input }: { input: CardInput }) {
     };
   }, [key]);
 
-  if (!url) return <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-6 w-6 animate-spin text-indigo-300" aria-label="Drawing card" /></div>;
+  if (!url) return <div className={natural ? "grid h-64 place-items-center" : "absolute inset-0 grid place-items-center"}><Loader2 className="h-6 w-6 animate-spin text-indigo-300" aria-label="Drawing card" /></div>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={`${input.kindLabel} card for ${input.name}`} className="absolute inset-0 h-full w-full" />;
+  return <img src={url} alt={`${input.kindLabel} card for ${input.name}`} className={natural ? "block h-auto w-full" : "absolute inset-0 h-full w-full"} />;
 }

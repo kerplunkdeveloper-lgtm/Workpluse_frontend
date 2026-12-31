@@ -1,17 +1,22 @@
 import { resolveImageForCanvas } from "@/components/ui/AuthenticatedImage";
-import { CARD_STYLES, defaultBackground, renderCardPng, styleFits, type CardOrientation, type CardStyleId } from "./celebrationCard";
+import { CARD_STYLES, defaultBackground, renderCardPng, styleFits, type CardOrientation, type CardStyleId, type PhotoCircle } from "./celebrationCard";
 import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKind } from "./celebrations";
 
  
  
-export type Template = { styleId: CardStyleId; background: string | null; orientation: CardOrientation; format: "card" | "status"; variant: "announcement" | "celebration" };
+export type Template = { styleId: CardStyleId; background: string | null; portraitBackground: string | null; orientation: CardOrientation; format: "card" | "status"; variant: "announcement" | "celebration"; circle: PhotoCircle | null; portraitCircle: PhotoCircle | null; showName: boolean };
 export type SavedTemplates = Record<MomentKind, Template>;
+
+/** Landscape and portrait cards each keep their own picture. */
+export const backgroundOf = (template: Template) => (template.orientation === "portrait" ? template.portraitBackground : template.background);
+
+export const circleOf = (template: Template) => (template.orientation === "portrait" ? template.portraitCircle : template.circle);
 
 const storageKey = (orgId: string) => `wp-celebration-template:${orgId}`;
 export const hasSavedTemplates = (orgId: string) => {
   try { return localStorage.getItem(storageKey(orgId)) !== null; } catch { return false; }
 };
-export const emptyTemplate = (): Template => ({ styleId: "default", background: null, orientation: "landscape", format: "card", variant: "announcement" });
+export const emptyTemplate = (): Template => ({ styleId: "default", background: null, portraitBackground: null, orientation: "landscape", format: "card", variant: "announcement", circle: null, portraitCircle: null, showName: false });
 export const emptySaved = (): SavedTemplates => ({ Birthday: emptyTemplate(), "Work anniversary": emptyTemplate(), "New joiner": emptyTemplate() });
 
 /** Short word for each occasion, used in file names and button text. */
@@ -21,13 +26,20 @@ function cleanTemplate(value: unknown): Template {
   const raw = (value ?? {}) as Partial<Template>;
   const orientation = raw.orientation === "portrait" ? "portrait" : "landscape";
   const royal = raw.styleId === "royalPortrait" && orientation === "portrait";
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  // Copies saved before the two pictures were separate hold one, for the orientation then in use.
+  const legacy = !("portraitBackground" in raw) && orientation === "portrait";
   return {
     // A royal style saved against the other orientation is dropped.
     styleId: CARD_STYLES.some((s) => s.id === raw.styleId && styleFits(s.id, orientation)) ? (raw.styleId as CardStyleId) : "default",
-    background: typeof raw.background === "string" ? raw.background : null,
+    background: legacy ? null : text(raw.background),
+    portraitBackground: text(legacy ? raw.background : raw.portraitBackground),
     orientation,
     // WhatsApp-status size exists only for the Royal portrait layout.
     format: royal && raw.format === "status" ? "status" : "card",
+    circle: raw.circle ?? null,
+    portraitCircle: raw.portraitCircle ?? null,
+    showName: raw.showName === true,
     variant: raw.variant === "celebration" ? "celebration" : "announcement",
   };
 }
@@ -86,8 +98,10 @@ export async function downloadMomentCard(
   // replaced by initials.
   const failedToFetch = Boolean((photoUrl && !canvasPhoto) || (logoUrl && !canvasLogo));
   const { blob, skippedRemote: skippedByBrowser } = await renderCardPng({
-    background: template.background || defaultBackground(moment.kind),
-    customBackground: Boolean(template.background),
+    background: backgroundOf(template) || defaultBackground(moment.kind),
+    customBackground: Boolean(backgroundOf(template)),
+    circle: circleOf(template),
+    showName: template.showName,
     styleId: template.styleId,
     orientation: template.orientation,
     format: template.format,

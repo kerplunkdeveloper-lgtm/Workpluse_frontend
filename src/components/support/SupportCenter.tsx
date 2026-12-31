@@ -235,6 +235,13 @@ export default function SupportCenter({ agentOnly = false }: { agentOnly?: boole
     }
   };
 
+  // Deep link from the AI Assistant's "Chat with an expert" button.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("ticket");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (id) void openTicket({ id } as SupportTicket);
+  }, []);
+
   const submitTicket = async (event: FormEvent) => {
     event.preventDefault();
     if (!subject.trim() || !description.trim() || (category === "IT_SUPPORT" && !assetType.trim())) {
