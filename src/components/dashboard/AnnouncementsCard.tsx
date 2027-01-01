@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ImagePlus, Loader2, Megaphone, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Megaphone, Pencil, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { announcementsApi, celebrationTemplatesApi, employeesApi } from "@/lib/api";
 import { todayLocalKey, unwrapList } from "@/lib/utils";
@@ -37,6 +37,7 @@ export default function AnnouncementsCard() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [editing, setEditing] = useState<Announcement | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [people, setPeople] = useState<CelebrationPerson[]>([]);
   const [templates, setTemplates] = useState(emptySaved);
@@ -209,25 +210,34 @@ export default function AnnouncementsCard() {
             if (entry.type === "celebration") return celebrationCard(entry);
             const { item } = entry;
             const editable = mayChange([item]);
+            const name = item.title || "this post";
             return (
               <li key={entry.key} className={`relative ${surface(item.pinned, item.isExpired)}`}>
                 <PostSocial items={[item]} me={user?.id} onChanged={() => void load()}>
-                <div className={`min-w-0 p-4 sm:p-5 ${editable ? "pr-16" : ""}`}>
-                  <p className="flex flex-wrap items-center gap-2 break-words text-sm font-semibold text-slate-950">
-                    {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
-                    <span className="min-w-0 break-words">{item.title}</span>
-                    {item.isExpired && <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Expired</span>}
-                  </p>
-                  <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-600">{item.body}</p>
-                  {item.imageUrl && <AuthenticatedImage src={item.imageUrl} alt={item.title} className="mt-3 max-h-96 w-full rounded-xl bg-white object-contain ring-1 ring-slate-200" />}
+                <div className="min-w-0 p-4 sm:p-5">
+                  {/* The buttons share a row with the title only, so the message and image keep the full width. */}
+                  {(editable || item.pinned || item.title || item.isExpired) && (
+                    <div className="mb-1 flex items-start justify-between gap-2">
+                      <p className="flex min-w-0 flex-wrap items-center gap-2 break-words text-sm font-semibold text-slate-950">
+                        {item.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
+                        {item.title && <span className="min-w-0 break-words">{item.title}</span>}
+                        {item.isExpired && <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Expired</span>}
+                      </p>
+                      {editable && (
+                        <div className="-mr-1.5 -mt-1.5 flex shrink-0 items-center gap-0.5">
+                          <button type="button" onClick={() => setEditing(item)} aria-label="Edit announcement" title="Edit" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white hover:text-indigo-600">
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          {actions([item], item.pinned, `Delete "${name}"? This cannot be undone.`, "text-slate-400 hover:bg-white")}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {item.body && <p className="whitespace-pre-line break-words text-sm leading-6 text-slate-600">{item.body}</p>}
+                  {item.imageUrl && <AuthenticatedImage src={item.imageUrl} alt={item.title || "Announcement image"} className="mt-3 max-h-96 w-full rounded-xl bg-white object-contain ring-1 ring-slate-200" />}
                   <p className="mt-2 text-[11px] text-slate-400">{posted(item)}</p>
                 </div>
                 </PostSocial>
-                {editable && (
-                  <div className="absolute right-3 top-3 flex items-center gap-1">
-                    {actions([item], item.pinned, `Delete "${item.title}"? This cannot be undone.`, "text-slate-400 hover:bg-white")}
-                  </div>
-                )}
               </li>
             );
           })}
@@ -240,11 +250,13 @@ export default function AnnouncementsCard() {
         </button>
       )}
 
-      {composing && (
+      {(composing || editing) && (
         <Composer
-          onClose={() => setComposing(false)}
+          editing={editing}
+          onClose={() => { setComposing(false); setEditing(null); }}
           onPosted={() => {
             setComposing(false);
+            setEditing(null);
             void load();
           }}
         />
@@ -268,11 +280,15 @@ function SizeCheck({ width, height }: { width: number; height: number }) {
   );
 }
 
-function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
-  const [form, setForm] = useState({ title: "", body: "", expiresAt: "", pinned: false, notify: true });
+function Composer({ editing, onClose, onPosted }: { editing: Announcement | null; onClose: () => void; onPosted: () => void }) {
+  const initialExpiry = editing?.expiresAt ? todayLocalKey(new Date(editing.expiresAt)) : "";
+  const [form, setForm] = useState({ title: editing?.title || "", body: editing?.body || "", expiresAt: initialExpiry, pinned: editing?.pinned || false, notify: true });
+  const [removeImage, setRemoveImage] = useState(false);
+  const currentImage = !removeImage ? editing?.imageUrl : null;
   const [saving, setSaving] = useState(false);
   const [image, setImage] = useState<File | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const empty = !form.title.trim() && !form.body.trim() && !image && !currentImage;
   const preview = useMemo(() => (image ? URL.createObjectURL(image) : ""), [image]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -297,21 +313,28 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    // End of the chosen day, so "until 31 Oct" includes 31 Oct.
+    const expiresAt = form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null;
+    const content = { title: form.title, body: form.body, pinned: form.pinned };
     try {
-      const res = await announcementsApi.create({
-        title: form.title,
-        body: form.body,
-        pinned: form.pinned,
-        notify: form.notify,
-        // End of the chosen day, so "until 31 Oct" includes 31 Oct.
-        expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null,
-      }, image);
+      if (editing) {
+        const res = await announcementsApi.update(editing.id, {
+          ...content,
+          removeImage: removeImage && !image,
+          // Sent only when changed, so an expired post can still be edited. "" clears it.
+          ...(form.expiresAt !== initialExpiry ? { expiresAt: expiresAt ?? "" } : {}),
+        }, image);
+        if (!res?.success) throw new Error(res?.message);
+        toast.success("Announcement updated.");
+        return onPosted();
+      }
+      const res = await announcementsApi.create({ ...content, notify: form.notify, expiresAt }, image);
       if (!res?.success) throw new Error(res?.message);
       const notified = res.data?.notified ?? 0;
       toast.success(notified ? `Posted and sent to ${notified} ${notified === 1 ? "person" : "people"}.` : "Announcement posted.");
       onPosted();
     } catch (err) {
-      toast.error(errorOf(err, "Could not post the announcement."));
+      toast.error(errorOf(err, editing ? "Could not update the announcement." : "Could not post the announcement."));
     } finally {
       setSaving(false);
     }
@@ -322,18 +345,18 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="compose-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="compose-title" className="text-base font-semibold text-slate-950">New announcement</h2>
+            <h2 id="compose-title" className="text-base font-semibold text-slate-950">{editing ? "Edit announcement" : "New announcement"}</h2>
             <p className="mt-0.5 text-sm text-slate-500">Everyone in your company will see this on their dashboard.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
         </div>
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold text-slate-600">Title</span>
-          <input required autoFocus maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Office closed for Diwali" className={INPUT} />
+          <span className="text-xs font-semibold text-slate-600">Title (optional)</span>
+          <input autoFocus maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Office closed for Diwali" className={INPUT} />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold text-slate-600">Message</span>
-          <textarea required rows={4} maxLength={2000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className={INPUT} />
+          <span className="text-xs font-semibold text-slate-600">Message (optional)</span>
+          <textarea rows={4} maxLength={2000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className={INPUT} />
           <span className="block text-right text-[11px] text-slate-400">{form.body.length} / 2000</span>
         </label>
         <div className="space-y-1.5">
@@ -343,6 +366,11 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={preview} alt="Selected image preview" onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} className="max-h-48 w-full rounded-xl bg-slate-50 object-contain ring-1 ring-slate-200" />
               <button type="button" onClick={() => setImage(null)} aria-label="Remove image" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-500 shadow hover:text-rose-600"><X className="h-4 w-4" /></button>
+            </div>
+          ) : currentImage ? (
+            <div className="relative">
+              <AuthenticatedImage src={currentImage} alt="Current image" className="max-h-48 w-full rounded-xl bg-slate-50 object-contain ring-1 ring-slate-200" />
+              <button type="button" onClick={() => setRemoveImage(true)} aria-label="Remove image" className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-500 shadow hover:text-rose-600"><X className="h-4 w-4" /></button>
             </div>
           ) : (
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600 focus-within:ring-2 focus-within:ring-indigo-500">
@@ -362,12 +390,12 @@ function Composer({ onClose, onPosted }: { onClose: () => void; onPosted: () => 
         </label>
         <div className="space-y-2 text-sm text-slate-700">
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /> Pin to the top</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.notify} onChange={(e) => setForm({ ...form, notify: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /> Send a notification to everyone</label>
+          {!editing && <label className="flex items-center gap-2"><input type="checkbox" checked={form.notify} onChange={(e) => setForm({ ...form, notify: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /> Send a notification to everyone</label>}
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Cancel</button>
-          <button disabled={saving || !form.title.trim() || !form.body.trim()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Post announcement
+          <button disabled={saving || empty} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} {editing ? "Save changes" : "Post announcement"}
           </button>
         </div>
       </form>

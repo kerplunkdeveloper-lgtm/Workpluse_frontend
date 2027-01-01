@@ -15,13 +15,15 @@ const eventLabel = (type: string) => ({
   BREAK_END: "Break ended",
   LUNCH_START: "Lunch started",
   LUNCH_END: "Lunch ended",
+  PAUSE_START: "Shift paused",
+  PAUSE_END: "Shift resumed",
 }[type] || type.replaceAll("_", " ").toLowerCase());
 
 export default function TodayAttendanceLog({ attendance }: { attendance?: Partial<Attendance> | null }) {
   const requests = attendance?.overtimeRequests || [];
   const request = requests.find((item) => item.status === "APPROVED") || requests[0];
   const events: LogEvent[] = [...(attendance?.events || [])]
-    .filter((event) => ["CHECK_IN", "CHECK_OUT", "BREAK_START", "BREAK_END", "LUNCH_START", "LUNCH_END"].includes(event.type))
+    .filter((event) => ["CHECK_IN", "CHECK_OUT", "BREAK_START", "BREAK_END", "LUNCH_START", "LUNCH_END", "PAUSE_START", "PAUSE_END"].includes(event.type))
     .map((event) => ({ id: event.id, type: event.type, timestamp: event.timestamp, method: event.method }));
 
   if (!events.some((event) => event.type === "CHECK_IN") && attendance?.checkIn) {

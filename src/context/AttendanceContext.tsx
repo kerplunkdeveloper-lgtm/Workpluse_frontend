@@ -61,6 +61,9 @@ interface AttendanceContextType {
   endBreak: () => Promise<boolean>;
   startLunch: () => Promise<boolean>;
   endLunch: () => Promise<boolean>;
+  startShiftPause: () => Promise<boolean>;
+  /** Ends whichever of break, lunch or shift pause is running. */
+  endActivePause: () => Promise<boolean>;
   wfhCheckIn: (note?: string) => Promise<boolean>;
   triggerSync: () => Promise<void>;
   refreshStatus: (background?: boolean) => Promise<void>;
@@ -334,7 +337,7 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
         );
 
         const checkInTime = raw.attendance?.checkIn ? new Date(raw.attendance.checkIn).getTime() : null;
-        const totalPauseMinutes = raw.totalPauseMinutes || ((raw.attendance?.breakMinutes || 0) + (raw.attendance?.lunchMinutes || 0));
+        const totalPauseMinutes = raw.totalPauseMinutes || ((raw.attendance?.breakMinutes || 0) + (raw.attendance?.lunchMinutes || 0) + (raw.attendance?.pausedMinutes || 0));
         const workedMinutesToday = hasCheckedOut
           ? (raw.attendance?.workingMinutes || 0)
           : (checkInTime ? Math.max(0, Math.round((Date.now() - checkInTime) / 60000 - totalPauseMinutes)) : 0);
@@ -448,7 +451,9 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
           }));
         } else if (type === "BREAK_START") {
           setTodayStatus((prev: any) => ({ ...(prev || {}), isOnBreak: true, activePauseType: "BREAK", activePauseStartedAt: punchTimestamp }));
-        } else if (type === "BREAK_END" || type === "LUNCH_END") {
+        } else if (type === "PAUSE_START") {
+          setTodayStatus((prev: any) => ({ ...(prev || {}), isOnBreak: true, activePauseType: "PAUSE", activePauseStartedAt: punchTimestamp }));
+        } else if (type === "BREAK_END" || type === "LUNCH_END" || type === "PAUSE_END") {
           setTodayStatus((prev: any) => ({ ...(prev || {}), isOnBreak: false, activePauseType: null, activePauseStartedAt: null }));
         } else if (type === "LUNCH_START") {
           setTodayStatus((prev: any) => ({ ...(prev || {}), isOnBreak: true, activePauseType: "LUNCH", activePauseStartedAt: punchTimestamp }));
@@ -642,6 +647,16 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     );
   }, [currentLocation, handlePunch]);
 
+  const startShiftPause = useCallback(async (): Promise<boolean> => {
+    const coords = currentLocation ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude, accuracy: currentLocation.accuracy } : undefined;
+    return handlePunch("PAUSE_START", () => attendanceApi.startShiftPause(coords), "Shift paused", coords);
+  }, [currentLocation, handlePunch]);
+
+  const endShiftPause = useCallback(async (): Promise<boolean> => {
+    const coords = currentLocation ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude, accuracy: currentLocation.accuracy } : undefined;
+    return handlePunch("PAUSE_END", () => attendanceApi.endShiftPause(coords), "Shift resumed", coords);
+  }, [currentLocation, handlePunch]);
+
   const startLunch = useCallback(async (): Promise<boolean> => {
     const coords = currentLocation ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude, accuracy: currentLocation.accuracy } : undefined;
     return handlePunch("LUNCH_START", () => attendanceApi.startLunch(coords), "Lunch started!", coords);
@@ -651,6 +666,12 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
     const coords = currentLocation ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude, accuracy: currentLocation.accuracy } : undefined;
     return handlePunch("LUNCH_END", () => attendanceApi.endLunch(coords), "Lunch ended!", coords);
   }, [currentLocation, handlePunch]);
+
+  const activePauseType = todayStatus?.activePauseType;
+  const endActivePause = useCallback(
+    () => (activePauseType === "PAUSE" ? endShiftPause() : activePauseType === "LUNCH" ? endLunch() : endBreak()),
+    [activePauseType, endShiftPause, endLunch, endBreak],
+  );
 
   const wfhCheckIn = useCallback(async (note?: string): Promise<boolean> => {
     setIsActionLoading(true);
@@ -722,6 +743,8 @@ export const AttendanceProvider = ({ children }: { children: ReactNode }) => {
         endBreak,
         startLunch,
         endLunch,
+        startShiftPause,
+        endActivePause,
         wfhCheckIn,
         triggerSync,
         refreshStatus: fetchTodayStatus,

@@ -164,6 +164,8 @@ export default function DashboardOverview() {
     endBreak,
     startLunch,
     endLunch,
+    startShiftPause,
+    endActivePause,
     isActionLoading,
     currentLocation,
     locationLabel,
@@ -733,7 +735,8 @@ export default function DashboardOverview() {
   const isOnBreak = Boolean(todayStatus?.isOnBreak);
   // Older/status responses may omit activePauseType for a regular break;
   // treat an untyped active pause as a break so the user can still end it.
-  const isBreakActive = isOnBreak && activePauseType !== "LUNCH";
+  const isShiftPaused = isOnBreak && activePauseType === "PAUSE";
+  const isBreakActive = isOnBreak && activePauseType !== "LUNCH" && !isShiftPaused;
   const isLunchActive = isOnBreak && activePauseType === "LUNCH";
   const isCheckedIn = hasCheckedInToday && !hasCheckedOutToday;
   const todayCheckInTime = todayStatus?.attendance?.checkIn
@@ -1366,31 +1369,7 @@ export default function DashboardOverview() {
                 </button>
               )}
 
-              {isCheckedIn && isFlexibleShift && (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void (isBreakActive ? endBreak() : startBreak())}
-                    disabled={isActionLoading}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 py-3 text-sm font-semibold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
-                    aria-label={isBreakActive ? "End break" : "Start break"}
-                  >
-                    {isBreakActive ? <Play className="h-4 w-4 text-emerald-300" /> : <Pause className="h-4 w-4 text-amber-300" />}
-                    {isBreakActive ? "End break" : "Start break"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void (isLunchActive ? endLunch() : startLunch())}
-                    disabled={isActionLoading || (isOnBreak && !isLunchActive)}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 py-3 text-sm font-semibold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
-                    aria-label={isLunchActive ? "End lunch" : "Start lunch"}
-                  >
-                    <span aria-hidden="true">🍽️</span> {isLunchActive ? "End lunch" : "Start lunch"}
-                  </button>
-                </div>
-              )}
-
-              {isCheckedIn && !isFlexibleShift && (
+              {isCheckedIn && !isShiftPaused && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -1411,6 +1390,17 @@ export default function DashboardOverview() {
                     <span aria-hidden="true">🍽️</span> {isLunchActive ? "End lunch" : "Start lunch"}
                   </button>
                 </div>
+              )}
+              {isCheckedIn && ((isFlexibleShift && !isOnBreak) || isShiftPaused) && (
+                <button
+                  type="button"
+                  onClick={() => void (isShiftPaused ? endActivePause() : startShiftPause())}
+                  disabled={isActionLoading}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white/10 py-3 text-sm font-semibold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isShiftPaused ? <Play className="h-4 w-4 text-emerald-300" /> : <Pause className="h-4 w-4 text-amber-300" />}
+                  {isShiftPaused ? "Continue shift" : "Pause shift"}
+                </button>
               )}
 
               {/* Overtime: start / end / request once the shift is closed */}

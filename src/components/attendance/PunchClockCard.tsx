@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import type { Attendance } from "@/types";
 import PunchConfirmDialog from "./PunchConfirmDialog";
 import PermissionQuickButton from "./PermissionQuickButton";
-import { breakMinutesOf, lunchMinutesOf, formatClock, formatHm, formatHoursWords, formatShiftTime, liveWorkedMs, shiftLengthMinutes } from "./attendanceUtils";
+import { breakMinutesOf, lunchMinutesOf, pausedMinutesOf, formatClock, formatHm, formatHoursWords, formatShiftTime, liveWorkedMs, shiftLengthMinutes } from "./attendanceUtils";
 
 type PunchAction = "CHECK_IN" | "CHECK_OUT";
 
@@ -107,9 +107,9 @@ export default function PunchClockCard() {
           isOnline={ctx.isOnline}
           busy={ctx.isActionLoading}
           onPunch={(a) => setAction(a)}
-          onToggleBreak={() => void (status?.isOnBreak ? (status.activePauseType === "LUNCH" ? ctx.endLunch() : ctx.endBreak()) : ctx.startBreak())}
+          onToggleBreak={() => void (status?.isOnBreak ? ctx.endActivePause() : ctx.startBreak())}
+          onPauseShift={() => void ctx.startShiftPause()}
           onStartLunch={() => void ctx.startLunch()}
-          onEndLunch={() => void ctx.endLunch()}
           activeOvertimeSession={activeOvertimeSession}
           approvedOvertimeRequest={approvedOvertimeRequest}
           pendingOvertimeRequest={pendingOvertimeRequest}
@@ -129,10 +129,13 @@ export default function PunchClockCard() {
 const HERO =
   "relative isolate overflow-hidden rounded-[28px] bg-[#0a0f24] text-white ring-1 ring-white/10 shadow-[0_30px_70px_-30px_rgba(30,27,75,0.75),inset_0_1px_0_rgba(255,255,255,0.08)]";
 
+const SECONDARY_ACTION =
+  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-white/[0.06] px-5 text-sm font-medium text-slate-100 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:bg-white/10 hover:ring-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50";
+
 export interface TodayPanelProps {
   firstName: string;
   attendance?: Partial<Attendance>;
-  shift: { name?: string; startTime?: string; endTime?: string; overtimeStartTime?: string | null; flexiblePunching?: boolean } | null;
+  shift: { name?: string; startTime?: string; endTime?: string; overtimeStartTime?: string | null; flexiblePunching?: boolean; totalWorkingMinutes?: number | null } | null;
   hasCheckedIn: boolean;
   hasCheckedOut: boolean;
   punchingClosed?: boolean;
@@ -141,14 +144,14 @@ export interface TodayPanelProps {
   hasApprovedShoot?: boolean;
   hasFlexiblePunching?: boolean;
   isOnBreak: boolean;
-  activePauseType?: "BREAK" | "LUNCH" | null;
+  activePauseType?: "BREAK" | "LUNCH" | "PAUSE" | null;
   activePauseStartedAt?: string | null;
   isOnline: boolean;
   busy: boolean;
   onPunch: (action: PunchAction) => void;
   onToggleBreak: () => void;
   onStartLunch: () => void;
-  onEndLunch: () => void;
+  onPauseShift: () => void;
   activeOvertimeSession?: { id: string; otCheckIn?: string | null; otCheckOut?: string | null } | null;
   approvedOvertimeRequest?: { id: string; plannedStartTime?: string | null; plannedEndTime?: string | null } | null;
   pendingOvertimeRequest?: { id: string } | null;
@@ -159,7 +162,7 @@ export interface TodayPanelProps {
   now?: number;
 }
 
-export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onEndLunch, activeOvertimeSession = null, approvedOvertimeRequest = null, pendingOvertimeRequest = null, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
+export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasCheckedOut, punchingClosed = false, punchingClosedReason, halfDayLeaveActive = false, hasApprovedShoot = false, hasFlexiblePunching = false, isOnBreak, activePauseType, activePauseStartedAt, isOnline, busy, onPunch, onToggleBreak, onStartLunch, onPauseShift, activeOvertimeSession = null, approvedOvertimeRequest = null, pendingOvertimeRequest = null, onStartOvertime, onEndOvertime, overtimeBusy = false, now: fixedNow }: TodayPanelProps) {
   const [tick, setTick] = useState(() => fixedNow ?? Date.now());
   const working = hasCheckedIn && !hasCheckedOut;
   useEffect(() => {
@@ -171,7 +174,9 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
   const afternoonLeaveActive = halfDayLeaveActive && !hasCheckedIn;
 
   const workedMs = liveWorkedMs(attendance, isOnBreak, now);
-  const shiftMinutes = shiftLengthMinutes(shift?.startTime, shift?.endTime);
+  // A flexible shift has its own configured length; its start and end times are not the target.
+  const configuredMinutes = hasFlexiblePunching ? Number(shift?.totalWorkingMinutes || 0) : 0;
+  const shiftMinutes = configuredMinutes > 0 ? configuredMinutes : shiftLengthMinutes(shift?.startTime, shift?.endTime);
   const progress = shiftMinutes ? Math.min(100, (workedMs / 60000 / shiftMinutes) * 100) : null;
   const remaining = shiftMinutes ? Math.max(0, shiftMinutes - workedMs / 60000) : null;
   const late = Number(attendance?.lateMinutes || 0);
@@ -182,6 +187,9 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
     : 0;
   const displayedBreakMinutes = breakMinutes + (activePauseType === "BREAK" ? activePauseMinutes : 0);
   const displayedLunchMinutes = lunchMinutes + (activePauseType === "LUNCH" ? activePauseMinutes : 0);
+  const displayedPausedMinutes = pausedMinutesOf(attendance || {}) + (activePauseType === "PAUSE" ? activePauseMinutes : 0);
+  const awayMinutes = displayedBreakMinutes + displayedLunchMinutes + displayedPausedMinutes;
+  const showPaused = hasFlexiblePunching || displayedPausedMinutes > 0;
   const overtimeElapsedMinutes = activeOvertimeSession?.otCheckIn
     ? Math.max(0, (now - new Date(activeOvertimeSession.otCheckIn).getTime()) / 60000)
     : 0;
@@ -217,7 +225,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
     : hasCheckedOut
     ? { label: "Day complete", dot: "bg-slate-400" }
     : isOnBreak
-      ? { label: "On break", dot: "bg-amber-400 animate-pulse" }
+      ? { label: activePauseType === "PAUSE" ? "Paused" : activePauseType === "LUNCH" ? "At lunch" : "On break", dot: "bg-amber-400 animate-pulse" }
       : working
         ? { label: "Working", dot: "bg-emerald-400 animate-pulse" }
       : afternoonLeaveActive
@@ -234,7 +242,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
     ? "You're done for today."
     : working
       ? isOnBreak
-        ? hasFlexiblePunching ? "Your work session is paused." : "Enjoy your break."
+        ? activePauseType === "PAUSE" ? "Your work session is paused." : activePauseType === "LUNCH" ? "Enjoy your lunch." : "Enjoy your break."
         : "Your shift is running."
       : afternoonLeaveActive
         ? "Your approved afternoon half-day leave is active."
@@ -277,7 +285,7 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
               <span className="ml-2 text-2xl tracking-[-0.03em] text-indigo-300/80 sm:text-4xl">{ss}</span>
             </p>
             <p className="mt-3 text-xs text-slate-400">
-              Worked today{displayedBreakMinutes + displayedLunchMinutes > 0 ? ` · ${formatHm(displayedBreakMinutes + displayedLunchMinutes)} on pauses` : ""}
+              Worked today{awayMinutes > 0 ? ` · ${formatHm(awayMinutes)} away` : ""}
             </p>
             {activeOvertimeSession && (
               <p className="mt-1 text-xs font-semibold text-indigo-300">OT running · {formatHm(overtimeElapsedMinutes)}</p>
@@ -311,26 +319,25 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
                 </div>
               )}
               {working && !isOnBreak && (
-                <button type="button" onClick={onStartLunch} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 transition duration-200 hover:-translate-y-px hover:bg-indigo-400/25 active:scale-[0.98] disabled:opacity-50">
-                  <Utensils className="h-4 w-4 text-indigo-200" /> <span aria-hidden="true">🍽️</span> Start lunch
-                </button>
+                <>
+                  <button type="button" onClick={onStartLunch} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-indigo-400/15 px-5 text-sm font-medium text-indigo-100 ring-1 ring-indigo-300/30 transition duration-200 hover:-translate-y-px hover:bg-indigo-400/25 active:scale-[0.98] disabled:opacity-50">
+                    <Utensils className="h-4 w-4 text-indigo-200" /> Start lunch
+                  </button>
+                  <button type="button" onClick={onToggleBreak} disabled={busy} className={SECONDARY_ACTION}>
+                    <Coffee className="h-4 w-4 text-amber-300" /> Start break
+                  </button>
+                  {hasFlexiblePunching && (
+                    <button type="button" onClick={onPauseShift} disabled={busy} className={SECONDARY_ACTION}>
+                      <Pause className="h-4 w-4 text-amber-300" /> Pause shift
+                    </button>
+                  )}
+                </>
               )}
-              {working && (
-                <button
-                  type="button"
-                  onClick={onToggleBreak}
-                  disabled={busy}
-                  className={`${isOnBreak ? "wp-pause-active ring-amber-300/50 " : ""}inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-white/[0.06] px-5 text-sm font-medium text-slate-100 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:bg-white/10 hover:ring-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50`}
-                >
-                  {isOnBreak && <span className="wp-live-dot" aria-hidden="true" />}
-                  {hasFlexiblePunching ? (isOnBreak ? <Play className="h-4 w-4 text-emerald-300" /> : <Pause className="h-4 w-4 text-amber-300" />) : activePauseType === "LUNCH" ? <Utensils className="h-4 w-4 text-indigo-200" /> : <Coffee className="h-4 w-4 text-amber-300" />}
-                  <span aria-hidden="true">{hasFlexiblePunching ? "▶️" : activePauseType === "LUNCH" ? "🍽️" : "☕"}</span>
-                  {hasFlexiblePunching ? (isOnBreak ? "Continue shift" : "Pause shift") : isOnBreak ? (activePauseType === "LUNCH" ? "End lunch" : "End break") : "Start break"}
-                </button>
-              )}
-              {false && working && hasFlexiblePunching && !isOnBreak && (
-                <button type="button" onClick={onToggleBreak} disabled={busy} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl sm:w-auto bg-white/[0.06] px-5 text-sm font-medium text-slate-100 ring-1 ring-white/15 backdrop-blur transition hover:bg-white/10 disabled:opacity-50" aria-label="Start break">
-                  <Coffee className="h-4 w-4 text-amber-300" /> <span aria-hidden="true">☕</span> Start break
+              {working && isOnBreak && (
+                <button type="button" onClick={onToggleBreak} disabled={busy} className={`wp-pause-active ring-amber-300/50 ${SECONDARY_ACTION}`}>
+                  <span className="wp-live-dot" aria-hidden="true" />
+                  <Play className="h-4 w-4 text-emerald-300" />
+                  {activePauseType === "PAUSE" ? "Continue shift" : activePauseType === "LUNCH" ? "End lunch" : "End break"}
                 </button>
               )}
               {hasCheckedOut && activeOvertimeSession && (
@@ -402,11 +409,12 @@ export function TodayPanel({ firstName, attendance, shift, hasCheckedIn, hasChec
           )}
         </div>
 
-        <dl className="mt-9 grid grid-cols-2 divide-white/10 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-white/10 backdrop-blur sm:grid-cols-4 sm:divide-x">
+        <dl className={`mt-9 grid grid-cols-2 divide-white/10 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-white/10 backdrop-blur sm:divide-x ${showPaused ? "sm:grid-cols-3" : "sm:grid-cols-5"}`}>
           <Fact label="Punch in" value={attendance?.checkIn ? formatTime(attendance.checkIn) : "—"} />
           <Fact label="Punch out" value={attendance?.checkOut ? formatTime(attendance.checkOut) : "—"} />
           <Fact label="☕ Break" value={formatHm(displayedBreakMinutes)} />
           <Fact label="🍽️ Lunch" value={formatHm(displayedLunchMinutes)} />
+          {showPaused && <Fact label="⏸️ Paused" value={formatHm(displayedPausedMinutes)} />}
           <Fact
             label="Arrival"
             value={!attendance?.checkIn ? "—" : late > 0 ? `${formatHm(late)} late` : "On time"}
