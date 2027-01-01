@@ -376,26 +376,49 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     }
   }
 
-  // Uploaded artwork is the background, but these details come from the selected person
-  // and occasion. Keep them in a small, readable footer so each card updates automatically.
+  // Uploaded artwork remains visible. Put live occasion details in a compact badge over
+  // the existing footer, matching the placement used by the uploaded design.
   if (input.dateLabel || input.kindLabel) {
-    const footerHeight = Math.max(34, Math.round(unit * 0.105));
-    const footerY = height - footerHeight;
+    const hasYears = Boolean(input.kindLabel && /year/i.test(input.kindLabel));
     context.save();
-    context.fillStyle = "rgba(8, 16, 56, 0.82)";
-    context.fillRect(0, footerY, width, footerHeight);
-    context.shadowBlur = 0;
-    context.shadowColor = "transparent";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillStyle = "#ffffff";
-    if (input.kindLabel && /year/i.test(input.kindLabel)) {
-      context.font = `800 ${Math.round(footerHeight * 0.34)}px ${FONT}`;
-      context.fillText(input.kindLabel, width / 2, footerY + footerHeight * 0.34, width * 0.92);
-    }
-    if (input.dateLabel) {
-      context.font = `700 ${Math.round(footerHeight * 0.27)}px ${FONT}`;
-      context.fillText(input.dateLabel, width / 2, footerY + footerHeight * (input.kindLabel && /year/i.test(input.kindLabel) ? 0.72 : 0.52), width * 0.92);
+    context.shadowBlur = 0;
+    context.shadowColor = "transparent";
+
+    const titleSize = Math.max(11, Math.round(unit * 0.024));
+    const dateSize = Math.max(9, Math.round(unit * 0.019));
+    if (hasYears) {
+      context.font = `800 ${titleSize}px ${FONT}`;
+      context.fillStyle = "#ffffff";
+      const titleWidth = context.measureText(input.kindLabel!).width;
+      context.font = `700 ${dateSize}px ${FONT}`;
+      const dateWidth = input.dateLabel ? context.measureText(input.dateLabel).width : 0;
+      const badgeWidth = Math.min(width * 0.34, Math.max(titleWidth, dateWidth) + unit * 0.035);
+      const badgeHeight = Math.max(29, Math.round(unit * 0.061));
+      const badgeX = (width - badgeWidth) / 2;
+      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
+      context.fillStyle = "rgba(8, 16, 56, 0.90)";
+      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.24);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.font = `800 ${titleSize}px ${FONT}`;
+      context.fillText(input.kindLabel!, width / 2, badgeY + badgeHeight * 0.36, badgeWidth - 8);
+      if (input.dateLabel) {
+        context.font = `700 ${dateSize}px ${FONT}`;
+        context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight * 0.76, badgeWidth - 8);
+      }
+    } else if (input.dateLabel) {
+      context.font = `700 ${dateSize}px ${FONT}`;
+      const badgeWidth = Math.min(width * 0.34, context.measureText(input.dateLabel).width + unit * 0.035);
+      const badgeHeight = Math.max(22, Math.round(unit * 0.043));
+      const badgeX = (width - badgeWidth) / 2;
+      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
+      context.fillStyle = "rgba(8, 16, 56, 0.90)";
+      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.28);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight / 2, badgeWidth - 8);
     }
     context.restore();
   }
