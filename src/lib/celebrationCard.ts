@@ -362,7 +362,7 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
   context.restore();
   const unit = Math.min(width, height);
   if (input.showName) {
-    const nameY = cy + r + unit * 0.065;
+    const nameY = cy + r + unit * 0.095;
     context.textBaseline = "alphabetic";
     context.shadowColor = "rgba(0,0,0,0.55)";
     context.shadowBlur = 12;
@@ -376,52 +376,34 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     }
   }
 
-  // Uploaded artwork remains visible. Put live occasion details in a compact badge over
-  // the existing footer, matching the placement used by the uploaded design.
-  if (input.dateLabel || input.kindLabel) {
-    const hasYears = Boolean(input.kindLabel && /year/i.test(input.kindLabel));
-    context.save();
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.shadowBlur = 0;
-    context.shadowColor = "transparent";
-
-    const titleSize = Math.max(11, Math.round(unit * 0.024));
-    const dateSize = Math.max(9, Math.round(unit * 0.019));
-    if (hasYears) {
-      context.font = `800 ${titleSize}px ${FONT}`;
-      context.fillStyle = "#ffffff";
-      const titleWidth = context.measureText(input.kindLabel!).width;
-      context.font = `700 ${dateSize}px ${FONT}`;
-      const dateWidth = input.dateLabel ? context.measureText(input.dateLabel).width : 0;
-      const badgeWidth = Math.min(width * 0.34, Math.max(titleWidth, dateWidth) + unit * 0.035);
-      const badgeHeight = Math.max(29, Math.round(unit * 0.061));
-      const badgeX = (width - badgeWidth) / 2;
-      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
-      context.fillStyle = "rgba(8, 16, 56, 0.90)";
-      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.24);
-      context.fill();
-      context.fillStyle = "#ffffff";
-      context.font = `800 ${titleSize}px ${FONT}`;
-      context.fillText(input.kindLabel!, width / 2, badgeY + badgeHeight * 0.36, badgeWidth - 8);
-      if (input.dateLabel) {
-        context.font = `700 ${dateSize}px ${FONT}`;
-        context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight * 0.76, badgeWidth - 8);
-      }
-    } else if (input.dateLabel) {
-      context.font = `700 ${dateSize}px ${FONT}`;
-      const badgeWidth = Math.min(width * 0.34, context.measureText(input.dateLabel).width + unit * 0.035);
-      const badgeHeight = Math.max(22, Math.round(unit * 0.043));
-      const badgeX = (width - badgeWidth) / 2;
-      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
-      context.fillStyle = "rgba(8, 16, 56, 0.90)";
-      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.28);
-      context.fill();
-      context.fillStyle = "#ffffff";
-      context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight / 2, badgeWidth - 8);
-    }
-    context.restore();
-  }
+  // The badge sits on the photo ring, so it never covers the footer or contact details of uploaded artwork.
+  const badge = [/year/i.test(input.kindLabel) ? input.kindLabel : "", input.dateLabel || ""].filter(Boolean).join("  •  ").toUpperCase();
+  if (!badge) return;
+  context.save();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const size = Math.max(11, Math.round(unit * 0.03));
+  context.font = `800 ${size}px ${FONT}`;
+  const badgeHeight = Math.round(size * 2.3);
+  const badgeWidth = Math.min(width * 0.6, context.measureText(badge).width + size * 2.4);
+  const badgeX = Math.max(0, Math.min(width - badgeWidth, cx - badgeWidth / 2));
+  const badgeY = Math.min(height - badgeHeight, cy + r - badgeHeight / 2);
+  const gold = context.createLinearGradient(0, badgeY, 0, badgeY + badgeHeight);
+  gold.addColorStop(0, "#ffe9a3");
+  gold.addColorStop(1, "#f4b223");
+  context.shadowColor = "rgba(4, 10, 40, 0.35)";
+  context.shadowBlur = size * 0.8;
+  context.shadowOffsetY = size * 0.25;
+  context.fillStyle = gold;
+  roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight / 2);
+  context.fill();
+  context.shadowColor = "transparent";
+  context.lineWidth = Math.max(2, size * 0.16);
+  context.strokeStyle = "#ffffff";
+  context.stroke();
+  context.fillStyle = "#0b1650";
+  context.fillText(badge, badgeX + badgeWidth / 2, badgeY + badgeHeight / 2, badgeWidth - size);
+  context.restore();
 }
 
 async function draw(input: CardInput, allowRemote: boolean): Promise<HTMLCanvasElement> {

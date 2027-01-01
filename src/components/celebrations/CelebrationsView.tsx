@@ -266,7 +266,7 @@ export default function CelebrationsView() {
   const toneOf = (kind: Kind) => (kind === "Birthday" ? "bg-rose-500" : kind === "New joiner" ? "bg-teal-500" : "bg-indigo-500");
   const occasionOf = (m: Moment) => (m.kind === "Birthday" ? "Birthday" : m.kind === "New joiner" ? "New joiner" : `${m.years} year${m.years === 1 ? "" : "s"}`);
   const swatchOf = (id: string) => {
-    if (id === "photoFrame" && template.portraitBackground) return `url(${template.portraitBackground})`;
+    if (id === "photoFrame" && customBackground) return `url(${customBackground})`;
     if (id === "default" && customBackground) return `url(${customBackground})`;
     return SWATCHES[id] ?? SWATCHES.default;
   };
