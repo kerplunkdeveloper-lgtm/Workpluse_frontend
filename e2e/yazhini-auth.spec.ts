@@ -69,6 +69,9 @@ test('synthetic consent gates a mocked call request', async ({ page }) => {
     await page.locator('#new-call').getByRole('checkbox').check();
     await expect(callButton).toBeEnabled();
     await callButton.click();
-    await expect.poll(() => posts).toEqual([{ employeeId: 'synthetic-employee', purpose: 'MISSING_PUNCH', employeeConsentAcknowledged: true }]);
+    await expect.poll(() => posts).toHaveLength(1);
+    const postedCall = posts[0] as Record<string, unknown>;
+    expect(postedCall).toMatchObject({ employeeId: 'synthetic-employee', purpose: 'MISSING_PUNCH', employeeConsentAcknowledged: true });
+    expect(postedCall.dispatchRequestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     await expect(page.locator('#new-call').getByRole('checkbox')).not.toBeChecked();
 });

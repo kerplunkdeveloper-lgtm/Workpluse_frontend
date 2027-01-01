@@ -32,6 +32,7 @@ function VoiceDesk() {
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<{ status?: string; employees?: string; calls?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+  const [dispatchRequestId, setDispatchRequestId] = useState("");
   const historyView = callHistoryView(loading, loadErrors.calls, calls.length);
 
   const load = useCallback(async () => {
@@ -51,9 +52,25 @@ function VoiceDesk() {
   const startCall = async () => {
     if (!employeeId || !consent || !status?.canInitiate) return;
     setSubmitting(true);
+    const storageKey = `clocked-yazhini-dispatch:${employeeId}:${purpose}`;
+    let storedRequestId = "";
+    try { storedRequestId = window.sessionStorage.getItem(storageKey) || ""; } catch { /* Keep the in-memory request ID when browser storage is unavailable. */ }
+    const requestId = dispatchRequestId || storedRequestId || crypto.randomUUID();
+    setDispatchRequestId(requestId);
+    try { window.sessionStorage.setItem(storageKey, requestId); } catch { /* The backend still deduplicates while this page remains open. */ }
     try {
-      await aiApi.yazhiniInitiateCall({ employeeId, purpose, employeeConsentAcknowledged: true });
-      toast.success("Clocked call request sent.");
+      const result = await aiApi.yazhiniInitiateCall({ employeeId, purpose, employeeConsentAcknowledged: true, dispatchRequestId: requestId });
+      if (result?.status === "DISPATCH_UNKNOWN" || result?.status === "INITIATING") {
+        toast.error("The call result is not confirmed yet. Check call history before starting another request.");
+      } else if (result?.status === "FAILED") {
+        toast.error(result?.outcomeCode === "PROVIDER_REJECTED" ? "Exotel rejected this call request. You can submit a new request after checking the details." : "This call ended as failed. Check call history before submitting a new request.");
+        setDispatchRequestId("");
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* The failed result is persisted by the backend. */ }
+      } else {
+        toast.success("Clocked call request sent.");
+        setDispatchRequestId("");
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* The provider result was received successfully. */ }
+      }
       setConsent(false);
       setLoading(true);
       await load();
@@ -68,18 +85,18 @@ function VoiceDesk() {
   const departmentOptions = employeeFilterOptions(departmentSource, "department");
   const matches = filterYazhiniEmployees(employees, query, branchId, departmentId);
   // Consent belongs to one employee and one purpose, so changing either clears it.
-  const chooseEmployee = (id: string) => { setEmployeeId(id); setConsent(false); };
-  const updateQuery = (value: string) => { setQuery(value); setEmployeeId(""); setConsent(false); };
-  const updateBranch = (value: string) => { setBranchId(value); setDepartmentId(""); setEmployeeId(""); setConsent(false); };
-  const updateDepartment = (value: string) => { setDepartmentId(value); setEmployeeId(""); setConsent(false); };
-  const choosePurpose = (key: string) => { setPurpose(key); setConsent(false); };
+  const chooseEmployee = (id: string) => { setEmployeeId(id); setConsent(false); setDispatchRequestId(""); };
+  const updateQuery = (value: string) => { setQuery(value); setEmployeeId(""); setConsent(false); setDispatchRequestId(""); };
+  const updateBranch = (value: string) => { setBranchId(value); setDepartmentId(""); setEmployeeId(""); setConsent(false); setDispatchRequestId(""); };
+  const updateDepartment = (value: string) => { setDepartmentId(value); setEmployeeId(""); setConsent(false); setDispatchRequestId(""); };
+  const choosePurpose = (key: string) => { setPurpose(key); setConsent(false); setDispatchRequestId(""); };
   const purposeInfo = PURPOSES.find((item) => item.key === purpose) || PURPOSES[0];
   const recent = selected ? recentCallTo(calls, selected.id) : undefined;
   const callAgain = (call: CallRecord) => {
     const known = employees.some((employee) => employee.id === call.employeeId);
     if (!known) return void toast.error("This employee is not in the callable list any more.");
     setQuery(""); setBranchId(""); setDepartmentId("");
-    setEmployeeId(call.employeeId); setPurpose(call.purpose); setConsent(false);
+    setEmployeeId(call.employeeId); setPurpose(call.purpose); setConsent(false); setDispatchRequestId("");
     document.getElementById("new-call")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const initials = (employee: Employee) => `${employee.firstName?.[0] || ""}${employee.lastName?.[0] || ""}`.toUpperCase();
