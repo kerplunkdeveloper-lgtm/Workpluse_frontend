@@ -6,7 +6,7 @@ import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import DesignedCard from "@/components/celebrations/DesignedCard";
 import { defaultBackground, overlayCss } from "@/lib/celebrationCard";
 import { isDesign } from "@/lib/celebrationDesigns";
-import { backgroundOf, circleOf, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
+import { backgroundOf, circleOf, customDesignDateLabel, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { defaultMessage, momentWhen, personInitials, type Moment } from "@/lib/celebrations";
 
 /** The saved celebration template rendered for one person: their photo, name, role and the company branding. */
@@ -48,7 +48,7 @@ export default function CelebrationCardPreview({
         }}
       >
         {designed ? (
-          <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: announcement ? "" : defaultMessage(moment, companyName), companyName, dateLabel: momentWhen(moment), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural={framed} />
+          <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: announcement ? "" : defaultMessage(moment, companyName), companyName, dateLabel: framed ? customDesignDateLabel(moment) : momentWhen(moment), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural={framed} />
         ) : royal ? (
           <RoyalPortraitCard kindLabel={momentKindLabel(moment)} name={moment.name} subtitle={subtitle} message={defaultMessage(moment, companyName)} dateLabel={momentWhen(moment)} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(moment.name)} announcement={announcement} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed(true)} />
         ) : (

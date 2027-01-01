@@ -24,8 +24,8 @@ export const CARD_STYLES = [
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
 
 /**
- * "My own design": the uploaded artwork is used untouched, at its own shape, and only the
- * employee's photo is added. The circle is stored as fractions: centre of the card, radius of its width.
+ * "My own design": the uploaded artwork is kept as the background at its own shape, with
+ * the employee photo and live occasion details added. The circle is stored as fractions.
  */
 export type PhotoCircle = { cx: number; cy: number; r: number };
 export const DEFAULT_CIRCLE: Record<CardOrientation, PhotoCircle> = {
@@ -374,6 +374,28 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     context.fillStyle = "#ffffff";
     context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
     context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+  }
+
+  // Uploaded artwork is the background, but these details come from the selected person
+  // and occasion. Keep them in a small, readable footer so each card updates automatically.
+  if (input.dateLabel || input.kindLabel) {
+    const footerHeight = Math.max(34, Math.round(unit * 0.105));
+    const footerY = height - footerHeight;
+    context.save();
+    context.fillStyle = "rgba(8, 16, 56, 0.82)";
+    context.fillRect(0, footerY, width, footerHeight);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#ffffff";
+    if (input.kindLabel && /year/i.test(input.kindLabel)) {
+      context.font = `800 ${Math.round(footerHeight * 0.34)}px ${FONT}`;
+      context.fillText(input.kindLabel, width / 2, footerY + footerHeight * 0.34, width * 0.92);
+    }
+    if (input.dateLabel) {
+      context.font = `700 ${Math.round(footerHeight * 0.27)}px ${FONT}`;
+      context.fillText(input.dateLabel, width / 2, footerY + footerHeight * (input.kindLabel && /year/i.test(input.kindLabel) ? 0.72 : 0.52), width * 0.92);
+    }
+    context.restore();
   }
 }
 
