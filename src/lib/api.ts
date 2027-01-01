@@ -433,6 +433,14 @@ export const attendanceApi = {
     const res = await api.post("/attendance/lunch-end", { ...(coords || {}), timestamp: new Date().toISOString() });
     return res.data;
   },
+  startShiftPause: async (coords?: { latitude: number; longitude: number; accuracy?: number }) => {
+    const res = await api.post("/attendance/pause-start", { ...(coords || {}), timestamp: new Date().toISOString() });
+    return res.data;
+  },
+  endShiftPause: async (coords?: { latitude: number; longitude: number; accuracy?: number }) => {
+    const res = await api.post("/attendance/pause-end", { ...(coords || {}), timestamp: new Date().toISOString() });
+    return res.data;
+  },
   // Both fall back gracefully in their callers, so a failure here is not an outage.
   getTodayStatus: async () => {
     const res = await api.get("/attendance/today", BACKGROUND_REQUEST);
@@ -1195,8 +1203,14 @@ export const announcementsApi = {
     const res = await api.post("/announcements", body);
     return res.data;
   },
-  update: async (id: string, payload: any) => {
-    const res = await api.put(`/announcements/${id}`, payload);
+  update: async (id: string, payload: any, image?: File | null) => {
+    let body = payload;
+    if (image) {
+      body = new FormData();
+      for (const [key, value] of Object.entries(payload)) if (value !== null) body.append(key, String(value));
+      body.append("image", image);
+    }
+    const res = await api.put(`/announcements/${id}`, body);
     return res.data;
   },
   remove: async (id: string) => {

@@ -26,7 +26,7 @@ export interface TeamPunchPerson {
   location?: string | null;
   clockedIn?: boolean;
   isOnBreak?: boolean;
-  activePauseType?: "BREAK" | "LUNCH" | null;
+  activePauseType?: "BREAK" | "LUNCH" | "PAUSE" | null;
   activePauseStartedAt?: string | null;
   activePauseMinutes?: number;
   breakMinutes?: number;
@@ -301,7 +301,7 @@ export default function TeamPunchBoard() {
                   <p className="truncate text-sm font-semibold text-slate-800">{person.name}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
                     {person.activePauseType === "LUNCH" ? <Utensils className="h-3 w-3 text-indigo-500" /> : <Coffee className="h-3 w-3 text-orange-500" />}
-                    {person.activePauseType === "LUNCH" ? "Lunch" : "Break"} · started {person.activePauseStartedAt ? formatTime(person.activePauseStartedAt) : "—"}
+                    {person.activePauseType === "LUNCH" ? "Lunch" : person.activePauseType === "PAUSE" ? "Shift paused" : "Break"} · started {person.activePauseStartedAt ? formatTime(person.activePauseStartedAt) : "—"}
                   </p>
                 </div>
                 <span className="shrink-0 text-xs font-bold tabular-nums text-amber-800">{formatMinutes(person.activePauseMinutes ?? 0)}</span>

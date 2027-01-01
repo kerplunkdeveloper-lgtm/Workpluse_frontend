@@ -35,12 +35,13 @@ export const workedMinutes = (record: Partial<Attendance>) =>
 
 export const breakMinutesOf = (record: Partial<Attendance>) => Number(record.breakMinutes ?? record.totalBreakMinutes ?? 0) || 0;
 export const lunchMinutesOf = (record: Partial<Attendance>) => Number(record.lunchMinutes ?? record.totalLunchMinutes ?? 0) || 0;
+export const pausedMinutesOf = (record: Partial<Attendance>) => Number(record.pausedMinutes || 0) || 0;
 export const totalAttendanceMinutes = (record: Partial<Attendance>) => {
   // A day's total time starts only once the employee has punched in.
   if (!record.checkIn) return 0;
   const storedTotal = Number(record.totalAttendanceMinutes);
   if (Number.isFinite(storedTotal) && storedTotal > 0) return Math.round(storedTotal);
-  const pauses = breakMinutesOf(record) + lunchMinutesOf(record);
+  const pauses = breakMinutesOf(record) + lunchMinutesOf(record) + pausedMinutesOf(record);
   const worked = workedMinutes(record);
   if (worked > 0) return Math.max(0, Math.round(worked + pauses));
   if (record.checkIn && record.checkOut) {
@@ -142,9 +143,9 @@ export const formatShiftTime = (value?: string) => {
 export const liveWorkedMs = (attendance: Partial<Attendance> | undefined, isOnBreak: boolean, now: number) => {
   if (!attendance?.checkIn) return 0;
   if (attendance.checkOut) return workedMinutes(attendance) * 60000;
-  let ms = now - new Date(attendance.checkIn).getTime() - (breakMinutesOf(attendance) + lunchMinutesOf(attendance)) * 60000;
+  let ms = now - new Date(attendance.checkIn).getTime() - (breakMinutesOf(attendance) + lunchMinutesOf(attendance) + pausedMinutesOf(attendance)) * 60000;
   if (isOnBreak) {
-    const breakStart = attendance.events?.find((e) => e.type === "BREAK_START" || e.type === "LUNCH_START")?.timestamp;
+    const breakStart = attendance.events?.find((e) => e.type === "BREAK_START" || e.type === "LUNCH_START" || e.type === "PAUSE_START")?.timestamp;
     if (breakStart) ms -= now - new Date(breakStart).getTime();
   }
   return Math.max(0, ms);

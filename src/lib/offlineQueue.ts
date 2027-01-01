@@ -6,7 +6,7 @@ const STORE_NAME = "pending_punches";
 export interface OfflinePunch {
   id: string;          // UUID generated on device (used to clear after sync)
   ownerId: string;     // Authenticated user that created the event
-  type: "CHECK_IN" | "CHECK_OUT" | "BREAK_START" | "BREAK_END" | "LUNCH_START" | "LUNCH_END" | "WFH_CHECK_IN";
+  type: "CHECK_IN" | "CHECK_OUT" | "BREAK_START" | "BREAK_END" | "LUNCH_START" | "LUNCH_END" | "PAUSE_START" | "PAUSE_END" | "WFH_CHECK_IN";
   timestamp: string;   // ISO 8601 — EXACT time the user tapped the button
   latitude?: number;
   longitude?: number;

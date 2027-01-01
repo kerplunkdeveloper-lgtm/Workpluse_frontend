@@ -40,7 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const canUseAiAssistant = user?.organization?.subscriptionPlan === "ENTERPRISE";
   const canManageOrganization = role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
   const canAccessSupport = role === "COMPANY_ADMIN" || role === "MANAGER" || role === "HR";
-  const { todayStatus, checkIn, checkOut, startBreak, endBreak, startLunch, endLunch, isActionLoading, isWithinGeofence, locationLabel } = useAttendance();
+  const { todayStatus, checkIn, checkOut, startBreak, endBreak, startLunch, startShiftPause, endActivePause, isActionLoading, isWithinGeofence, locationLabel } = useAttendance();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -861,29 +861,31 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <span className="rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-500">Completed</span>
               ) : isOnBreak ? (
                 <button
-                  onClick={todayStatus?.activePauseType === "LUNCH" ? endLunch : endBreak}
+                  onClick={endActivePause}
                   disabled={isActionLoading}
                   className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 text-white shadow-2xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
-                  {isFlexibleShift ? <Play className="w-3.5 h-3.5" /> : todayStatus?.activePauseType === "LUNCH" ? <Utensils className="w-3.5 h-3.5" /> : <Coffee className="w-3.5 h-3.5" />}
-                  {isFlexibleShift ? "Continue Shift" : todayStatus?.activePauseType === "LUNCH" ? "End Lunch" : "End Break"}
+                  {todayStatus?.activePauseType === "PAUSE" ? <Play className="w-3.5 h-3.5" /> : todayStatus?.activePauseType === "LUNCH" ? <Utensils className="w-3.5 h-3.5" /> : <Coffee className="w-3.5 h-3.5" />}
+                  {todayStatus?.activePauseType === "PAUSE" ? "Continue Shift" : todayStatus?.activePauseType === "LUNCH" ? "End Lunch" : "End Break"}
                 </button>
-              ) : isFlexibleShift ? (
-                  <button
-                    onClick={startBreak}
-                    disabled={isActionLoading}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                    title="Pause flexible shift"
-                    aria-label="Pause shift"
-                  >
-                    <Pause className="w-3.5 h-3.5" /> Pause Shift
-                  </button>
-                ) : <div className="flex items-center gap-1.5">
+              ) : <div className="flex items-center gap-1.5">
+                  {isFlexibleShift && (
+                    <button
+                      onClick={startShiftPause}
+                      disabled={isActionLoading}
+                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Pause flexible shift"
+                      aria-label="Pause shift"
+                    >
+                      <Pause className="w-3.5 h-3.5" /> Pause Shift
+                    </button>
+                  )}
                   <button
                     onClick={startBreak}
                     disabled={isActionLoading}
                     className="p-1 text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition cursor-pointer disabled:opacity-50"
                     title="Take a short coffee break"
+                    aria-label="Start break"
                   >
                     <Coffee className="w-3.5 h-3.5" />
                   </button>
@@ -1394,7 +1396,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         onClose={() => setCommandPaletteOpen(false)}
         onPunchIn={() => setPendingPunch("CHECK_IN")}
         onPunchOut={() => setPendingPunch("CHECK_OUT")}
-        onBreak={isOnBreak ? endBreak : startBreak}
+        onBreak={isOnBreak ? endActivePause : startBreak}
         isCheckedIn={isCheckedIn}
         isOnBreak={isOnBreak}
         role={role}

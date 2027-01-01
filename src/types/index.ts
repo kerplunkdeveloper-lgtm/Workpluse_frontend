@@ -211,6 +211,7 @@ export interface Attendance {
   workingMinutes?: number;
   breakMinutes?: number;
   lunchMinutes?: number;
+  pausedMinutes?: number;
   totalPauseMinutes?: number;
   totalAttendanceMinutes?: number;
   scheduledWorkMinutes?: number;
@@ -284,7 +285,7 @@ export interface AttendanceTodayStatus {
   /** The first-half work window has ended and approved afternoon leave is active. */
   halfDayLeaveActive?: boolean;
   isOnBreak: boolean;
-  activePauseType?: "BREAK" | "LUNCH" | null;
+  activePauseType?: "BREAK" | "LUNCH" | "PAUSE" | null;
   activePauseStartedAt?: string | null;
   isWorkFromHome: boolean;
   attendance?: Attendance;

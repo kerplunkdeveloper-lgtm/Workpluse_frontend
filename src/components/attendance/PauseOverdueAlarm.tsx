@@ -13,7 +13,7 @@ export default function PauseOverdueAlarm() {
   const [now, setNow] = useState(() => Date.now());
   const [snooze, setSnooze] = useState<{ pause: string; until: number } | null>(null);
 
-  const onPause = Boolean(todayStatus?.isOnBreak && todayStatus?.activePauseStartedAt && !todayStatus?.flexiblePunching);
+  const onPause = Boolean(todayStatus?.isOnBreak && todayStatus?.activePauseStartedAt && !todayStatus?.flexiblePunching && todayStatus?.activePauseType !== "PAUSE");
   const isLunch = todayStatus?.activePauseType === "LUNCH";
   const shift = todayStatus?.shift;
   const included = isLunch ? shift?.lunchIncluded !== false : shift?.breakIncluded !== false;
