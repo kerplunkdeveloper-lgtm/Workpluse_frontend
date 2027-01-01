@@ -2,24 +2,35 @@ import { expect, test } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 
 test('Yazhini redirects unauthenticated users', async ({ page }) => {
-    await page.route((url) => url.origin !== 'http://127.0.0.1:3000' || !(['/yazhini', '/login'].includes(url.pathname) || url.pathname.startsWith('/_next/')), (route) => route.abort());
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (['http://localhost:5000', 'http://127.0.0.1:5000'].includes(url.origin) && url.pathname.startsWith('/api/')) return route.fulfill({ status: 401, json: { message: 'Synthetic unauthenticated response.' } });
+        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (['/yazhini', '/login'].includes(url.pathname) || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico') return route.continue();
+        return route.abort();
+    });
     await page.goto('/yazhini');
     await expect(page).toHaveURL(/\/login(?:[?#]|$)/);
 });
 
 test('synthetic HR sees calling unavailable while status denies initiation', async ({ page }) => {
     const requests: string[] = [];
-    await page.addInitScript(() => localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh'));
+    await page.addInitScript(() => {
+        localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh');
+        localStorage.setItem('workpluse-cookie-consent-v1', JSON.stringify({ necessary: true, analytics: false, savedAt: new Date().toISOString() }));
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    });
     await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
         const method = route.request().method();
-        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (!['http://127.0.0.1:3000', 'http://localhost:5000', 'http://127.0.0.1:5000'].includes(url.origin)) return route.abort();
         if (url.pathname.startsWith('/api/')) requests.push(method + ' ' + url.pathname);
         if (method === 'POST' && url.pathname === '/api/auth/refresh') return route.fulfill({ json: { success: true, data: { accessToken: 'synthetic-access' } } });
         if (method === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: { id: 'synthetic-hr', role: 'HR', firstName: 'Test', lastName: 'HR' } } });
         if (method === 'GET' && url.pathname === '/api/ai/yazhini/status') return route.fulfill({ json: { data: { configured: false, liveCallsEnabled: false, canInitiate: false, missing: [] } } });
         if (method === 'GET' && ['/api/ai/yazhini/employees', '/api/ai/yazhini/calls'].includes(url.pathname)) return route.fulfill({ json: { data: [] } });
         if (method === 'GET' && (url.pathname === '/yazhini' || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico')) return route.continue();
+        if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, data: [] } });
         return route.abort();
     });
     await page.goto('/yazhini');
@@ -32,7 +43,11 @@ test('synthetic HR sees calling unavailable while status denies initiation', asy
 
 test('synthetic consent gates a mocked call request', async ({ page }) => {
     const posts: unknown[] = [];
-    await page.addInitScript(() => localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh'));
+    await page.addInitScript(() => {
+        localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh');
+        localStorage.setItem('workpluse-cookie-consent-v1', JSON.stringify({ necessary: true, analytics: false, savedAt: new Date().toISOString() }));
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    });
     await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
         const method = route.request().method();

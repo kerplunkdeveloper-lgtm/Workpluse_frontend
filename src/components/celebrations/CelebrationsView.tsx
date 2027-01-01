@@ -26,6 +26,7 @@ import DesignedCard from "@/components/celebrations/DesignedCard";
 import {
   backgroundOf,
   circleOf,
+  customDesignDateLabel,
   downloadMomentCard,
   emptySaved,
   hasSavedTemplates,
@@ -211,7 +212,7 @@ export default function CelebrationsView() {
   const onUpload = async (file?: File) => {
     if (!file) return;
     try {
-      // Every uploaded picture is a finished design: keep it as it is and only add the photo.
+      // Keep uploaded artwork as the background and overlay live employee and occasion details.
       const { dataUrl, orientation, circle } = await fileToBackground(file);
       const optimizedFile = dataUrlToFile(dataUrl, file.name.replace(/\.[^.]+$/, ".jpg"));
       const response = await celebrationTemplatesApi.uploadBackground(editingKind, optimizedFile, orientation);
@@ -401,7 +402,7 @@ export default function CelebrationsView() {
                 <div className={`mx-auto w-full overflow-hidden rounded-2xl shadow-[0_30px_70px_-20px_rgba(0,0,0,0.75)] ring-1 ring-white/15 ${isPortraitTemplate ? "max-w-[360px]" : "max-w-[760px]"}`}>
                 <div className={`relative mx-auto w-full ${isPortraitTemplate ? "max-w-[380px]" : "max-w-[760px]"}`} style={{ containerType: "inline-size", aspectRatio: framed ? undefined : template.orientation === "portrait" ? (isRoyalPortrait && template.format === "status" ? "630 / 1120" : "630 / 945") : "1200 / 630", backgroundColor: isRoyalPortrait ? "#071bc4" : undefined, backgroundImage: isRoyalPortrait || designed || framed ? undefined : `url(${background})`, backgroundSize: "cover", backgroundPosition: "center", fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
                   {designed || framed ? (
-                    <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel, name: selected.name, subtitle, message: isAnnouncementTemplate ? "" : message, companyName, dateLabel: momentWhen(selected), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(selected.name), circle: circleOf(template), showName: template.showName }} natural={framed} />
+                    <DesignedCard input={{ background, styleId: template.styleId, orientation: template.orientation, variant: template.variant, kindLabel, name: selected.name, subtitle, message: isAnnouncementTemplate ? "" : message, companyName, dateLabel: framed ? customDesignDateLabel(selected) : momentWhen(selected), logoUrl: logoFailed ? null : logoUrl, photoUrl, initials: personInitials(selected.name), circle: circleOf(template), showName: template.showName }} natural={framed} />
                   ) : isRoyalPortrait ? (
                     <RoyalPortraitCard kindLabel={kindLabel} name={selected.name} subtitle={subtitle} message={message} dateLabel={selected ? momentWhen(selected) : ""} companyName={companyName} logoUrl={logoFailed ? null : logoUrl} photoUrl={photoUrl} initials={personInitials(selected.name)} announcement={isAnnouncementTemplate} status={template.format === "status"} onLogoError={() => setLogoFailed(true)} onPhotoError={() => setPhotoFailed((p) => ({ ...p, [selected.id]: true }))} />
                   ) : (
@@ -506,7 +507,7 @@ export default function CelebrationsView() {
                 </button>
                 <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => void onUpload(e.target.files?.[0])} />
                 <p className="mt-2 text-[11px] leading-4 text-slate-500">
-                  {framed ? "Your design is used exactly as uploaded. Only the employee photo is added." : designed || isRoyalPortrait ? "This style has its own artwork. Pick Brand default, Warm sunrise or Midnight to see your picture." : "Upload a finished design with a white circle for the photo. Landscape and portrait are saved separately."}
+                  {framed ? "Your artwork stays as the background. The employee photo, anniversary years and event date update automatically." : designed || isRoyalPortrait ? "This style has its own artwork. Pick Brand default, Warm sunrise or Midnight to see your picture." : "Upload a finished design with a white circle for the photo. Landscape and portrait are saved separately."}
                 </p>
                 {customBackground && (
                   <button onClick={() => updateTemplate(editingKind, { ...(isPortraitTemplate ? { portraitBackground: null, portraitCircle: null } : { background: null, circle: null }), ...(framed ? { styleId: "default" as const } : {}) })} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-rose-600"><RotateCcw className="h-3.5 w-3.5" /> Remove picture</button>

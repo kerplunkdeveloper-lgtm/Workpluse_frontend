@@ -58,7 +58,20 @@ type PaperProps = {
 export default function ExitDocumentPaper({ data, variant = "print", showGuides = false, className = "" }: PaperProps) {
   const template = data.template;
   const branding = template.branding;
-  const layout = letterheadLayout(branding);
+  const [failedHeaderUrl, setFailedHeaderUrl] = useState("");
+  const [failedFooterUrl, setFailedFooterUrl] = useState("");
+  useEffect(() => {
+    setFailedHeaderUrl("");
+    setFailedFooterUrl("");
+  }, [branding.headerImageUrl, branding.footerImageUrl]);
+  // An inaccessible uploaded image must not suppress the built-in letterhead and leave
+  // a blank header or footer in the preview or the issued document.
+  const layoutBranding = {
+    ...branding,
+    headerImageUrl: failedHeaderUrl === branding.headerImageUrl ? "" : branding.headerImageUrl,
+    footerImageUrl: failedFooterUrl === branding.footerImageUrl ? "" : branding.footerImageUrl,
+  };
+  const layout = letterheadLayout(layoutBranding);
   const values = placeholderValues(data);
   const pageArtwork = usePageBackground(branding.backgroundImageUrl, layout.background);
   const preview = variant === "preview";
@@ -331,8 +344,8 @@ export default function ExitDocumentPaper({ data, variant = "print", showGuides 
       {/* The letterhead tiles at exactly A4 size, so page 2 onward carries it too. */}
       <div className="wpdoc-paper wpdoc-fixed" style={{ backgroundColor: branding.backgroundColor || "#ffffff", ...(pageArtwork ? { backgroundImage: `url("${pageArtwork}")`, backgroundSize: "210mm 297mm", backgroundRepeat: "repeat-y", backgroundPosition: "top center" } : {}) }} />
       {preview && <div className="wpdoc-pagebreaks" aria-hidden="true" />}
-      {layout.headerImage && <AuthenticatedImage src={branding.headerImageUrl} alt="" aria-hidden="true" className="wpdoc-head-img wpdoc-fixed" />}
-      {layout.footerImage && <AuthenticatedImage src={branding.footerImageUrl} alt="" aria-hidden="true" className="wpdoc-foot-img wpdoc-fixed" />}
+      {layout.headerImage && <AuthenticatedImage src={branding.headerImageUrl} alt="" aria-hidden="true" onLoadFailure={() => setFailedHeaderUrl(branding.headerImageUrl)} className="wpdoc-head-img wpdoc-fixed" />}
+      {layout.footerImage && <AuthenticatedImage src={branding.footerImageUrl} alt="" aria-hidden="true" onLoadFailure={() => setFailedFooterUrl(branding.footerImageUrl)} className="wpdoc-foot-img wpdoc-fixed" />}
       {layout.footnote && (
         <div className="wpdoc-footnote wpdoc-fixed">
           {has(branding.registration) && <p className="wpdoc-reg">{t(branding.registration)}</p>}

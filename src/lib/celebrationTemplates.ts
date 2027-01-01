@@ -72,6 +72,15 @@ export function writeSavedTemplates(orgId: string, saved: SavedTemplates): boole
 export const momentKindLabel = (moment: Moment) =>
   moment.kind === "Birthday" ? "Happy birthday" : moment.kind === "New joiner" ? "Welcome to the team" : `${moment.years} ${moment.years === 1 ? "year" : "years"} together`;
 
+/** Uploaded artwork needs a real date; relative labels like "Today" lose that information. */
+export function customDesignDateLabel(moment: Moment) {
+  const options: Intl.DateTimeFormatOptions = moment.kind === "New joiner"
+    ? { day: "2-digit", month: "short", year: "numeric" }
+    : { day: "2-digit", month: "short" };
+  const date = moment.date.toLocaleDateString("en-IN", options);
+  return moment.kind === "New joiner" ? `${moment.daysAway > 0 ? "Joining" : "Joined"} ${date}` : date;
+}
+
 export const momentSubtitle = (moment: Moment) =>
   [moment.person.designation, moment.person.department].filter(Boolean).join(" · ");
 
@@ -111,7 +120,7 @@ export async function downloadMomentCard(
     subtitle: momentSubtitle(moment),
     message: template.variant === "announcement" ? "" : message ?? defaultMessage(moment, companyName),
     companyName,
-    dateLabel: momentWhen(moment),
+    dateLabel: template.styleId === "photoFrame" ? customDesignDateLabel(moment) : momentWhen(moment),
     logoUrl: canvasLogo,
     photoUrl: canvasPhoto,
     initials: personInitials(moment.name),

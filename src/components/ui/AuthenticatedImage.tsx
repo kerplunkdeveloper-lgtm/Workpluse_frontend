@@ -74,9 +74,10 @@ export default function AuthenticatedImage({
   alt,
   className,
   onError,
+  onLoadFailure,
   fallback,
   ...props
-}: Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { src?: string | null; fallback?: ReactNode }) {
+}: Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { src?: string | null; fallback?: ReactNode; onLoadFailure?: () => void }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(() => cachedPrivateImage(src));
   const [failed, setFailed] = useState(false);
 
@@ -94,7 +95,10 @@ export default function AuthenticatedImage({
         if (!cancelled) setObjectUrl(nextObjectUrl);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) {
+          setFailed(true);
+          onLoadFailure?.();
+        }
       });
 
     return () => {
@@ -114,6 +118,7 @@ export default function AuthenticatedImage({
       className={className}
       onError={(event) => {
         setFailed(true);
+        onLoadFailure?.();
         onError?.(event);
       }}
     />

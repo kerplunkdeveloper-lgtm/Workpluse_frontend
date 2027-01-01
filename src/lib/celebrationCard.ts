@@ -24,8 +24,8 @@ export const CARD_STYLES = [
 export type CardStyleId = (typeof CARD_STYLES)[number]["id"];
 
 /**
- * "My own design": the uploaded artwork is used untouched, at its own shape, and only the
- * employee's photo is added. The circle is stored as fractions: centre of the card, radius of its width.
+ * "My own design": the uploaded artwork is kept as the background at its own shape, with
+ * the employee photo and live occasion details added. The circle is stored as fractions.
  */
 export type PhotoCircle = { cx: number; cy: number; r: number };
 export const DEFAULT_CIRCLE: Record<CardOrientation, PhotoCircle> = {
@@ -360,20 +360,67 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     context.fillText(input.initials, cx, cy);
   }
   context.restore();
-  if (!input.showName) return;
-
   const unit = Math.min(width, height);
-  const nameY = cy + r + unit * 0.065;
-  context.textBaseline = "alphabetic";
-  context.shadowColor = "rgba(0,0,0,0.55)";
-  context.shadowBlur = 12;
-  context.fillStyle = "#ffd23f";
-  context.font = `800 ${Math.round(unit * 0.052)}px ${FONT}`;
-  context.fillText(input.name.slice(0, 26), cx, nameY, width * 0.8);
-  if (input.subtitle) {
-    context.fillStyle = "#ffffff";
-    context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
-    context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+  if (input.showName) {
+    const nameY = cy + r + unit * 0.065;
+    context.textBaseline = "alphabetic";
+    context.shadowColor = "rgba(0,0,0,0.55)";
+    context.shadowBlur = 12;
+    context.fillStyle = "#ffd23f";
+    context.font = `800 ${Math.round(unit * 0.052)}px ${FONT}`;
+    context.fillText(input.name.slice(0, 26), cx, nameY, width * 0.8);
+    if (input.subtitle) {
+      context.fillStyle = "#ffffff";
+      context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
+      context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+    }
+  }
+
+  // Uploaded artwork remains visible. Put live occasion details in a compact badge over
+  // the existing footer, matching the placement used by the uploaded design.
+  if (input.dateLabel || input.kindLabel) {
+    const hasYears = Boolean(input.kindLabel && /year/i.test(input.kindLabel));
+    context.save();
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.shadowBlur = 0;
+    context.shadowColor = "transparent";
+
+    const titleSize = Math.max(11, Math.round(unit * 0.024));
+    const dateSize = Math.max(9, Math.round(unit * 0.019));
+    if (hasYears) {
+      context.font = `800 ${titleSize}px ${FONT}`;
+      context.fillStyle = "#ffffff";
+      const titleWidth = context.measureText(input.kindLabel!).width;
+      context.font = `700 ${dateSize}px ${FONT}`;
+      const dateWidth = input.dateLabel ? context.measureText(input.dateLabel).width : 0;
+      const badgeWidth = Math.min(width * 0.34, Math.max(titleWidth, dateWidth) + unit * 0.035);
+      const badgeHeight = Math.max(29, Math.round(unit * 0.061));
+      const badgeX = (width - badgeWidth) / 2;
+      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
+      context.fillStyle = "rgba(8, 16, 56, 0.90)";
+      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.24);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.font = `800 ${titleSize}px ${FONT}`;
+      context.fillText(input.kindLabel!, width / 2, badgeY + badgeHeight * 0.36, badgeWidth - 8);
+      if (input.dateLabel) {
+        context.font = `700 ${dateSize}px ${FONT}`;
+        context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight * 0.76, badgeWidth - 8);
+      }
+    } else if (input.dateLabel) {
+      context.font = `700 ${dateSize}px ${FONT}`;
+      const badgeWidth = Math.min(width * 0.34, context.measureText(input.dateLabel).width + unit * 0.035);
+      const badgeHeight = Math.max(22, Math.round(unit * 0.043));
+      const badgeX = (width - badgeWidth) / 2;
+      const badgeY = height - badgeHeight - Math.max(5, Math.round(unit * 0.012));
+      context.fillStyle = "rgba(8, 16, 56, 0.90)";
+      roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight * 0.28);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.fillText(input.dateLabel, width / 2, badgeY + badgeHeight / 2, badgeWidth - 8);
+    }
+    context.restore();
   }
 }
 
