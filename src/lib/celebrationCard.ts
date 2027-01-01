@@ -360,20 +360,20 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     context.fillText(input.initials, cx, cy);
   }
   context.restore();
-  if (!input.showName) return;
-
   const unit = Math.min(width, height);
-  const nameY = cy + r + unit * 0.065;
-  context.textBaseline = "alphabetic";
-  context.shadowColor = "rgba(0,0,0,0.55)";
-  context.shadowBlur = 12;
-  context.fillStyle = "#ffd23f";
-  context.font = `800 ${Math.round(unit * 0.052)}px ${FONT}`;
-  context.fillText(input.name.slice(0, 26), cx, nameY, width * 0.8);
-  if (input.subtitle) {
-    context.fillStyle = "#ffffff";
-    context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
-    context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+  if (input.showName) {
+    const nameY = cy + r + unit * 0.065;
+    context.textBaseline = "alphabetic";
+    context.shadowColor = "rgba(0,0,0,0.55)";
+    context.shadowBlur = 12;
+    context.fillStyle = "#ffd23f";
+    context.font = `800 ${Math.round(unit * 0.052)}px ${FONT}`;
+    context.fillText(input.name.slice(0, 26), cx, nameY, width * 0.8);
+    if (input.subtitle) {
+      context.fillStyle = "#ffffff";
+      context.font = `600 ${Math.round(unit * 0.03)}px ${FONT}`;
+      context.fillText(input.subtitle.slice(0, 48), cx, nameY + unit * 0.048, width * 0.8);
+    }
   }
 
   // Uploaded artwork is the background, but these details come from the selected person
@@ -384,6 +384,8 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     context.save();
     context.fillStyle = "rgba(8, 16, 56, 0.82)";
     context.fillRect(0, footerY, width, footerHeight);
+    context.shadowBlur = 0;
+    context.shadowColor = "transparent";
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#ffffff";
