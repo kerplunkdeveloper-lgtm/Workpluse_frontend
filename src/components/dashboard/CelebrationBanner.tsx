@@ -4,7 +4,8 @@ import { useState } from "react";
 import { CalendarHeart } from "lucide-react";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
 import { defaultBackground } from "@/lib/celebrationCard";
-import { backgroundOf, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
+import DesignedCard from "@/components/celebrations/DesignedCard";
+import { backgroundOf, circleOf, customDesignDateLabel, momentKindLabel, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { defaultMessage, momentWhen, personInitials, type Moment, type MomentKind } from "@/lib/celebrations";
 
 const ROYAL_BACKGROUND = "linear-gradient(135deg, #071bc4 0%, #1b3bff 55%, #0a2a8a 100%)";
@@ -83,6 +84,18 @@ export default function CelebrationBanner({
   const subtitle = momentSubtitle(moment);
   const photoUrl = photoFailed ? null : moment.person.photoUrl;
   const when = momentWhen(moment);
+  const ownDesign = template.styleId === "photoFrame" ? backgroundOf(template) : null;
+
+  // The company's own artwork is shown whole, exactly as the downloaded card. The top strip holds HR's pin/delete buttons.
+  if (ownDesign) {
+    return (
+      <div className="bg-[#1e1b4b] pt-14">
+        <div className={`mx-auto w-full ${template.orientation === "portrait" ? "max-w-[380px]" : "max-w-[900px]"}`}>
+          <DesignedCard input={{ background: ownDesign, styleId: "photoFrame", orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: "", companyName, dateLabel: customDesignDateLabel(moment), logoUrl: null, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <BannerShell kind={moment.kind} template={template} companyName={companyName} logoUrl={logoUrl}>

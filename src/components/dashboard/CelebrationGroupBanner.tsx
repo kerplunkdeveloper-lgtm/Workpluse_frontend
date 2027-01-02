@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { CalendarHeart } from "lucide-react";
 import AuthenticatedImage from "@/components/ui/AuthenticatedImage";
-import { BannerShell } from "@/components/dashboard/CelebrationBanner";
-import { momentSubtitle, type Template } from "@/lib/celebrationTemplates";
+import CelebrationBanner, { BannerShell } from "@/components/dashboard/CelebrationBanner";
+import { backgroundOf, momentSubtitle, type Template } from "@/lib/celebrationTemplates";
 import { momentWhen, personInitials, type Moment, type MomentKind } from "@/lib/celebrations";
 
 /** How many people are listed before the rest fold behind a button (a bulk import can bring hundreds). */
@@ -76,6 +76,22 @@ export default function CelebrationGroupBanner({
   const shown = expanded ? moments : moments.slice(0, PREVIEW);
   const hidden = moments.length - PREVIEW;
   const isToday = moments.every((moment) => moment.daysAway === 0);
+
+  // With the company's own artwork, each person gets a card in that design.
+  if (template.styleId === "photoFrame" && backgroundOf(template)) {
+    return (
+      <div className="space-y-2 bg-[#1e1b4b]">
+        {shown.map((moment) => (
+          <CelebrationBanner key={moment.id} moment={moment} template={template} companyName={companyName} logoUrl={logoUrl} />
+        ))}
+        {hidden > 0 && (
+          <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="mx-auto mb-3 block rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/30 hover:bg-white/25">
+            {expanded ? "Show fewer" : `+${hidden} more`}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     // Tiles run the full width, so the scrim stays dark all the way across.
