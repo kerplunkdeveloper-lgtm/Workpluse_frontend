@@ -234,6 +234,10 @@ const leaveBalanceDays = (row: any, key: "paidRemainingDays" | "unpaidRemainingD
   return Number.isFinite(value) ? value : 0;
 };
 
+/** Date and time a request was filed or decided, in India time. */
+const stampOf = (value?: string) =>
+  value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
+
 function LeaveBalanceCell({ leave }: { leave: any }) {
   return (
     <td className="px-4 py-4">
@@ -334,10 +338,17 @@ function StatusBadge({ status }: { status?: string }) {
 function PersonCell({ emp }: { emp: any }) {
   return (
     <td className="px-4 py-4">
-      <p className="truncate font-semibold text-slate-900">{personName(emp)}</p>
-      <p className="mt-1 truncate text-xs text-slate-500">
-        {emp?.department?.name || emp?.employeeCode || "—"}
-      </p>
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-700">
+          {personName(emp).split(" ").filter(Boolean).slice(0, 2).map((part: string) => part[0]).join("").toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-900">{personName(emp)}</p>
+          <p className="mt-0.5 truncate text-xs text-slate-500">
+            {emp?.department?.name || emp?.employeeCode || "—"}
+          </p>
+        </div>
+      </div>
     </td>
   );
 }
@@ -399,7 +410,10 @@ function TableShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
+    <div
+      className="wp-cards overflow-x-auto rounded-2xl lg:border lg:border-slate-200/80"
+      style={Object.fromEntries(heads.map((head, i) => [`--h${i + 1}`, JSON.stringify(head)])) as React.CSSProperties}
+    >
       <table className="w-full min-w-[820px] text-left text-sm">
         <thead className="bg-slate-50/90 text-[10px] uppercase tracking-[0.14em] text-slate-500">
           <tr>
@@ -1124,19 +1138,19 @@ export default function ApprovalsInboxView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <header className="wp-dark-surface flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 sm:p-7">
         <div>
-          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
-            <ShieldCheck className="h-7 w-7 text-indigo-600" />
+          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-white">
+            <ShieldCheck className="h-7 w-7 text-indigo-300" />
             Approvals inbox
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1.5 max-w-xl text-xs leading-5 text-slate-300">
             Centralized decision hub for employee regularization, shoot-time
             corrections, leave, overtime, and reimbursement requests
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isReviewer && (
             <>
               <button type="button" onClick={() => exportApprovals("CSV")} disabled={Boolean(exporting)} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50">
@@ -1147,19 +1161,19 @@ export default function ApprovalsInboxView() {
               </button>
             </>
           )}
-          <div className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
+          <div className="rounded-full bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30">
             <span>{totalPending} Total Requests Awaiting Review</span>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2 lg:flex-wrap lg:overflow-visible">
         {tabs.map(({ key, label, icon: Icon, count }) => (
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
               activeTab === key
                 ? "bg-indigo-600 text-white shadow"
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -1232,7 +1246,7 @@ export default function ApprovalsInboxView() {
       )}
 
       {/* Tab Panels */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
         {activeTab !== "CORRECTIONS" && (
             <div
               className="mb-4 flex flex-wrap items-center gap-2"
@@ -1453,6 +1467,7 @@ export default function ApprovalsInboxView() {
                     <span className="ml-1.5 font-semibold text-slate-900">
                       ({leavePeriodLabel(leave)})
                     </span>
+                    {leave.createdAt && <span className="mt-1 block text-[11px] text-slate-400">Applied {stampOf(leave.createdAt)}</span>}
                   </td>
                   <LeaveBalanceCell leave={leave} />
                   <ReasonCell text={leave.reason} />
@@ -1464,6 +1479,9 @@ export default function ApprovalsInboxView() {
                   ) : (
                     <td className="whitespace-nowrap px-4 py-4 text-right">
                       <StatusBadge status={leave.status} />
+                      {["APPROVED", "REJECTED"].includes(leave.status) && leave.updatedAt && (
+                        <span className="mt-1 block text-[11px] text-slate-400">on {stampOf(leave.updatedAt)}</span>
+                      )}
                     </td>
                   )}
                 </tr>

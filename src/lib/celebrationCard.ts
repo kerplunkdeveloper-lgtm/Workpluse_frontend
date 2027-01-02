@@ -362,7 +362,7 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
   context.restore();
   const unit = Math.min(width, height);
   if (input.showName) {
-    const nameY = cy + r + unit * 0.095;
+    const nameY = cy + r + unit * 0.065;
     context.textBaseline = "alphabetic";
     context.shadowColor = "rgba(0,0,0,0.55)";
     context.shadowBlur = 12;
@@ -376,7 +376,7 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
     }
   }
 
-  // The badge sits on the photo ring, so it never covers the footer or contact details of uploaded artwork.
+  // The badge stays inside the photo circle, so it never covers text, footer or contact details of uploaded artwork.
   // It carries the name too, unless the name is already written under the photo.
   const name = input.showName ? "" : input.name.slice(0, 26);
   const detail = [/year/i.test(input.kindLabel) ? input.kindLabel : "", input.dateLabel || ""].filter(Boolean).join("  •  ").toUpperCase();
@@ -388,13 +388,13 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
   context.save();
   context.textAlign = "center";
   context.textBaseline = "middle";
-  const size = Math.max(11, Math.round(unit * 0.03));
+  const size = Math.max(11, Math.round(unit * 0.027));
   const fontFor = (scale: number) => `800 ${Math.round(size * scale)}px ${FONT}`;
   const textWidth = Math.max(...lines.map((line) => { context.font = fontFor(line.scale); return context.measureText(line.text).width; }));
-  const badgeHeight = Math.round(size * (lines.length === 2 ? 3.5 : 2.3));
-  const badgeWidth = Math.min(width * 0.6, textWidth + size * 2.4);
+  const badgeHeight = Math.round(size * (lines.length === 2 ? 3.1 : 2.1));
+  const badgeWidth = Math.min(r * 1.9, textWidth + size * 2.2);
   const badgeX = Math.max(0, Math.min(width - badgeWidth, cx - badgeWidth / 2));
-  const badgeY = Math.min(height - badgeHeight, cy + r - badgeHeight / 2);
+  const badgeY = Math.min(height, cy + r) - badgeHeight;
   const gold = context.createLinearGradient(0, badgeY, 0, badgeY + badgeHeight);
   gold.addColorStop(0, "#ffe9a3");
   gold.addColorStop(1, "#f4b223");

@@ -13,7 +13,7 @@ import PostSocial from "@/components/dashboard/PostSocial";
 import CelebrationGroupBanner from "@/components/dashboard/CelebrationGroupBanner";
 import { groupNotices, momentsFor, type CelebrationEntry, type Notice as Announcement } from "@/lib/celebrationGroups";
 import { buildMoments, buildNewJoinerMoments, type CelebrationPerson } from "@/lib/celebrations";
-import { emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
+import { backgroundOf, emptySaved, readSavedTemplates } from "@/lib/celebrationTemplates";
 
 const CARD = "rounded-3xl border border-slate-200/90 bg-white shadow-[0_18px_50px_-36px_rgba(15,23,42,0.35)]";
 const INPUT =
@@ -160,6 +160,9 @@ export default function AnnouncementsCard() {
     // A welcome post stays up for a day and the person may have started earlier or start soon, so it is not limited to today.
     const moments = momentsFor(entry, entry.kind === "New joiner" ? joinerMoments : todaysMoments);
     const people = moments.length === 1 ? moments[0].name : `${moments.length} people`;
+    // On the company's own artwork the pin/delete buttons go below it, so they hide nothing.
+    const ownDesign = templates[entry.kind].styleId === "photoFrame" && Boolean(backgroundOf(templates[entry.kind]));
+    const deletePrompt = `Delete the ${entry.kind.toLowerCase()} card for ${people}? This cannot be undone.`;
     return (
       <li key={entry.key} className={`wp-dark-surface ${surface(entry.pinned, entry.isExpired)}`}>
         <PostSocial items={entry.items} me={user?.id} celebration onChanged={() => void load()}>
@@ -168,9 +171,9 @@ export default function AnnouncementsCard() {
           ) : (
             <CelebrationGroupBanner kind={entry.kind} moments={moments} template={templates[entry.kind]} companyName={companyName} logoUrl={logoUrl} />
           )}
-          {mayChange(entry.items) && (
+          {!ownDesign && mayChange(entry.items) && (
             <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
-              {actions(entry.items, entry.pinned, `Delete the ${entry.kind.toLowerCase()} card for ${people}? This cannot be undone.`, "bg-white/85 text-slate-500 backdrop-blur hover:bg-white")}
+              {actions(entry.items, entry.pinned, deletePrompt, "bg-white/85 text-slate-500 backdrop-blur hover:bg-white")}
             </div>
           )}
         </PostSocial>
@@ -178,6 +181,7 @@ export default function AnnouncementsCard() {
           {entry.pinned && <Pin className="h-3.5 w-3.5 text-indigo-600" aria-label="Pinned" />}
           <span>{posted(entry.items[0])}</span>
           {entry.isExpired && <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Expired</span>}
+          {ownDesign && mayChange(entry.items) && <span className="ml-auto flex items-center gap-1">{actions(entry.items, entry.pinned, deletePrompt, "text-slate-500 hover:bg-slate-100")}</span>}
         </p>
       </li>
     );

@@ -86,13 +86,11 @@ export default function CelebrationBanner({
   const when = momentWhen(moment);
   const ownDesign = template.styleId === "photoFrame" ? backgroundOf(template) : null;
 
-  // The company's own artwork is shown whole, exactly as the downloaded card. The top strip holds HR's pin/delete buttons.
+  // The company's own artwork, exactly as the downloaded card, in the same shape as the built-in banner.
   if (ownDesign) {
     return (
-      <div className="bg-[#1e1b4b] pt-14">
-        <div className={`mx-auto w-full ${template.orientation === "portrait" ? "max-w-[380px]" : "max-w-[900px]"}`}>
-          <DesignedCard input={{ background: ownDesign, styleId: "photoFrame", orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: "", companyName, dateLabel: customDesignDateLabel(moment), logoUrl: null, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural />
-        </div>
+      <div className="bg-[#1e1b4b]">
+          <DesignedCard input={{ background: ownDesign, styleId: "photoFrame", orientation: template.orientation, variant: template.variant, kindLabel: momentKindLabel(moment), name: moment.name, subtitle, message: "", companyName, dateLabel: customDesignDateLabel(moment), logoUrl: null, photoUrl, initials: personInitials(moment.name), circle: circleOf(template), showName: template.showName }} natural banner />
       </div>
     );
   }
