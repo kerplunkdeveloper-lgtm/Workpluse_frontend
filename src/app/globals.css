@@ -2352,3 +2352,21 @@ table, .type-kpi { font-variant-numeric: tabular-nums; }
 .wp-heart-pop { animation: wp-heart-pop 0.35s ease-out; }
 .wp-heart-burst { opacity: 0; animation: wp-heart-burst 0.85s ease-out; }
 @media (prefers-reduced-motion: reduce) { .wp-heart-pop, .wp-heart-burst { animation: none; } }
+
+/* Data tables marked .wp-cards become one card per row on small screens. Each cell is labelled from --h1..--h8. */
+@media (max-width: 1023px) {
+  .wp-cards table, .wp-cards tbody, .wp-cards tr, .wp-cards td { display: block; width: 100%; min-width: 0; }
+  .wp-cards thead { display: none; }
+  .wp-cards tr { margin-bottom: 12px; padding: 6px 0; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 18px; box-shadow: 0 10px 28px -22px rgba(15, 23, 42, 0.45); }
+  .wp-cards td { padding: 7px 16px; text-align: left; white-space: normal; }
+  .wp-cards td::before { display: block; margin-bottom: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; }
+  .wp-cards td:nth-child(2)::before { content: var(--h2); }
+  .wp-cards td:nth-child(3)::before { content: var(--h3); }
+  .wp-cards td:nth-child(4)::before { content: var(--h4); }
+  .wp-cards td:nth-child(5)::before { content: var(--h5); }
+  .wp-cards td:nth-child(6)::before { content: var(--h6); }
+  .wp-cards td:nth-child(7)::before { content: var(--h7); }
+  .wp-cards td:nth-child(8)::before { content: var(--h8); }
+  .wp-cards td .justify-end { justify-content: flex-start; }
+  .wp-cards td .truncate { white-space: normal; }
+}
