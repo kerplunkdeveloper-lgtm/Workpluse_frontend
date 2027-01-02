@@ -75,3 +75,94 @@ test('synthetic consent gates a mocked call request', async ({ page }) => {
     expect(postedCall.dispatchRequestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     await expect(page.locator('#new-call').getByRole('checkbox')).not.toBeChecked();
 });
+
+test('unknown dispatch keeps its request key across an explicit retry', async ({ page }) => {
+    const ids: string[] = [];
+    await page.addInitScript(() => {
+        localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh');
+        localStorage.setItem('workpluse-cookie-consent-v1', JSON.stringify({ necessary: true, analytics: false, savedAt: new Date().toISOString() }));
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    });
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        if (url.pathname.startsWith('/api/')) {
+            if (method === 'POST' && url.pathname === '/api/auth/refresh') return route.fulfill({ json: { success: true, data: { accessToken: 'synthetic-access' } } });
+            if (method === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: { id: 'synthetic-hr', role: 'HR', firstName: 'Test', lastName: 'HR' } } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/status') return route.fulfill({ json: { data: { configured: true, liveCallsEnabled: true, canInitiate: true, missing: [] } } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/employees') return route.fulfill({ json: { data: [{ id: 'synthetic-employee', firstName: 'Test', lastName: 'Employee', phone: '0000000000' }] } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/calls') return route.fulfill({ json: { data: [] } });
+            if (method === 'POST' && url.pathname === '/api/ai/yazhini/calls') {
+                ids.push(route.request().postDataJSON().dispatchRequestId);
+                return route.fulfill({ json: { success: true, data: { status: 'DISPATCH_UNKNOWN', outcomeCode: 'DISPATCH_RESULT_UNKNOWN' } } });
+            }
+            return route.fulfill({ json: { success: true, data: [] } });
+        }
+        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (url.pathname === '/yazhini' || url.pathname === '/login' || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico') return route.continue();
+        return route.abort();
+    });
+    await page.goto('/yazhini');
+    const checkbox = page.locator('#new-call').getByRole('checkbox');
+    const callButton = page.getByRole('button', { name: 'Call with Clocked' });
+    await page.locator('#new-call').getByRole('button', { name: /Test Employee/ }).click();
+    await checkbox.check();
+    await callButton.click();
+    await expect(page.getByText(/call result is not confirmed yet/i)).toBeVisible();
+    const key = 'clocked-yazhini-dispatch:synthetic-employee:MISSING_PUNCH';
+    const firstId = await page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key);
+    expect(firstId).toMatch(/^[0-9a-f-]{36}$/i);
+    await expect(page.getByText('Ready to call')).toBeVisible();
+    await checkbox.check();
+    await callButton.click();
+    await expect.poll(() => ids.length).toBe(2);
+    expect(ids).toEqual([firstId, firstId]);
+    await expect.poll(() => page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key)).toBe(firstId);
+});
+
+test('definite FAILED dispatch clears its key so a new explicit request gets a fresh ID', async ({ page }) => {
+    const ids: string[] = [];
+    let dispatchCount = 0;
+    await page.addInitScript(() => {
+        localStorage.setItem('workpulse_refresh_token', 'synthetic-refresh');
+        localStorage.setItem('workpluse-cookie-consent-v1', JSON.stringify({ necessary: true, analytics: false, savedAt: new Date().toISOString() }));
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    });
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        if (url.pathname.startsWith('/api/')) {
+            if (method === 'POST' && url.pathname === '/api/auth/refresh') return route.fulfill({ json: { success: true, data: { accessToken: 'synthetic-access' } } });
+            if (method === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: { id: 'synthetic-hr', role: 'HR', firstName: 'Test', lastName: 'HR' } } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/status') return route.fulfill({ json: { data: { configured: true, liveCallsEnabled: true, canInitiate: true, missing: [] } } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/employees') return route.fulfill({ json: { data: [{ id: 'synthetic-employee', firstName: 'Test', lastName: 'Employee', phone: '0000000000' }] } });
+            if (method === 'GET' && url.pathname === '/api/ai/yazhini/calls') return route.fulfill({ json: { data: [] } });
+            if (method === 'POST' && url.pathname === '/api/ai/yazhini/calls') {
+                ids.push(route.request().postDataJSON().dispatchRequestId);
+                dispatchCount += 1;
+                const data = dispatchCount === 1 ? { status: 'FAILED', outcomeCode: 'PROVIDER_REJECTED' } : { status: 'IN_PROGRESS' };
+                return route.fulfill({ json: { success: true, data } });
+            }
+            return route.fulfill({ json: { success: true, data: [] } });
+        }
+        if (url.origin !== 'http://127.0.0.1:3000') return route.abort();
+        if (url.pathname === '/yazhini' || url.pathname === '/login' || url.pathname.startsWith('/_next/') || url.pathname === '/favicon.ico') return route.continue();
+        return route.abort();
+    });
+    await page.goto('/yazhini');
+    const checkbox = page.locator('#new-call').getByRole('checkbox');
+    const callButton = page.getByRole('button', { name: 'Call with Clocked' });
+    await page.locator('#new-call').getByRole('button', { name: /Test Employee/ }).click();
+    await checkbox.check();
+    await callButton.click();
+    await expect(page.getByText(/Exotel rejected this call request/i)).toBeVisible();
+    const key = 'clocked-yazhini-dispatch:synthetic-employee:MISSING_PUNCH';
+    await expect.poll(() => page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key)).toBeNull();
+    await expect(page.getByText('Ready to call')).toBeVisible();
+    await checkbox.check();
+    await callButton.click();
+    await expect.poll(() => ids.length).toBe(2);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(ids[1]).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(ids[1]).not.toBe(ids[0]);
+});

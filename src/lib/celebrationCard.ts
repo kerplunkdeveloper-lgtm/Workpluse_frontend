@@ -377,15 +377,22 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
   }
 
   // The badge sits on the photo ring, so it never covers the footer or contact details of uploaded artwork.
-  const badge = [/year/i.test(input.kindLabel) ? input.kindLabel : "", input.dateLabel || ""].filter(Boolean).join("  •  ").toUpperCase();
-  if (!badge) return;
+  // It carries the name too, unless the name is already written under the photo.
+  const name = input.showName ? "" : input.name.slice(0, 26);
+  const detail = [/year/i.test(input.kindLabel) ? input.kindLabel : "", input.dateLabel || ""].filter(Boolean).join("  •  ").toUpperCase();
+  const lines = [
+    ...(name ? [{ text: name, scale: 1.25 }] : []),
+    ...(detail ? [{ text: detail, scale: name ? 0.85 : 1 }] : []),
+  ];
+  if (!lines.length) return;
   context.save();
   context.textAlign = "center";
   context.textBaseline = "middle";
   const size = Math.max(11, Math.round(unit * 0.03));
-  context.font = `800 ${size}px ${FONT}`;
-  const badgeHeight = Math.round(size * 2.3);
-  const badgeWidth = Math.min(width * 0.6, context.measureText(badge).width + size * 2.4);
+  const fontFor = (scale: number) => `800 ${Math.round(size * scale)}px ${FONT}`;
+  const textWidth = Math.max(...lines.map((line) => { context.font = fontFor(line.scale); return context.measureText(line.text).width; }));
+  const badgeHeight = Math.round(size * (lines.length === 2 ? 3.5 : 2.3));
+  const badgeWidth = Math.min(width * 0.6, textWidth + size * 2.4);
   const badgeX = Math.max(0, Math.min(width - badgeWidth, cx - badgeWidth / 2));
   const badgeY = Math.min(height - badgeHeight, cy + r - badgeHeight / 2);
   const gold = context.createLinearGradient(0, badgeY, 0, badgeY + badgeHeight);
@@ -395,14 +402,18 @@ function drawPhotoFrame(context: CanvasRenderingContext2D, width: number, height
   context.shadowBlur = size * 0.8;
   context.shadowOffsetY = size * 0.25;
   context.fillStyle = gold;
-  roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight / 2);
+  roundedRect(context, badgeX, badgeY, badgeWidth, badgeHeight, Math.min(badgeHeight / 2, size * 1.4));
   context.fill();
   context.shadowColor = "transparent";
   context.lineWidth = Math.max(2, size * 0.16);
   context.strokeStyle = "#ffffff";
   context.stroke();
   context.fillStyle = "#0b1650";
-  context.fillText(badge, badgeX + badgeWidth / 2, badgeY + badgeHeight / 2, badgeWidth - size);
+  lines.forEach((line, index) => {
+    context.font = fontFor(line.scale);
+    const y = lines.length === 2 ? badgeY + badgeHeight * (index ? 0.73 : 0.34) : badgeY + badgeHeight / 2;
+    context.fillText(line.text, badgeX + badgeWidth / 2, y, badgeWidth - size);
+  });
   context.restore();
 }
 
